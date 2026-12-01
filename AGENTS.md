@@ -3,6 +3,14 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-01): W4a of plan `refactoring-reformat` landed (MAC-36) — seam, behaviour-neutral**: the storage ports
+> `mda-core/src/ports/` (`ArtifactReader`, `FileWriter`, `ArtifactMover`, `ArtifactStore`, `PathProvisioner`, `ConfigStore`,
+> `VaultWalk`; `StoreError` = the moved `VaultError`, re-exported by mda-vault under its old name; `WalkBudget`, `normal_only`,
+> `DirState`, `DirListing`, `WalkCaps`) and `mda-core/src/hash.rs` (`ContentHash`); the `Fs…` adapters `mda-vault/src/adapters/`
+> (`FsArtifactStore`, `FsFileWriter`, `FsPathProvisioner`, `FsConfigStore`, `FsVaultWalk`, with `Containment`, `ByteLimits`,
+> `HashGuard` inside; the old free fns delegate until W4c); the memory fakes `ports/memory/` and the contract suites
+> `ports/contract/` (feature `test-fakes`), run against both (`mda-vault/tests/contract.rs`, `memory/tests.rs`);
+> `mda-ops/src/error/translate.rs` (`ErrorTranslator`, the one `StoreError` → `OpError` mapping; `vault_error*` delegate).
 > **Status (2026-12-01): W3 of plan `refactoring-reformat` landed (MAC-35) — format, breaking**: the old format and protocol 2.x
 > are gone: `migrate.*` / `mda migrate` and `mda-core/src/migrate/` deleted; every old-format detector deleted (`vars.fenceless_section`,
 > `vars.untagged_defaults`, `migrate.pending`, `vks.mixed_dialect`, `leetcode.rule.legacy_type|body_key`, `leetcode.frontmatter.ignored_key`,
@@ -226,13 +234,16 @@ md-artifacts-cli/
 │   │       ├── varset/        # shapes, sub-sets, search text; score.rs: scoring, order, apply (W5b)
 │   │       ├── variables.rs   # Variables-file edits: sub-sets, vars, name rule, shapes (W5)
 │   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7)
+│   │       ├── hash.rs        # ContentHash (SHA-256 hex; W4a)
+│   │       ├── ports/         # storage ports (W4a): mod.rs traits · error.rs StoreError · types.rs · budget.rs WalkBudget · rel.rs normal_only · memory/ fakes · contract/ suites (feature `test-fakes`)
 │   │       └── error.rs       # vks.* code constants + VarsError
 │   ├── mda-vault/             # ALL filesystem access
 │   │   └── src/
 │   │       ├── lib.rs
-│   │       ├── error.rs       # VaultError (mapped to OpError codes in mda-ops)
-│   │       ├── contain.rs     # THE containment rule (canonicalize + component compare)
-│   │       ├── write.rs       # atomic write (same-dir temp → fsync → rename) + content hash check
+│   │       ├── error.rs       # `pub use` of core `StoreError` as VaultError (W4a)
+│   │       ├── adapters/      # Fs… port adapters (W4a): store, writer, provisioner, config, walk + Containment, ByteLimits, HashGuard (security inside)
+│   │       ├── contain.rs     # `Root`, `plain_path`; `contain` delegates to adapters::Containment (W4a)
+│   │       ├── write.rs       # free write fns delegating to adapters::FsFileWriter (W4a; deleted W4c)
 │   │       ├── rename.rs      # `rename_new`: no-clobber move (hard link, then unlink; case-only alias)
 │   │       ├── read.rs        # bounded reads (size limit before reading); `file_len` (W6)
 │   │       ├── config.rs      # machine config (known vaults, default) + <vault>/.mda/config.toml
@@ -246,7 +257,7 @@ md-artifacts-cli/
 │   │       ├── command/       # OpMeta + OpRun → OpCommand, OpClass, ExecutionContext, `respond`; factory.rs (CommandFactory), catalog.rs (OpCatalog) (W1); every request struct implements OpMeta + OpRun next to its op fn (W2); `factory()`
 │   │       ├── executor/      # OpExecutor, Policy, Caller; direct.rs (CoreExecutor), guarded.rs (GuardedExecutor), policy.rs (AllowAll, AllOf, AnyOf) (W1)
 │   │       ├── client/        # EngineClient port; logging.rs (LoggingClient decorator: the op log lines) (W1); in_process.rs (InProcessClient: factory + GuardedExecutor; W2)
-│   │       ├── error.rs       # OpError { code, params } — the ONLY error shape clients see
+│   │       ├── error.rs       # OpError { code, params } — the ONLY error shape clients see; error/translate.rs ErrorTranslator (W4a)
 │   │       ├── artifact_write.rs · artifact_rewrite.rs  # create/update/patch/delete · the one rewrite path (`prepare`, `rewrite`)
 │   │       ├── artifact_rename.rs · rename_links.rs  # artifact.rename · index links to a path (warnings, `updateLinks`)
 │   │       ├── naming.rs      # naming.check, naming.output
@@ -378,15 +389,17 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Slugs, file names, the vault stem rule | `mda-core/src/naming.rs` (`validate_stem`, `default_stem`) |
 | Vault-authored relative paths (index links, `paths:`) | `mda-core/src/multi_index.rs` — `safe_rel_path` |
 | Variables-file edits (addressing, shape transitions, names) | `mda-core/src/variables.rs` |
-| The bounded walk (caps, symlink rule, starts) | `mda-vault/src/listing.rs` (`walk_md`) |
+| The bounded walk (symlink rule, starts) · its caps | `mda-vault/src/adapters/walk.rs` (`FsVaultWalk`) · `mda-core/src/ports/budget.rs` (`WalkBudget`) |
 | The validate / type-move scope walk | `mda-ops/src/scope.rs` (`scope`) over `walk_md` |
 | Var-set scoring, apply, search text | `mda-core/src/varset/` |
 | LeetCode layout blocks (raw ranges, field mapping) | `mda-core/src/leetcode/layout/` (types: `leetcode/model/layout.rs`) |
 | LeetCode canonical emission, scalar quoting | `mda-core/src/leetcode/emit/` (`quote.rs` the only quoting) |
 | The render variable rule | `mda-core/src/render/` (`variable_names`) |
-| Path containment | `mda-vault/src/contain.rs` |
+| Path containment | `mda-vault/src/adapters/containment.rs` (`Containment`) |
 | The path form that leaves the engine (no `\\?\`) | `mda-vault/src/contain.rs` (`plain_path`) |
-| Atomic writes + content hash (`content_hash`, SHA-256) | `mda-vault/src/write.rs` |
+| Atomic writes · the hash check · content hash | `mda-vault/src/adapters/writer.rs` (`FsFileWriter`) · `adapters/hash_guard.rs` (`HashGuard`) · `mda-core/src/hash.rs` (`ContentHash`) |
+| The storage ports and their contract | `mda-core/src/ports/` (traits) · `ports/contract/` (suites) |
+| `StoreError` → `OpError` | `mda-ops/src/error/translate.rs` (`ErrorTranslator`) |
 | Configuration files | `mda-vault/src/config.rs` |
 | Vault validation, type-dir creation | `mda-vault/src/vault.rs` (`validate_vault`, `create_type_dir`) |
 | Session vault resolution | `mda-ops/src/vault.rs` (`resolve`) |
@@ -470,7 +483,7 @@ analysis:
 - **Reject, never sanitise.** Limits (file size, nesting depth, node counts, expansion size) are
   checked **before** the work they bound. Render bounds output bytes, iterations, steps (nodes
   visited) and loop nesting (spec §10), so empty loops and repeated `join` walks are bounded too.
-- **One containment rule** (`contain.rs`): canonicalize (symlinks resolved) and compare path
+- **One containment rule** (`adapters/containment.rs`, `Containment`): canonicalize (symlinks resolved) and compare path
   **components**. Checked immediately before the I/O it protects. Vault writes are contained to the
   vault root; workspace writes (whole-file artifacts, scaffolds) to an allowed root the client
   passes, never one derived from vault content, and through the **same** `write.rs` path as vault

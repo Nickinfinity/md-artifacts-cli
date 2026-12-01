@@ -11,6 +11,13 @@ regex.workspace = true
 unicode-normalization.workspace = true
 # W4: LeetCode case JSON (`leetcode/safe_json.rs`); already in Cargo.lock (ladder rung 3).
 serde_json.workspace = true
+# W4a: `StoreError` derive and `ContentHash` (moved from mda-vault); both already in Cargo.lock.
+thiserror.workspace = true
+sha2.workspace = true
+
+[features]
+# The contract suites and `MemoryArtifactStore`, for other crates' tests (W4a).
+test-fakes = []
 
 [dev-dependencies]
 toml.workspace = true

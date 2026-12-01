@@ -4,6 +4,7 @@
 //! Every client reaches it through `mda-ops`.
 
 pub mod error;
+pub mod hash;
 pub mod language;
 pub mod leetcode;
 pub mod model;
@@ -12,6 +13,7 @@ pub mod names;
 pub mod naming;
 pub mod parse;
 pub mod patch;
+pub mod ports;
 pub mod registry;
 pub mod render;
 pub mod serialize;

@@ -3,6 +3,7 @@
 //! Every path a client or a vault file names passes through [`contain`] before any I/O, and every
 //! read is bounded by [`read_bounded`]. Errors are [`VaultError`]; `mda-ops` maps them to codes.
 
+pub mod adapters;
 pub mod config;
 mod contain;
 pub mod error;

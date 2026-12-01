@@ -310,27 +310,9 @@ pub const ALL_CODES: &[&str] = &[
 /// let e = vault_error(VaultError::NotFound { path: root.path().join("Snippets/x.md") }, &root);
 /// assert_eq!(e.params["path"], "Snippets/x.md");
 /// ```
-pub fn vault_error(mut e: VaultError, root: &Root) -> OpError {
-    // `Limit` carries no path (the whole walk is refused); every other variant is relativized.
-    if let VaultError::OutsideRoot { path }
-    | VaultError::NotFound { path }
-    | VaultError::TooLarge { path, .. }
-    | VaultError::NotRegular { path }
-    | VaultError::Conflict { path, .. }
-    | VaultError::Exists { path }
-    | VaultError::NotDir { path }
-    | VaultError::NotObsidian { path }
-    | VaultError::ConfigInvalid { path }
-    | VaultError::Io { path, .. } = &mut e
-        && let Ok(rel) = path.strip_prefix(root.path())
-    {
-        let posix: Vec<_> = rel
-            .components()
-            .map(|c| c.as_os_str().to_string_lossy())
-            .collect();
-        *path = posix.join("/").into();
-    }
-    OpError::from(e)
+pub fn vault_error(e: VaultError, root: &Root) -> OpError {
+    // One mapping: `ErrorTranslator` (W4a); this fn delegates until the W4c close.
+    ErrorTranslator.at_root(e, root)
 }
 
 /// [`vault_error`] for a file named by a **virtual** path (spec §15, D-1): the `path` param
@@ -346,11 +328,7 @@ pub fn vault_error(mut e: VaultError, root: &Root) -> OpError {
 /// assert_eq!(e.params["path"], "Snippets/x.md");
 /// ```
 pub fn vault_error_at(e: VaultError, root: &Root, virt: &str) -> OpError {
-    let mut o = vault_error(e, root);
-    if let Some(p) = o.params.get_mut("path") {
-        virt.clone_into(p);
-    }
-    o
+    ErrorTranslator.at_virtual(e, root, virt)
 }
 
 // For root-less errors only (`Root::new` on the user's own `--vault`): the path is the user's.
@@ -358,44 +336,7 @@ pub fn vault_error_at(e: VaultError, root: &Root, virt: &str) -> OpError {
 // client ever needs to round-trip such a name.
 impl From<VaultError> for OpError {
     fn from(e: VaultError) -> Self {
-        match e {
-            VaultError::OutsideRoot { path } => {
-                Self::new(PATH_OUTSIDE_ROOT).with("path", shown(&path))
-            }
-            VaultError::NotFound { path } => Self::new(PATH_NOT_FOUND).with("path", shown(&path)),
-            VaultError::TooLarge { path, size, max } => Self::new(FILE_TOO_LARGE)
-                .with("path", shown(&path))
-                .with("size", size.to_string())
-                .with("max", max.to_string()),
-            VaultError::NotRegular { path } => {
-                Self::new(FILE_NOT_REGULAR).with("path", shown(&path))
-            }
-            VaultError::Conflict {
-                path,
-                expected,
-                actual,
-            } => Self::new(FILE_CONFLICT)
-                .with("path", shown(&path))
-                .with("expected", expected)
-                .with("actual", actual),
-            VaultError::Exists { path } => Self::new(FILE_EXISTS).with("path", shown(&path)),
-            VaultError::NotDir { path } => Self::new(PATH_NOT_DIR).with("path", shown(&path)),
-            VaultError::NotObsidian { path } => {
-                Self::new(VAULT_NOT_OBSIDIAN).with("path", shown(&path))
-            }
-            VaultError::ConfigInvalid { path } => {
-                Self::new(CONFIG_INVALID).with("path", shown(&path))
-            }
-            VaultError::LocationInvalid { ty, reason } => Self::new(CONFIG_LOCATION_INVALID)
-                .with("type", ty)
-                .with("reason", reason),
-            VaultError::Limit { limit, max } => Self::new(WALK_LIMIT)
-                .with("limit", limit.as_str())
-                .with("max", max.to_string()),
-            VaultError::Io { path, kind } => Self::new(IO_FAILED)
-                .with("path", shown(&path))
-                .with("kind", kind.to_string()),
-        }
+        ErrorTranslator.rootless(e)
     }
 }
 
@@ -445,6 +386,9 @@ impl From<mda_core::variables::EditError> for OpError {
         }
     }
 }
+
+pub mod translate;
+pub use translate::ErrorTranslator;
 
 #[cfg(test)]
 mod tests;

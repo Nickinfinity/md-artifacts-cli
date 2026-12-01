@@ -1,10 +1,9 @@
-//! Bounded reads: type and size are checked on metadata before the file is opened.
+//! Bounded reads: thin delegations to `ByteLimits` (the owner, `adapters/limits.rs`).
 
-use std::io::Read;
 use std::path::Path;
 
-use crate::contain::io_err;
-use crate::{Root, VaultError, contain};
+use crate::adapters::{ByteLimits, Containment};
+use crate::{Root, VaultError};
 
 /// Size of a contained regular file from metadata, without opening it: the apply budget is checked
 /// with it before any read (spec §11). Contained first, so an outside target's size never leaks.
@@ -17,12 +16,7 @@ use crate::{Root, VaultError, contain};
 /// let _ = file_len(&root, std::path::Path::new("Snippets/a.md"));
 /// ```
 pub fn file_len(root: &Root, rel: &Path) -> Result<u64, VaultError> {
-    let path = contain(root, rel)?;
-    let meta = std::fs::metadata(&path).map_err(|e| io_err(&path, &e))?;
-    if !meta.is_file() {
-        return Err(VaultError::NotRegular { path });
-    }
-    Ok(meta.len())
+    ByteLimits.len(&Containment::new(root.clone()), rel)
 }
 
 /// Read a contained file, refusing anything larger than `max_bytes` before reading it.
@@ -36,36 +30,7 @@ pub fn file_len(root: &Root, rel: &Path) -> Result<u64, VaultError> {
 /// # let _ = bytes;
 /// ```
 pub fn read_bounded(root: &Root, rel: &Path, max_bytes: u64) -> Result<Vec<u8>, VaultError> {
-    let path = contain(root, rel)?;
-    log::debug!("read {}", path.display());
-    // ponytail: TOCTOU contain→open; upgrade: open O_NOFOLLOW|O_NONBLOCK + fstat the handle
-    let meta = std::fs::metadata(&path).map_err(|e| io_err(&path, &e))?;
-    // Before open: opening a FIFO blocks forever.
-    if !meta.is_file() {
-        return Err(VaultError::NotRegular { path });
-    }
-    if meta.len() > max_bytes {
-        return Err(VaultError::TooLarge {
-            path,
-            size: meta.len(),
-            max: max_bytes,
-        });
-    }
-    let file = std::fs::File::open(&path).map_err(|e| io_err(&path, &e))?;
-    let mut buf = Vec::new();
-    // Metadata can lie (growing file): cap the read itself at one byte over.
-    file.take(max_bytes.saturating_add(1))
-        .read_to_end(&mut buf)
-        .map_err(|e| io_err(&path, &e))?;
-    let size = buf.len() as u64;
-    if size > max_bytes {
-        return Err(VaultError::TooLarge {
-            path,
-            size,
-            max: max_bytes,
-        });
-    }
-    Ok(buf)
+    ByteLimits.read(&Containment::new(root.clone()), rel, max_bytes)
 }
 
 #[cfg(test)]
