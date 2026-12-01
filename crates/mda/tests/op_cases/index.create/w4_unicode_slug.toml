@@ -4,8 +4,8 @@ params = { type = "Template", dir = "Templates/gen", paths = ["src/Café.ts"] }
 written = 2
 skipped = 0
 results = [
-  { relPath = "src/Café.ts", status = "written", path = "Templates/gen/src/café.md", hash = "1ea2ae4590cd094fe8f8831ecfdbcc078a3c07c3dfbb25d46e9392a487afe38b", warnings = [], containsEscape = false },
-  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "7a5ad109160d532e88e85830fe9713959de75662ebeb9c7165611e7f514e33fd", warnings = [], containsEscape = false },
+  { relPath = "src/Café.ts", status = "written", path = "Templates/gen/src/café.md", hash = "a8517a71c2e1ba075dc03560e7863b8a511479e80be42d1591daa02fb47e6bf4", warnings = [], containsEscape = false },
+  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "2aab9e73223ba3ad0d638cf6dadf387170448dd1c711ab49b91d95195085936d", warnings = [], containsEscape = false },
 ]
 [expect_files]
-"Templates/gen/src/café.md" = "---\nartifactType: Template\ntitle: café\nextension: ts\n---\n"
+"Templates/gen/src/café.md" = "---\nartifactType: Template\ntitle: café\nextension: ts\n---\n\n```\n```\n"

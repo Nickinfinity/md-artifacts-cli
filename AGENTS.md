@@ -3,6 +3,14 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-01): W3 of plan `refactoring-reformat` landed (MAC-35) — format, breaking**: the old format and protocol 2.x
+> are gone: `migrate.*` / `mda migrate` and `mda-core/src/migrate/` deleted; every old-format detector deleted (`vars.fenceless_section`,
+> `vars.untagged_defaults`, `migrate.pending`, `vks.mixed_dialect`, `leetcode.rule.legacy_type|body_key`, `leetcode.frontmatter.ignored_key`,
+> the LeetCode `test.type` shape derivation, `Discriminator::Lowercase`); bare bodies deleted: `PayloadKind = fence | flags | index`
+> (an index note's layout is `index`, its body the member list); a non-index, non-Variables note with no fence and no flags is refused
+> on every load and rewrite `artifact.no_payload{path}` (one owner `artifact::refuse_no_payload`); `system.ops` rows carry `class`
+> (`read` / `vault_write` / `workspace_write` / `config`); fixtures `vault_validate/`, `vault_nopayload/` (vault_migrate gone);
+> protocol **3.0** (no 2.x shim, untagged until W12), engine 0.16.0.
 > **Status (2026-11-30): W2 of plan `refactoring-reformat` landed (MAC-34) — seam, behaviour-neutral**: every request implements
 > `OpMeta + OpRun`; `ops_list.rs` is a `CommandFactory` static (`typed()`, `OpSpec`, `dispatch_in` gone); CLI (`CliAdapter`) and serve
 > (`ServeAdapter` = `FrameCodec` + `RpcSession`) both run on `LoggingClient(InProcessClient)` → `GuardedExecutor(AllowAll)`; the five core
@@ -209,7 +217,7 @@ md-artifacts-cli/
 │   │       ├── parse/         # frontmatter · code fence · ## blocks · vars · tokens · flags · fm_lines.rs (`lines`, `unquote`; W3a)
 │   │       │   └── text.rs    # JS string semantics (trim, line split) + decode
 │   │       ├── vks/           # {mod, control, yaml, value, emit}.rs — the vks codec (YAML only, read and emit; W7e)
-│   │       ├── serialize/     # THE .md emitter: mod.rs · payload.rs (flags, bare bodies; W7c) · guard.rs (round-trip guard, from_parsed)
+│   │       ├── serialize/     # THE .md emitter: mod.rs · payload.rs (flags; W7c; bare bodies deleted W3) · guard.rs (round-trip guard, from_parsed)
 │   │       ├── patch.rs       # surgical in-place edits
 │   │       ├── render/        # token substitution + the directive engine (paths, each/end, join, limits)
 │   │       ├── names.rs       # THE name catalogue: type / folder names, frontmatter keys, new-format prefixes, `prop_key` (W1; literals move in W2a, W5–W7)
@@ -218,7 +226,6 @@ md-artifacts-cli/
 │   │       ├── varset/        # shapes, sub-sets, search text; score.rs: scoring, order, apply (W5b)
 │   │       ├── variables.rs   # Variables-file edits: sub-sets, vars, name rule, shapes (W5)
 │   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7)
-│   │       ├── migrate/       # {mod, frontmatter}.rs — the pure frontmatter migration rewrite (W6, spec §11; vks removed W7e)
 │   │       └── error.rs       # vks.* code constants + VarsError
 │   ├── mda-vault/             # ALL filesystem access
 │   │   └── src/
@@ -247,19 +254,18 @@ md-artifacts-cli/
 │   │       ├── index.rs · index_create.rs  # index.plan / run / create (W3b)
 │   │       ├── vars.rs        # vars.file/meta/subset/var edits (W5); vars/{requests,list,scan}.rs (W5b: list, search, the walk collector)
 │   │       ├── varsets.rs     # varsets.match / apply / save (W5b)
-│   │       ├── migrate.rs     # migrate.frontmatter.plan|apply over the shared walk (W6)
 │   │       ├── scope.rs       # THE shared walk over every type dir (`scope`), `FileRef`, `MAX_APPLY_FILES` (W3a)
 │   │       └── validate.rs    # vault.validate (W6)
 │   ├── mda/                   # lib + bin: `mda`
 │   │   └── src/
 │   │       ├── main.rs        # 3 lines: `mda::cli::run()`
 │   │       ├── lib.rs         # pub mod cli · serve · debug
-│   │       ├── cli/           # clap derive, one enum per ops group (`artifact.rs`, `index.rs`, `vault.rs`, `vars.rs`, `varsets.rs`, `migrate.rs`; English table `english.rs`), `mda call`; human printer + --json; exit codes; `CliAdapter` (argv → op + params → client stack → formatter; W2); output/ (OutputFormatter: HumanFormatter, JsonFormatter; W1)
+│   │       ├── cli/           # clap derive, one enum per ops group (`artifact.rs`, `index.rs`, `vault.rs`, `vars.rs`, `varsets.rs`; English table `english.rs`), `mda call`; human printer + --json; exit codes; `CliAdapter` (argv → op + params → client stack → formatter; W2); output/ (OutputFormatter: HumanFormatter, JsonFormatter; W1)
 │   │       ├── serve/         # NDJSON JSON-RPC server: `ServeAdapter` = codec.rs (FrameCodec) + session.rs (RpcSession: AwaitingInit, Ready) over the client stack (W2)
 │   │       └── debug/         # the one logger (stderr or --log-file); sink.rs (LogSink port: StderrLogSink, FileLogSink; W1)
 │   ├── mda-tui/               # RESERVED — created by the TUI plan. ratatui/crossterm live only here
 │   └── mda-mcp/               # RESERVED — created by the MCP plan
-├── spec/                      # ARTIFACT_FILE_FORMAT.md (on-disk format) · PROTOCOL.md (wire protocol 2.6) — orchestrator-owned
+├── spec/                      # ARTIFACT_FILE_FORMAT.md (on-disk format) · PROTOCOL.md (wire protocol 3.0) — orchestrator-owned
 ├── conformance/               # language-neutral parity fixtures (see below) — orchestrator-owned
 ├── scripts/vault_parity.py    # local-only RPC-vs-CLI client parity over a copy of a real vault (stdlib Python)
 ├── docs/                      # gitignored working area (plans, references) — never committed
@@ -310,7 +316,7 @@ shape. Codes are part of the protocol; renaming one is a breaking change.
 - **stdout carries protocol lines only**: one JSON object per line, flushed after each. Logs go to
   stderr. The workspace lints deny `print_stdout` and `dbg_macro`; `serve` writes through one
   writer.
-- **Authority: `spec/PROTOCOL.md`** (protocol `2.6`: `1.0` frozen in W7, `1.1`/`1.2` additive minors W7c/W7d, `2.0` the first major W7e, `2.1`–`2.6` additive (ER-3; ER-4 + ER-6; ER-7 + ER-5; W4; type locations; the LeetCode type)). Its method, error-code and warning-code
+- **Authority: `spec/PROTOCOL.md`** (protocol `3.0`: `1.0` frozen in W7, `2.0` the first major W7e, `2.1`–`2.6` additive, `3.0` the refactoring-reformat major (W3: old format removed, no 2.x shim; later waves add to 3.0 until the W12 tag)). Its method, error-code and warning-code
   tables are guarded by `crates/mda/tests/protocol_doc.rs` (set-equal to `system.ops`, `ALL_CODES`,
   `RENDER_WARNING_CODES`): a new op or code needs a doc row or the gate fails.
 - `initialize` first: the client sends its protocol version, the server answers with its own plus
@@ -373,7 +379,6 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Vault-authored relative paths (index links, `paths:`) | `mda-core/src/multi_index.rs` — `safe_rel_path` |
 | Variables-file edits (addressing, shape transitions, names) | `mda-core/src/variables.rs` |
 | The bounded walk (caps, symlink rule, starts) | `mda-vault/src/listing.rs` (`walk_md`) |
-| Migrations (frontmatter) | `mda-core/src/migrate/` |
 | The validate / type-move scope walk | `mda-ops/src/scope.rs` (`scope`) over `walk_md` |
 | Var-set scoring, apply, search text | `mda-core/src/varset/` |
 | LeetCode layout blocks (raw ranges, field mapping) | `mda-core/src/leetcode/layout/` (types: `leetcode/model/layout.rs`) |
@@ -401,7 +406,7 @@ parser disagree, that is a bug to reconcile, never a judgement call.**
 ## Conformance — parity with the TypeScript extension
 
 `conformance/` (tracked) holds language-neutral cases: `parse/` (input `.md` → expected JSON),
-`serialize/` (model JSON → expected bytes; kind `idempotent`: a `.md` that must serialize back byte for byte), `render/` (file + values → expected `{output, warnings, containsEscape}`), `migrate/` (input `.md` → exact migrated bytes or a skip code, W6) and
+`serialize/` (model JSON → expected bytes; kind `idempotent`: a `.md` that must serialize back byte for byte) and `render/` (file + values → expected `{output, warnings, containsEscape}`), plus `leetcode/` and
 `manifest.toml`. TS-derived cases are generated **once** by an exporter in the extension repo from
 its current services, its goldens and the real vault. `tests/conformance.rs` walks the manifest.
 
@@ -436,7 +441,7 @@ through a `serve` NDJSON session (asserting every stdout line is JSON).
   case, or the suite fails. A new op without cases cannot land.
 - **Human CLI output** (the non-`--json` form) is asserted per command in `tests/cli_human*.rs` (split by group) and `tests/cli_<group>.rs`.
 - **Fixture vault:** `crates/mda/tests/fixtures/vault/` (with `.obsidian/`), tracked, extended per wave;
-  W4 adds `vault_bare/`, `vault_cfg/`, `vault_badcfg/`, `not_vault/`; W5b adds `vault_vars/`; W6 adds `vault_migrate/`.
+  W4 adds `vault_bare/`, `vault_cfg/`, `vault_badcfg/`, `not_vault/`; W5b adds `vault_vars/`; W3 (refactoring) adds `vault_validate/` (new-format `vault.validate` cases) and `vault_nopayload/` (`artifact.no_payload`).
 - **Machine config per leg:** every leg gets a fresh canonical config dir (`MDA_CONFIG_DIR`);
   `machine_config` seeds it, `expect_config_files` asserts it, `vault_flag = false` copies the fixture
   without passing `--vault`; `$VAULT` / `$CONFIG` / `$WORKSPACE` / `$MISSING` (an absolute path never created) are substituted; engine-echoed paths are compared with `\` → `/` on Windows only. `expect` is full-body equality.
@@ -481,7 +486,7 @@ analysis:
   (`render.contains_escape`); `--json` returns the response unchanged.
 - **MCP write tools are off unless `--allow-write`** (when MCP exists): at least `artifact.create|update|patch|delete|rename`,
   `artifact.write_file`, `index.run|create`, `vault.select|use`, `types.set_enabled|set_location`, `types.move.apply`, `vars.file.new`, `vars.meta.tags`,
-  `vars.subset.*`, `vars.var.*`, `varsets.save`, `migrate.frontmatter.apply`, `leetcode.record_outcome`, `leetcode.create`, `leetcode.write`.
+  `vars.subset.*`, `vars.var.*`, `varsets.save`, `leetcode.record_outcome`, `leetcode.create`, `leetcode.write`.
 
 A task touching any of these surfaces is marked 🔒 in its plan; its hostile-input test asserts the
 **sink** (the file outside the vault is unchanged; stdout carried only protocol lines; nothing was

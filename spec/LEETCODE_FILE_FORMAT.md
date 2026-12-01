@@ -2,8 +2,8 @@
 
 > **Engine copy (D-23).** Imported into `md-artifacts-cli` from the LeetCode extension's
 > `ARTIFACT_LEETCODE_FILE_FORMAT.md` at `84c437d` (2026-11-04). The engine owns the format from here: the
-> discriminator is **`artifactType: LeetCode`** (the extension's lowercase `leetcode` is migrated by
-> `migrate.frontmatter`, D-21, D-37). §5 and §6 are **client-owned and informative**: the engine does not
+> discriminator is **`artifactType: LeetCode`**, exactly (any other spelling is
+> `leetcode.rule.discriminator`; protocol 3.0 reads no older layout). §5 and §6 are **client-owned and informative**: the engine does not
 > run exercises. §10 is the wire shape the engine sends. If the engine's parser and this file disagree,
 > that is a bug to reconcile.
 
@@ -180,8 +180,8 @@ leetcode type, never a hardcoded set of test-type ids.
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `artifactType` | `'LeetCode'` | **yes** | — | Discriminator. **Read, and enforced**: `verifyExercise` fails an artifact where it is absent, where its value is not `leetcode`, or where a bare legacy `type: leetcode` appears without it ([`exercise-verify/frontmatter.rules.ts`](src/services/exercise-verify/frontmatter.rules.ts), Rules 1 and 3). The parser's `applyScalar` still ignores it — it decides whether a file is an exercise at all, not how one runs. |
-| `leetcodeType` | `function`\|`package`\|`stack` | no¹ | *derived* | The shape axis. ¹Absent ⇒ **derived** from a legacy `test.type` (§2.3), so an unmigrated or hand-written file still parses. An unrecognised value falls back to the derived one **and warns**. |
+| `artifactType` | `'LeetCode'` | **yes** | — | Discriminator. **Read, and enforced**: `verifyExercise` fails an artifact where it is absent, or where its value is not exactly `LeetCode` ([`exercise-verify/frontmatter.rules.ts`](src/services/exercise-verify/frontmatter.rules.ts), Rule 3). The parser's `applyScalar` still ignores it — it decides whether a file is an exercise at all, not how one runs. |
+| `leetcodeType` | `function`\|`package`\|`stack` | no¹ | `function` | The shape axis. ¹Absent ⇒ `function` (§2.3). An unrecognised value falls back to `function` **and warns**. `test.type` never sets the shape. |
 | `title` | string | yes | `''` | Single line. |
 | `difficulty` | `easy`\|`medium`\|`hard` | no | `easy` | Any other value → `easy`. |
 | `status` | `unsolved`\|`attempted`\|`solved` | no | `unsolved` | **Extension-owned** — auto-written by Submit (since protocol 2.6 the engine writes it on the extension's behalf: `leetcode.record_outcome`, §8). Any other value → `unsolved`. |
@@ -210,25 +210,17 @@ Three things this rule deliberately does **not** do:
   when it is present and **inserts it at its canonical index** when it is absent
   (§8), reading that index from the same constant.
 
-### 2.3 Derivation and the hard cut — two mechanisms, deliberately different
+### 2.3 Defaults — the shape comes only from the declared type
 
 | Key | Mechanism |
 |---|---|
-| `leetcodeType` | **Derived when absent.** The shape is recoverable from the legacy `test.type` without ambiguity, so derivation costs nothing and keeps hand-written artifacts working. |
-| `artifactType` | **Hard cut.** A renamed discriminator is derivable from nothing; a bare `type:` is a named `verifyExercise` failure saying what to rename. |
+| `leetcodeType` | **Declared or `function`.** The shape is read only from `leetcodeType`; `test.type` (any value, `project` and `service` included) never sets it (engine D-19, protocol 3.0). |
+| `artifactType` | **Exactly `LeetCode`.** Any other spelling is `leetcode.rule.discriminator{found}`; a file without the key is not an exercise (`leetcode.not_exercise`). |
 
 ```
-leetcodeType absent  →  test.type function   →  leetcodeType function
-                     →  test.type project    →  leetcodeType package
-                     →  test.type service    →  leetcodeType stack
-                     →  anything else        →  leetcodeType function
-                        (absent, a typo, `__proto__` — all the single-buffer default)
-
+leetcodeType absent                          →  leetcodeType function
 leetcodeType declared but not one of the three ids
-                     →  the derived value is used, and the parse WARNS
-
-frontmatter carries `type: leetcode` and no `artifactType:`
-                     →  verifyExercise FAILS: "legacy: 'type:' is renamed to 'artifactType:'"
+                                             →  function, and the parse WARNS (W02)
 ```
 
 **How the two axes are checked against each other, precisely.** There is no
@@ -239,28 +231,7 @@ and each set states its own floors — which is what makes an artifact fail with
 floors it does not have. The one place the axes are read together is the mirror
 rule (§2.5.1).
 
-**Derivation is a default, not a dual read.** It runs on the **raw** declared
-scalar, before the unknown-value fallback — by the time a `TestConfig` exists an
-unrecognised `test.type` has already collapsed to the default, and deriving from
-*that* would turn every unmigrated `project` artifact into a `package` graded as
-a single empty `call` suite. `project` and `service` are accepted **only** as
-derivation inputs and **only** when `leetcodeType` is absent; they are not
-leetcode-type ids and never appear on disk as one.
-
-**Both spellings are findable, and that is not a contradiction.**
-`isLeetCodeArtifact` (the migrator's "is this file mine to rewrite?") accepts
-`type: leetcode` **and** `artifactType: LeetCode`; `verifyExercise` ("is this
-file conformant?") requires the new one. Collapsing the two would leave the
-migrator unable to find the files it exists to fix.
-
-**An artifact declaring both keys with the same value passes**, and it passes
-because both rules are narrow by construction. `frontmatter.rules.ts` Rule 1
-fires only on a `type:` whose value is exactly `leetcode` **and** no
-`artifactType:` beside it; Rule 3 only requires `artifactType` to be present and
-to equal `LeetCode`. So neither has anything to say about `type: leetcode` +
-`artifactType: LeetCode`: the two assert the same thing, there is no wrong
-answer to pick, and `type` is an unknown key thereafter — skipped, never
-positioned, never a failure.
+**A stray `type:` key is an unknown key** — skipped, never read; only `artifactType` decides.
 
 ### 2.5 Config fences
 
@@ -1625,7 +1596,7 @@ one side only is refused.
 
 ### 10.4 Warning codes
 
-One code per TS warning site (37 sites, 36 codes: two sites share one message). Params are strings; a list is `", "`-joined
+One code per TS warning site (36 sites, 35 codes: two sites share one message; W01 was removed with the old layout in protocol 3.0). Params are strings; a list is `", "`-joined
 (D-36); no `line` param. TS prose `reason` values become tokens: `empty`, `absolute`, `parent_segment`, `reserved_segment`
 (`program.entry_rejected`, `packages.dir_rejected`). The guarded list is `mda_core::error::LEETCODE_WARNING_CODES`;
 PROTOCOL §6 lists them. TS files: PP = `services/project-parser.helpers.ts`, PK = `packages-parser.helpers.ts`, CB =
@@ -1634,8 +1605,7 @@ PROTOCOL §6 lists them. TS files: PP = `services/project-parser.helpers.ts`, PK
 
 | # | TS site | Code | Params | English (`{p}` = param) |
 |---|---|---|---|---|
-| W01 | LP:184 | `leetcode.frontmatter.ignored_key` | `key` | frontmatter '{key}:' is ignored - move it into a 'yaml leetcode' body fence |
-| W02 | LT:103 | `leetcode.type.unknown` | `declared`, `derived` | leetcodeType: unknown value '{declared}' - derived '{derived}' from test.type instead |
+| W02 | LT:103 | `leetcode.type.unknown` | `declared`, `derived` | leetcodeType: unknown value '{declared}' - using '{derived}' (always `function` since protocol 3.0) |
 | W03 | CB:233 | `leetcode.config.indented` | `line` (the first content line) | config fence: line not at column 0 (kept verbatim) - '{line}' |
 | W04 | CB:269 | `leetcode.config.key_in_frontmatter` | `key` | config fence: '{key}:' belongs in frontmatter - the fence wins here, but the picker and the status writer read frontmatter, so the two will disagree |
 | W05 | CB:283 | `leetcode.config.duplicate_key` | `key`, `count`, `winner` (`first`/`last` as TS names it) | config: '{key}' is declared in {count} fences - the {winner} occurrence wins |
@@ -1677,7 +1647,6 @@ PROTOCOL §6 lists them. TS files: PP = `services/project-parser.helpers.ts`, PK
 - `reason` tokens for W10 and W26 (TS prose -> token; `unsafeEntryReason` PG:129-142, `unsafeDirReason` PK:281): `empty`, `absolute` ("must be relative to the run directory"), `parent_segment` ("must not contain a '..' segment"), `reserved_segment` ("'node_modules' is a reserved path segment"). Four values, shared.
 - W15 also feeds `unimplementedKinds` (kind pushed via `onReservedKind`, deduplicated, insertion order).
 - W23 near-miss algorithm (PP:627-637): for each frontmatter-or-fence line matching `^(\w+):` (column 0, merged config text), skip if the key is in `KNOWN_KEYS`; else take the **first** known key, in array order, whose Levenshtein distance (iterative single-row, unit cost for insert/delete/substitute) is <= 2 (not the closest). Array order = `artifactType, leetcodeType, title, difficulty, status, algorithm, tags` (`CANONICAL_FRONTMATTER_ORDER`, via the `RETAINED_FM_KEYS` set) then `function, functions, params, returns, test, practice, libs, checks, packages, program` (`BODY_SET_KEYS`). No match => silent (custom keys stay silent). Short keys (<= 2 chars) match almost anything; W4 must reproduce that, not fix it.
-- W01: the key set comes from `legacyFrontmatterKeys(fmRaw)` (body-set keys found in frontmatter, D4 hard cut): `function functions params returns test practice libs checks packages program`.
 - W05 fires only for keys in `DUPLICATE_KEY_WINNER` (CB:60): `last` for function, functions, params, returns, test, practice, tags; `first` for libs, checks, packages. `count` >= 2 fences.
 - TS gives no warning for: unknown `difficulty`/`status` values (silent default), unknown `test.type`, out-of-range `timeoutMs`, unknown practice option ids (all silent in TS; D-24 forbids adding any).
 

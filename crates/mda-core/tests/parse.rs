@@ -266,36 +266,31 @@ fn frontmatter_value_kinds() {
 const AGENT: &str = "AIAgentsConf/reviewer.md";
 
 #[test]
-fn bare_markdown_agent_note_is_the_payload() {
+fn agent_note_with_no_fence_has_no_payload() {
     let c = "---\nartifactType: AIAgentsConfig\ntitle: Reviewer\ntarget: CLAUDE.md\n---\n\n# Reviewer\n\nBe terse with <VK-repo_name>.";
     let a = p(c, AGENT);
-    assert_eq!(a.code, "# Reviewer\n\nBe terse with <VK-repo_name>.");
-    assert_eq!(a.frontmatter.language.as_deref(), Some("markdown"));
-    assert!(a.blocks.is_empty());
+    assert!(a.layout.payload.is_fence() && a.code.is_empty() && a.blocks.is_empty());
     assert_eq!(a.frontmatter.target.as_deref(), Some("CLAUDE.md"));
 }
 
 #[test]
-fn vars_section_is_not_written_into_the_payload() {
+fn vars_section_without_a_content_fence_has_no_payload() {
     let c = "---\nartifactType: AIAgentsConfig\n---\nBe terse with <VK-repo_name>.\n\nvars:\n```yaml VKs\nVK-repo_name: my-app\n```\n";
     let a = p(c, AGENT);
-    assert_eq!(a.code, "Be terse with <VK-repo_name>.");
-    assert_eq!(a.vars, vars(&[("VK-repo_name", "my-app")]));
+    assert!(a.blocks.is_empty() && !mda_core::parse::has_code_fence(c));
 }
 
 #[test]
-fn flag_less_note_keeps_its_triple_star() {
+fn flag_less_note_with_a_rule_has_no_payload() {
     let c = "---\nartifactType: AIAgentsConfig\n---\nintro\n\n***\n\noutro";
-    assert_eq!(p(c, AGENT).code, "intro\n\n***\n\noutro");
+    assert!(p(c, AGENT).code.is_empty());
 }
 
 #[test]
-fn template_with_no_fence_takes_the_whole_body() {
+fn template_with_no_fence_has_no_payload() {
     let c = "---\nartifactType: Template\ntitle: Readme\n---\n# <VK-project_name>\n\nDocs go here.";
-    assert_eq!(
-        p(c, "Templates/readme.md").code,
-        "# <VK-project_name>\n\nDocs go here."
-    );
+    let a = p(c, "Templates/readme.md");
+    assert!(a.layout.payload.is_fence() && a.code.is_empty() && a.blocks.is_empty());
 }
 
 #[test]

@@ -1,4 +1,4 @@
-//! Flag-delimited and bare-body payloads (spec §7.6, W7c): the layouts `artifact.read` reports,
+//! Flag-delimited and index payloads (spec §7.6, W7c): the layouts `artifact.read` reports,
 //! written back so `create(read(f))` keeps the notes, flag names and `***` chrome.
 
 use std::collections::HashSet;
@@ -9,7 +9,7 @@ use crate::parse::PAYLOAD_LANG;
 use crate::parse::flags::{END_FLAG, start_flag, trim_blank_lines};
 use crate::parse::text::{js_trim, js_trim_end};
 
-/// The frontmatter `language:` of a one-block flagged or bare payload: none when it is the
+/// The frontmatter `language:` of a one-block flagged or index payload: none when it is the
 /// parser's default, so the re-parse yields the same model.
 fn payload_lang(m: &ArtifactModel, b: &ModelBlock) -> String {
     let lang = lang_for(m.artifact_type, &b.language);
@@ -78,9 +78,9 @@ fn file_defaults(blocks: &[ModelBlock]) -> Vec<ParsedVar> {
         .collect()
 }
 
-/// The whole body as the payload (§7.5 rule 3). `None` for an empty body, which reads back as the
+/// An index note: the whole body is the member list. `None` for an empty body, which reads back as the
 /// empty fenced shape, so the caller emits that instead.
-pub(super) fn bare(m: &ArtifactModel) -> Result<Option<String>, SerializeError> {
+pub(super) fn index(m: &ArtifactModel) -> Result<Option<String>, SerializeError> {
     let empty = ModelBlock::default();
     let b = m.blocks.first().unwrap_or(&empty);
     let code = js_trim(&b.code);

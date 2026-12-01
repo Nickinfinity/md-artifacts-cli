@@ -1,4 +1,0 @@
----
-artifactType: LeetCode
----
-x

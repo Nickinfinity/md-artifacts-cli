@@ -6,7 +6,7 @@ mod extract;
 #[cfg(test)]
 mod tests;
 
-use crate::parse::text::{js_lines, js_trim};
+use crate::parse::text::js_trim;
 use crate::parse::{body_range, frontmatter_end};
 
 #[cfg(test)]
@@ -67,25 +67,6 @@ pub(crate) fn kv_line(line: &str) -> Option<(&str, &str)> {
     let rest = line.get(key.len() + 1..)?;
     let value = rest.trim_start_matches(is_ws);
     (!value.contains(['\n', '\r', '\u{2028}', '\u{2029}'])).then_some((key, value))
-}
-
-/// Body-set keys found at column 0 in raw frontmatter text, first-seen order, each once (TS
-/// `legacyFrontmatterKeys`).
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::leetcode::legacy_frontmatter_keys;
-/// assert_eq!(legacy_frontmatter_keys("title: X\nfunction: twoSum\n"), ["function"]);
-/// ```
-pub fn legacy_frontmatter_keys(fm_raw: &str) -> Vec<String> {
-    let mut found: Vec<String> = vec![];
-    for key in js_lines(fm_raw).filter_map(top_level_key) {
-        if BODY_SET_KEYS.contains(&key) && !found.iter().any(|f| f == key) {
-            found.push(key.to_owned());
-        }
-    }
-    found
 }
 
 /// Raw frontmatter with every body-set key's line and indented continuation lines removed (TS

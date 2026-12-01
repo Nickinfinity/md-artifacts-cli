@@ -33,30 +33,6 @@ fn index_create() {
 }
 
 #[test]
-fn migrate_frontmatter_plan() {
-    assert_eq!(
-        <mda_ops::migrate::PlanRequest as OpMeta>::NAME,
-        "migrate.frontmatter.plan"
-    );
-    assert_eq!(
-        <mda_ops::migrate::PlanRequest as OpMeta>::CLASS,
-        OpClass::Read
-    );
-}
-
-#[test]
-fn migrate_frontmatter_apply() {
-    assert_eq!(
-        <mda_ops::migrate::ApplyRequest as OpMeta>::NAME,
-        "migrate.frontmatter.apply"
-    );
-    assert_eq!(
-        <mda_ops::migrate::ApplyRequest as OpMeta>::CLASS,
-        OpClass::VaultWrite
-    );
-}
-
-#[test]
 fn vault_validate() {
     assert_eq!(
         <mda_ops::validate::ValidateRequest as OpMeta>::NAME,

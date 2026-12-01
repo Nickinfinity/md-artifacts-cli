@@ -11,18 +11,10 @@ use crate::model::ParsedVar;
 use crate::vks;
 
 // A fence closes on the first ``` even mid-line, and ```c++ never opens one: TS behaviour. The one
-// info string with a space is the defaults fence `yaml VKs` (W7d, spec §9): group 1. The pre-W7d
-// ```vks spelling is gone; it is now an ordinary code fence (`vault.validate` warns).
+// info string with a space is the defaults fence `yaml VKs` (W7d, spec §9): group 1.
 static CODE_FENCE_RE: LazyLock<Regex> =
     LazyLock::new(|| compile(r"```(?:(yaml VKs)|([A-Za-z0-9_]*))\r?\n((?s:.)*?)```"));
 static VKS_FENCE_RE: LazyLock<Regex> = LazyLock::new(|| compile(r"```yaml VKs\r?\n((?s:.)*?)```"));
-// A ```yaml fence (any info after it but `VKs`) or a pre-W7d ```vks fence whose first significant
-// line is a `VK-` key: the author meant defaults (`vars.untagged_defaults`). Line-anchored with `m`.
-static UNTAGGED_RE: LazyLock<Regex> = LazyLock::new(|| {
-    compile(
-        r"(?m)^```(yaml(?:[ \t][^\r\n]*)?|vks)\r?\n(?:[ \t]*(?:#[^\n]*)?\r?\n)*VK-[A-Za-z0-9_-]*:",
-    )
-});
 
 /// The info string the emitter writes on a defaults fence (W7d): Obsidian highlights the body as
 /// YAML (first word), and `VKs` keeps it apart from a YAML code fence.
@@ -62,25 +54,6 @@ pub(crate) fn code_range(s: &str) -> Option<Range<usize>> {
     CODE_FENCE_RE.captures(s)?.get(3).map(|m| m.range())
 }
 
-/// The info strings of ```` ```yaml ```` fences in `s` that hold `VK-` keys but are not tagged
-/// `VKs`: defaults the parser does not read (`vars.untagged_defaults`, W7d).
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::parse::untagged_defaults;
-/// assert_eq!(untagged_defaults("vars:\n```yaml\nVK-a: 1\n```\n"), ["yaml"]);
-/// assert_eq!(untagged_defaults("```vks\nVK-a: 1\n```\n"), ["vks"]);
-/// assert!(untagged_defaults("```yaml VKs\nVK-a: 1\n```\n```yaml\nkey: v\n```\n").is_empty());
-/// ```
-pub fn untagged_defaults(s: &str) -> Vec<String> {
-    UNTAGGED_RE
-        .captures_iter(s)
-        .filter_map(|c| c.get(1).map(|m| m.as_str().trim_end().to_owned()))
-        .filter(|info| info != DEFAULTS_INFO)
-        .collect()
-}
-
 /// The raw body of the first defaults fence (```` ```yaml VKs ````) in `s`.
 pub(super) fn vks_fence(s: &str) -> Option<&str> {
     VKS_FENCE_RE.captures(s)?.get(1).map(|m| m.as_str())
@@ -98,7 +71,7 @@ pub(super) fn parse_vars(content: &str) -> Result<Vec<ParsedVar>, VarsError> {
 }
 
 /// `body` minus its first `vks` fence and the first `vars:` label line (that line's text only; its
-/// terminator stays).
+/// terminator stays). Used for an index note, whose body is the member list.
 pub(super) fn strip_vars_section(body: &str) -> String {
     let body = VKS_FENCE_RE.replacen(body, 1, "");
     let mut done = false;
@@ -137,7 +110,6 @@ mod tests {
     #[test]
     fn statics_compile() {
         LazyLock::force(&CODE_FENCE_RE);
-        LazyLock::force(&UNTAGGED_RE);
         LazyLock::force(&VKS_FENCE_RE);
     }
 

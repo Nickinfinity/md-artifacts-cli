@@ -43,14 +43,6 @@ pub fn english(code: &str) -> Option<&'static str> {
         }
         VARS_BAD_TITLE => "the title is empty",
         WALK_LIMIT => "a folder walk exceeds a limit (depth, entries or bytes)",
-        MIGRATE_UP_TO_DATE => "nothing left to migrate in this file",
-        MIGRATE_LEADING_BLANK => "blank line(s) precede the frontmatter; remove them to migrate",
-        MIGRATE_QUOTED_TYPE => "the type: value is quoted; expected a bare legacy value",
-        MIGRATE_PENDING => "a migration is pending for this file",
-        VARS_FENCELESS_SECTION => "a ## section with no defaults fence is dropped by every rewrite",
-        VARS_UNTAGGED_DEFAULTS => {
-            "a fence holds VK- keys but is not tagged ```yaml VKs, so its values are not read"
-        }
         RENAME_INDEX_LINK => "an index links the old name",
         RENAME_LINKS_UNCHECKED => "index links not checked",
         RENAME_LINK_UPDATE_FAILED => "an index link could not be updated",
@@ -59,9 +51,6 @@ pub fn english(code: &str) -> Option<&'static str> {
         MOVE_BAD_PATH => "a file cannot be moved to a dot path at a root location",
         MOVE_OVERLAP => "the move target lies inside the type's current root location",
         MOVE_LEFT_BEHIND => "entries that are not .md files (or are symlinks) stay where they are",
-        LEETCODE_FRONTMATTER_IGNORED_KEY => {
-            "a frontmatter key is ignored; move it into a yaml leetcode body fence"
-        }
         LEETCODE_TYPE_UNKNOWN => "unknown leetcodeType; derived from test.type instead",
         LEETCODE_CONFIG_INDENTED => "config fence line not at column 0 (kept verbatim)",
         LEETCODE_CONFIG_KEY_IN_FRONTMATTER => {
@@ -130,11 +119,8 @@ pub fn english(code: &str) -> Option<&'static str> {
         ARTIFACT_UNSUPPORTED_TYPE => {
             "this artifact type has its own format; this operation does not handle it"
         }
+        ARTIFACT_NO_PAYLOAD => "no payload: the note has neither a code fence nor %% flags",
         LEETCODE_NOT_EXERCISE => "not a LeetCode exercise (no artifactType: LeetCode)",
-        LEETCODE_RULE_BODY_KEY => {
-            "execution keys in the frontmatter; move them into a yaml leetcode fence"
-        }
-        LEETCODE_RULE_LEGACY_TYPE => "legacy type: leetcode without artifactType: LeetCode",
         LEETCODE_RULE_KEY_ORDER => "frontmatter key out of canonical order",
         LEETCODE_RULE_DISCRIMINATOR => "artifactType is not exactly LeetCode",
         LEETCODE_NOT_SERIALIZABLE => {
@@ -154,7 +140,6 @@ pub fn english(code: &str) -> Option<&'static str> {
         VKS_INLINE_COMMENT => "variables block: comment after a value",
         VKS_CONTROL_CHAR => "variables block: control character",
         VKS_LIMIT => "variables block: size limit exceeded",
-        VKS_MIXED_DIALECT => "variables block: KEY=value line in a YAML block",
         VKS_UNREPRESENTABLE => "variables block: value cannot be written",
         FILE_CONFLICT => "the file changed since it was read (hash mismatch)",
         FILE_EXISTS => "a file already exists at that path",

@@ -1,15 +1,11 @@
 {
-  "blocks": [],
-  "code": "intro\n\n***\n\noutro",
-  "fileName": "reviewer",
   "filePath": "AIAgentsConf/reviewer.md",
-  "frontmatter": {
-    "artifactType": "AIAgentsConfig",
-    "language": "markdown"
-  },
-  "layout": {
-    "payload": "bare"
-  },
+  "fileName": "reviewer",
   "relativePath": "reviewer.md",
-  "vars": []
+  "frontmatter": {
+    "artifactType": "AIAgentsConfig"
+  },
+  "code": "",
+  "vars": [],
+  "blocks": []
 }

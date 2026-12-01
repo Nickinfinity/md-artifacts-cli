@@ -1,5 +1,4 @@
-//! The `vks` codec: the strict YAML subset of spec §9, read and emitted. The pre-W7e legacy
-//! `KEY=value` dialect is not read (a `K=v` line is `vks.mixed_dialect`). Every rejection is an
+//! The `vks` codec: the strict YAML subset of spec §9, read and emitted. Every rejection is an
 //! `Err(VarsError)`, never a partial list.
 
 mod control;
@@ -35,7 +34,7 @@ pub const MAX_BLOCK_DEFAULTS: usize = 100_000;
 /// let vars = mda_core::vks::read_fence("VK-a: 1").unwrap();
 /// assert_eq!(vars[0].name, "VK-a");
 /// let e = mda_core::vks::read_fence("VK-a=1").unwrap_err();
-/// assert_eq!(e.code, "vks.mixed_dialect");
+/// assert_eq!(e.code, "vks.syntax");
 /// ```
 pub fn read_fence(body: &str) -> Result<Vec<ParsedVar>, VarsError> {
     check_size(body)?;

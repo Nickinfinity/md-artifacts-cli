@@ -90,23 +90,14 @@ pub(crate) fn is_multi_file(t: Option<LeetcodeType>) -> bool {
     t.is_some_and(|t| shape_of(t) != Shape::Buffer)
 }
 
-/// TS `deriveLeetcodeType`: the legacy `test.type` scalars `project` → package, `service` → stack;
-/// anything else (absent, a typo, `__proto__`) → function.
-pub(crate) fn derive_leetcode_type(raw_test_type: Option<&str>) -> LeetcodeType {
-    match raw_test_type {
-        Some("project") => LeetcodeType::Package,
-        Some("service") => LeetcodeType::Stack,
-        _ => LeetcodeType::Function,
-    }
-}
-
-/// TS `resolveLeetcodeType`: a declared known value wins; absent derives; a declared unknown value
-/// derives and yields W02 `leetcode.type.unknown{declared, derived}` (`declared` truncated).
+/// A declared known value wins; absent is `function`; a declared unknown value is `function` and
+/// yields W02 `leetcode.type.unknown{declared, derived}` (`declared` truncated). The shape comes
+/// only from the declared type: `_raw_test_type` is ignored (W11 removes it).
 pub(crate) fn resolve_leetcode_type(
     declared: Option<&str>,
-    raw_test_type: Option<&str>,
+    _raw_test_type: Option<&str>,
 ) -> (LeetcodeType, Option<Warning>) {
-    let derived = derive_leetcode_type(raw_test_type);
+    let derived = LeetcodeType::Function;
     let Some(declared) = declared else {
         return (derived, None);
     };
@@ -155,14 +146,8 @@ mod tests {
     use LeetcodeType::*;
 
     #[test]
-    fn derive_table_and_hostile_keys() {
-        assert_eq!(derive_leetcode_type(None), Function);
-        assert_eq!(derive_leetcode_type(Some("function")), Function);
-        assert_eq!(derive_leetcode_type(Some("project")), Package);
-        assert_eq!(derive_leetcode_type(Some("service")), Stack);
-        assert_eq!(derive_leetcode_type(Some("call")), Function);
-        assert_eq!(derive_leetcode_type(Some("__proto__")), Function);
-        assert_eq!(derive_leetcode_type(Some("constructor")), Function);
+    fn test_type_never_derives_the_shape() {
+        assert_eq!(resolve_leetcode_type(None, Some("project")).0, Function);
     }
 
     #[test]
@@ -171,21 +156,17 @@ mod tests {
             resolve_leetcode_type(Some("package"), Some("call")),
             (Package, None)
         );
-        assert_eq!(
-            resolve_leetcode_type(None, Some("project")),
-            (Package, None)
-        );
         assert_eq!(resolve_leetcode_type(None, None), (Function, None));
     }
 
     #[test]
     fn declared_unknown_derives_and_warns_with_params() {
         let (t, w) = resolve_leetcode_type(Some("bogus"), Some("project"));
-        assert_eq!(t, Package);
+        assert_eq!(t, Function);
         let w = w.expect("warning");
         assert_eq!(w.code, "leetcode.type.unknown");
         assert_eq!(w.params["declared"], "bogus");
-        assert_eq!(w.params["derived"], "package");
+        assert_eq!(w.params["derived"], "function");
         let (t, w) = resolve_leetcode_type(Some("__proto__"), None);
         assert_eq!(t, Function);
         assert_eq!(w.expect("warning").params["declared"], "__proto__");
@@ -196,8 +177,8 @@ mod tests {
     #[test]
     fn long_declared_value_is_truncated_in_the_param() {
         let huge = "x".repeat(10_000);
-        let (t, w) = resolve_leetcode_type(Some(&huge), Some("service"));
-        assert_eq!(t, Stack);
+        let (t, w) = resolve_leetcode_type(Some(&huge), None);
+        assert_eq!(t, Function);
         assert_eq!(w.expect("warning").params["declared"].chars().count(), 200);
     }
 

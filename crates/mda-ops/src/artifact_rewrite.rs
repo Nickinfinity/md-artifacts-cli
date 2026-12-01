@@ -10,7 +10,7 @@ use mda_core::registry::ArtifactType;
 use mda_core::serialize::serialize;
 use mda_vault::{Root, content_hash, read_bounded, replace};
 
-use crate::artifact::MAX_ARTIFACT_BYTES;
+use crate::artifact::{MAX_ARTIFACT_BYTES, refuse_no_payload};
 use crate::artifact_write::{WriteResponse, map_serialize, max_bytes, not_serializable, written};
 use crate::error::vault_error_at;
 use crate::location::Resolved;
@@ -60,6 +60,7 @@ fn prepare_in(
     let bytes = read_checked_in(root, rel, src, expected)?;
     let content = decode(&bytes);
     let cur = parse_from_content(&content, src);
+    refuse_no_payload(&cur, &content, src)?;
     let flagged = cur.layout.payload == PayloadKind::Flags;
     let fm = &cur.frontmatter;
     let paths = fm.index == Some(true) && fm.paths.as_ref().is_some_and(|p| !p.is_empty());
@@ -71,8 +72,8 @@ fn prepare_in(
         return Err(OpError::new(error::ARTIFACT_VARS_INVALID).with("path", src));
     }
     let model = edit(cur)?;
-    // A 1.0 client never sends `layout` / `paths`: its model would silently drop the notes, flags
-    // or `paths`, so such a rewrite stays refused, as it was before W7c (W-7).
+    // Data-loss protection: a model that says `fence` for a flagged file (or has no `paths` for an
+    // index) would silently drop the notes, flags or `paths`: refused, the file unchanged (W-7).
     if flagged && model.layout.payload != PayloadKind::Flags {
         return Err(not_serializable(Refusal::Flagged));
     }

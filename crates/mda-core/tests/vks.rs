@@ -2,7 +2,7 @@
 #![allow(clippy::expect_used, clippy::panic)] // reason: assertion helpers outside #[test] fns; a panic is the failure signal
 
 mod common;
-use mda_core::error::{VKS_CONTROL_CHAR, VKS_MIXED_DIALECT, VarsError};
+use mda_core::error::{VKS_CONTROL_CHAR, VarsError};
 use mda_core::model::ParsedVar;
 use mda_core::vks::{VksList, VksRecord, VksValue, read_fence};
 
@@ -95,10 +95,12 @@ fn t3_typing() {
 }
 
 #[test]
-fn legacy_key_value_lines_are_mixed_dialect() {
-    // W7e: the KEY=value dialect is not read; such a line is a YAML error naming the cause.
+fn key_value_lines_are_plain_syntax_errors() {
+    // The KEY=value dialect is not detected: such a line is a plain YAML syntax error.
     for body in ["VK-a=1", "# c\nVK-a = x=y", "VK-a: 1\nVK-b=2"] {
-        assert_eq!(err(body).code, VKS_MIXED_DIALECT, "{body}");
+        let e = err(body);
+        assert_eq!(e.code, "vks.syntax", "{body}");
+        assert_eq!(e.params["rule"], "expected_entry", "{body}");
     }
     assert_eq!(read_fence("").unwrap(), vec![]);
     assert_eq!(read_fence("# only a comment\n").unwrap(), vec![]);

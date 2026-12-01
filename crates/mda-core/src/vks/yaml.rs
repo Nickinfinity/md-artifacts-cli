@@ -9,7 +9,7 @@ use super::{
 };
 use crate::error::{
     Construct, Limit, SyntaxRule, VKS_BAD_KEY, VKS_DUPLICATE_KEY, VKS_INDENT, VKS_INLINE_COMMENT,
-    VKS_MIXED_DIALECT, VKS_MIXED_LIST, VKS_SYNTAX, VKS_UNSUPPORTED, VarsError,
+    VKS_MIXED_LIST, VKS_SYNTAX, VKS_UNSUPPORTED, VarsError,
 };
 use crate::model::ParsedVar;
 use crate::parse::text::{js_lines, js_trim};
@@ -105,16 +105,8 @@ pub(super) fn check_key(key: &str, top: bool, line: usize) -> R<()> {
 }
 
 /// A line that is not an entry, item or comment.
-fn bad_line(text: &str, line: usize) -> VarsError {
-    let mixed = text
-        .find('=')
-        .and_then(|i| text.get(..i))
-        .is_some_and(|p| !p.contains(':'));
-    if mixed {
-        VarsError::new(VKS_MIXED_DIALECT, line)
-    } else {
-        syntax(SyntaxRule::ExpectedEntry, line)
-    }
+fn bad_line(line: usize) -> VarsError {
+    syntax(SyntaxRule::ExpectedEntry, line)
 }
 
 /// A quoted scalar, spec §9.1: `''` / `\\ \" \n \t` only; ` #…` after the close is a comment error.
@@ -279,7 +271,7 @@ impl<'a> Parser<'a> {
             if let Some(c) = line_construct(text) {
                 return Err(unsupported(c, no));
             }
-            let (key, rest) = split_key(text).ok_or_else(|| bad_line(text, no))?;
+            let (key, rest) = split_key(text).ok_or_else(|| bad_line(no))?;
             check_key(key, n == 0 && d == 0, no)?;
             if rec.iter().any(|(k, _)| k == key) {
                 return Err(VarsError::new(VKS_DUPLICATE_KEY, no).with("key", key));
@@ -343,7 +335,7 @@ impl<'a> Parser<'a> {
                 return Err(indent_err(no));
             }
             if !is_dash(text) {
-                return Err(bad_line(text, no));
+                return Err(bad_line(no));
             }
             if strs.len() + recs.len() >= MAX_LIST_ITEMS {
                 return Err(limit_error(Limit::ListItems, MAX_LIST_ITEMS, no));

@@ -8,7 +8,9 @@ use crate::{Ctx, OpError};
 /// Most entries one apply takes.
 pub const MAX_APPLY_FILES: usize = 10_000;
 
-/// One file to apply: its vault-relative path and the hash the plan read.
+/// One file to act on: its vault-relative path and the hash the plan read.
+///
+/// Pattern: DTO (file reference).
 ///
 /// # Examples
 ///

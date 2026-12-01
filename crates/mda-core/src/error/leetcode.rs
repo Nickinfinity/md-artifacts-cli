@@ -1,7 +1,5 @@
 //! LeetCode parse-warning codes (spec §10.4) and the structural rule codes (D-29).
 
-/// LeetCode parse warning (§10 W01, TS `LP:184`). Params: `key`.
-pub const LEETCODE_FRONTMATTER_IGNORED_KEY: &str = "leetcode.frontmatter.ignored_key";
 /// LeetCode parse warning (§10 W02, TS `LT:103`). Params: `declared`, `derived`.
 pub const LEETCODE_TYPE_UNKNOWN: &str = "leetcode.type.unknown";
 /// LeetCode parse warning (§10 W03, TS `CB:233`). Params: `line`.
@@ -80,10 +78,9 @@ pub const LEETCODE_PACKAGES_CYCLE: &str = "leetcode.packages.cycle";
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::error::LEETCODE_WARNING_CODES.len(), 36);
+/// assert_eq!(mda_core::error::LEETCODE_WARNING_CODES.len(), 35);
 /// ```
 pub const LEETCODE_WARNING_CODES: &[&str] = &[
-    LEETCODE_FRONTMATTER_IGNORED_KEY,
     LEETCODE_TYPE_UNKNOWN,
     LEETCODE_CONFIG_INDENTED,
     LEETCODE_CONFIG_KEY_IN_FRONTMATTER,
@@ -121,11 +118,6 @@ pub const LEETCODE_WARNING_CODES: &[&str] = &[
     LEETCODE_PACKAGES_CYCLE,
 ];
 
-/// LeetCode structural rule 0 (D-29, TS `frontmatter.rules.ts`): body-set keys in the frontmatter.
-/// A `vault.validate` error. Params: `keys` (`", "`-joined, D-36).
-pub const LEETCODE_RULE_BODY_KEY: &str = "leetcode.rule.body_key";
-/// LeetCode structural rule 1 (D-29): a legacy `type: leetcode` without `artifactType`. No params.
-pub const LEETCODE_RULE_LEGACY_TYPE: &str = "leetcode.rule.legacy_type";
 /// LeetCode structural rule 2 (D-29): the first canonical-order violation. Params: `key`, `before`.
 pub const LEETCODE_RULE_KEY_ORDER: &str = "leetcode.rule.key_order";
 /// LeetCode structural rule 3 (D-29): a discriminator present but not `LeetCode`. Params: `found`
@@ -138,14 +130,9 @@ pub const LEETCODE_RULE_DISCRIMINATOR: &str = "leetcode.rule.discriminator";
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::error::LEETCODE_RULE_CODES.len(), 4);
+/// assert_eq!(mda_core::error::LEETCODE_RULE_CODES.len(), 2);
 /// ```
-pub const LEETCODE_RULE_CODES: &[&str] = &[
-    LEETCODE_RULE_BODY_KEY,
-    LEETCODE_RULE_LEGACY_TYPE,
-    LEETCODE_RULE_KEY_ORDER,
-    LEETCODE_RULE_DISCRIMINATOR,
-];
+pub const LEETCODE_RULE_CODES: &[&str] = &[LEETCODE_RULE_KEY_ORDER, LEETCODE_RULE_DISCRIMINATOR];
 
 /// A LeetCode write the engine refuses because the result would not re-parse as asked (W6, D-27):
 /// the file is left byte-for-byte unchanged. Param `reason` ([`NotSerializableReason`]).

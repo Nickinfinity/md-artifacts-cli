@@ -16,7 +16,6 @@ pub mod leetcode_create;
 pub mod leetcode_put;
 pub mod leetcode_write;
 pub mod location;
-pub mod migrate;
 pub mod naming;
 mod ops_list;
 pub mod prefill;
@@ -46,6 +45,6 @@ pub use registry::{Ctx, Source, dispatch, ops};
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_ops::PROTOCOL, "2.6");
+/// assert_eq!(mda_ops::PROTOCOL, "3.0");
 /// ```
-pub const PROTOCOL: &str = "2.6";
+pub const PROTOCOL: &str = "3.0";

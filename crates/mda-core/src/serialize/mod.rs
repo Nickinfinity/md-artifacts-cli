@@ -152,9 +152,9 @@ fn emit(m: &ArtifactModel) -> Result<String, SerializeError> {
     if m.layout.payload == PayloadKind::Flags {
         return payload::flags(m);
     }
-    if m.layout.payload == PayloadKind::Bare
+    if m.layout.payload == PayloadKind::Index
         && m.blocks.len() <= 1
-        && let Some(out) = payload::bare(m)?
+        && let Some(out) = payload::index(m)?
     {
         return Ok(out);
     }
@@ -169,14 +169,14 @@ fn emit(m: &ArtifactModel) -> Result<String, SerializeError> {
     let empty = ModelBlock::default();
     let b = m.blocks.first().unwrap_or(&empty);
     let lang = lang_for(t, &b.language);
-    // A whole-file artifact with nothing to write is frontmatter only: an empty fence would
-    // re-parse as bare-body text (spec §1.4).
+    // A whole-file artifact with nothing to write is an empty fence, so it reads back as one empty
+    // block (frontmatter only would be "no payload", refused on read).
     if t.info().writes_file
         && m.blocks.len() <= 1
         && js_trim_end(&b.code).is_empty()
         && vars_part(&b.vars)?.is_empty()
     {
-        return Ok(frontmatter(m, &lang));
+        return Ok(frontmatter(m, &lang) + &format!("\n```{lang}\n```\n"));
     }
     let code = format!("\n```{lang}\n{}\n```\n", js_trim_end(&b.code));
     Ok(frontmatter(m, &lang) + &code + &vars_part(&b.vars)?)

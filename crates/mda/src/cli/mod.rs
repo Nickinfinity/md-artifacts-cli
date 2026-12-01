@@ -19,7 +19,6 @@ mod english;
 mod index;
 mod input;
 mod leetcode;
-mod migrate;
 mod naming;
 pub mod output;
 pub mod print;
@@ -82,9 +81,6 @@ pub enum Command {
     /// Render text without an artifact.
     #[command(subcommand)]
     Render(RenderCmd),
-    /// Migrate legacy vault files (plan writes nothing).
-    #[command(subcommand)]
-    Migrate(migrate::MigrateCmd),
     /// Check a vault file name, or derive the default one, before writing.
     #[command(subcommand)]
     Naming(naming::NamingCmd),
@@ -218,7 +214,7 @@ impl<'a> CliAdapter<'a> {
     /// Run one subcommand and print its result; `None` for `serve` (the caller owns that transport).
     pub fn execute(&self, cmd: Command) -> Option<ExitCode> {
         let typed = !matches!(cmd, Command::Call { .. });
-        let (op, params) = request(cmd, self.client.as_ref())?;
+        let (op, params) = request(cmd)?;
         Some(match params.and_then(|p| self.client.call(&op, p)) {
             Ok(v) => self.print(typed, &op, &v),
             Err(e) => fail(&e, self.json),
@@ -236,9 +232,8 @@ impl<'a> CliAdapter<'a> {
     }
 }
 
-/// The op and params a subcommand stands for; `None` for `serve`. `client` lets a typed command run
-/// a preparatory op (human `migrate … apply` plans first, M-6).
-fn request(cmd: Command, client: &dyn EngineClient) -> Option<(String, Result<Value, OpError>)> {
+/// The op and params a subcommand stands for; `None` for `serve`.
+fn request(cmd: Command) -> Option<(String, Result<Value, OpError>)> {
     let (op, params) = match cmd {
         Command::Serve => return None,
         Command::Artifact(cmd) => return Some(artifact::artifact_request(cmd)),
@@ -248,7 +243,6 @@ fn request(cmd: Command, client: &dyn EngineClient) -> Option<(String, Result<Va
         Command::Types(cmd) => return Some(types::types_request(cmd)),
         Command::Vars(cmd) => return Some(vars::vars_request(cmd)),
         Command::Varsets(cmd) => return Some(varsets::varsets_request(cmd)),
-        Command::Migrate(cmd) => return Some(migrate::migrate_request(cmd, client)),
         Command::Naming(cmd) => return Some(naming::naming_request(cmd)),
         Command::Leetcode(cmd) => return Some(leetcode::leetcode_request(cmd)),
         Command::Render(RenderCmd::Text { file, values, join }) => (

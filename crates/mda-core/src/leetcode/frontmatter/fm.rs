@@ -144,16 +144,24 @@ mod tests {
             Some(vec![("python".to_owned(), "g".to_owned())])
         );
         assert_eq!(fm.difficulty, LeetCodeDifficulty::Hard);
-        // the test: block is declared AFTER leetcodeType here and BEFORE in the next; same result
+        // the test: block never decides the shape, wherever it sits: an unknown declared type is
+        // `function` plus the warning
         let late = parse_frontmatter("test:\n  type: service\nleetcodeType: bogus");
-        assert_eq!(late.leetcode_type, LeetcodeType::Stack);
+        assert_eq!(late.leetcode_type, LeetcodeType::Function);
         assert!(late.type_warning.is_some());
+        let stack = parse_frontmatter("test:\n  type: service\nleetcodeType: stack");
+        assert_eq!(stack.leetcode_type, LeetcodeType::Stack);
+        assert!(stack.type_warning.is_none());
     }
 
     #[test]
-    fn derives_from_a_test_block_and_defaults() {
+    fn test_block_never_derives_the_type_and_defaults() {
         assert_eq!(
             parse_frontmatter("test:\n  type: project").leetcode_type,
+            LeetcodeType::Function
+        );
+        assert_eq!(
+            parse_frontmatter("leetcodeType: package\ntest:\n  type: project").leetcode_type,
             LeetcodeType::Package
         );
         assert_eq!(parse_frontmatter("").leetcode_type, LeetcodeType::Function);

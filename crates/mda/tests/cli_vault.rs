@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // reason: tests
 
 mod common;
-use common::{bin, copy_tree, json_lines, run_cfg, run_with};
+use common::{bin, copy_tree, json_lines, run, run_cfg, run_with};
 
 const BARE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/vault_bare");
 
@@ -119,4 +119,75 @@ fn bad_bool_is_a_clap_error_and_unknown_vault_exits_1() {
         "{}",
         stderr(&out)
     );
+}
+
+fn validate_copy(tag: &str) -> std::path::PathBuf {
+    let d = tmp(tag);
+    copy_tree(
+        std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/vault_validate"
+        )),
+        &d,
+    );
+    d
+}
+
+fn validate(v: &std::path::Path, args: &[&str]) -> (Option<i32>, Vec<String>) {
+    let mut a = vec!["--vault", v.to_str().unwrap()];
+    a.extend_from_slice(args);
+    let o = run(&a, b"");
+    let out = String::from_utf8_lossy(&o.stdout)
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    (o.status.code(), out)
+}
+
+#[test]
+fn validate_exit_codes() {
+    let v = validate_copy("val");
+    let (rc, out) = validate(&v, &["vault", "validate"]);
+    assert_eq!(rc, Some(1));
+    assert_eq!(out.last().unwrap(), "14 files, 3 errors, 1 warnings");
+
+    let (rc, out) = validate(&v, &["--json", "vault", "validate"]);
+    assert_eq!(rc, Some(1));
+    assert_eq!(out.len(), 1);
+    assert!(serde_json::from_str::<serde_json::Value>(&out[0]).is_ok());
+
+    let (rc, _) = validate(&v, &["call", "vault.validate", "{}"]);
+    assert_eq!(rc, Some(0));
+
+    let vars = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/vault_vars");
+    let (rc, _) = validate(&vars, &["vault", "validate"]);
+    assert_eq!(rc, Some(0));
+    std::fs::remove_dir_all(&v).unwrap();
+}
+
+#[test]
+fn validate_without_vault_fails() {
+    let o = run(&["vault", "validate"], b"");
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("vault.not_selected:"));
+    assert_eq!(
+        json_lines(&run(&["--json", "system", "ops"], b"").stdout).len(),
+        1
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn esc_in_path_is_escaped() {
+    let v = validate_copy("esc");
+    std::fs::write(
+        v.join("Variables/e\x1bx.md"),
+        "---\nartifactType: Variables\ntitle: E\n---\n\n```yaml VKs\nVK-a.b: 1\n```\n",
+    )
+    .unwrap();
+    let o = run(&["--vault", v.to_str().unwrap(), "vault", "validate"], b"");
+    assert_eq!(o.status.code(), Some(1));
+    assert!(!o.stdout.contains(&0x1b), "raw ESC on stdout");
+    assert!(String::from_utf8_lossy(&o.stdout).contains("e\\u{1b}x.md"));
+    std::fs::remove_dir_all(&v).unwrap();
 }

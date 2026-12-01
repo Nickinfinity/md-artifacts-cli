@@ -185,7 +185,7 @@ fn record_key_order_survives_serialisation() {
 #[test]
 fn nested_path_reads() {
     let v = vault("nested");
-    v.put("Snippets/sub/n.md", "---\ntitle: N\n---\n");
+    v.put("Snippets/sub/n.md", "---\ntitle: N\n---\n\n```\nx\n```\n");
     let req = ReadRequest {
         path: "Snippets/sub/n.md".into(),
     };

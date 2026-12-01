@@ -1,5 +1,5 @@
 //! `vault.validate` against temp vaults: hostile trees are entries or refusals, nothing leaks, the
-//! issue list is capped, "pending" agrees with the migrations.
+//! issue list is capped.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // reason: tests
 
 use std::fs;
@@ -138,26 +138,54 @@ fn issue_list_is_capped_but_counts_are_exact() {
     let (d, ctx) = vault("cap");
     fs::write(
         d.join("vault/Variables/many.md"),
-        format!("{FM}\n{}", "## a\n".repeat(10_001)),
+        format!(
+            "{FM}\n{}",
+            "## a\n\n```yaml VKs\nVK-a: 'x\u{1}y'\n```\n".repeat(10_001)
+        ),
     )
     .unwrap();
     let r = run(&ctx);
-    assert_eq!(r.warnings, 10_001);
+    assert_eq!(r.errors, 10_001);
     assert_eq!(r.issues.len(), 10_000);
     assert!(r.truncated);
 }
 
 #[test]
-fn type_key_in_a_foreign_dir_is_still_pending() {
-    let (d, ctx) = vault("foreign");
+fn old_format_shapes_raise_no_detector_issue() {
+    let (d, ctx) = vault("old");
+    fs::create_dir_all(d.join("vault/LeetCode")).unwrap();
+    fs::write(
+        d.join("vault/Variables/fl.md"),
+        format!("{FM}\n## Empty\n\n## Other\n"),
+    )
+    .unwrap();
+    fs::write(
+        d.join("vault/Snippets/u.md"),
+        "---\nartifactType: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml\nVK-a: x\n```\n",
+    )
+    .unwrap();
     fs::write(
         d.join("vault/Commands/c.md"),
         "---\ntype: snippet\n---\nx\n",
     )
     .unwrap();
+    fs::write(
+        d.join("vault/LeetCode/l.md"),
+        "---\ntype: leetcode\n---\nx\n",
+    )
+    .unwrap();
     let r = run(&ctx);
-    assert_eq!(codes(&r, "Commands/c.md"), ["migrate.pending"]);
-    assert_eq!(r.issues[0].params["kind"], "frontmatter");
+    let gone = [
+        "vars.fenceless_section",
+        "vars.untagged_defaults",
+        "migrate.pending",
+        "leetcode.rule.legacy_type",
+    ];
+    let bad: Vec<_> = r.issues.iter().filter(|i| gone.contains(&i.code)).collect();
+    assert!(bad.is_empty(), "{bad:?}");
+    // anchor: every file was walked, and the `type:` LeetCode file is just not an exercise
+    assert_eq!(r.files, 4);
+    assert_eq!(codes(&r, "LeetCode/l.md"), ["leetcode.not_exercise"]);
 }
 
 #[test]

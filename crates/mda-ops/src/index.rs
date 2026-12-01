@@ -10,7 +10,7 @@ use mda_core::parse::{decode, parse_from_content};
 use mda_core::render::{Values, Warning, check_values};
 use mda_vault::{Root, contain, read_bounded};
 
-use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic};
+use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic, refuse_no_payload};
 use crate::error::vault_error_at;
 use crate::write_file::{WriteFileResponse, check_whole_file, emit_whole_file};
 use crate::{Ctx, OpError, error};
@@ -332,7 +332,10 @@ fn read_linked(
     let virt = format!("{index_dir}/{rel}");
     let bytes = read_bounded(ir, Path::new(rel), MAX_ARTIFACT_BYTES)
         .map_err(|e| vault_error_at(e, root, &virt))?;
-    Ok(parse_from_content(&decode(&bytes), &virt))
+    let content = decode(&bytes);
+    let parsed = parse_from_content(&content, &virt);
+    refuse_no_payload(&parsed, &content, &virt)?;
+    Ok(parsed)
 }
 
 /// `index.run`: write every step's linked artifact into the workspace; never aborts after step 1.

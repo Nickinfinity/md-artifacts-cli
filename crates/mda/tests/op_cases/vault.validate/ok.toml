@@ -1,4 +1,4 @@
-vault = "vault_migrate"
+vault = "vault_validate"
 params = {}
 
 # Writes nothing: two files stay byte-identical (the fixture bytes).
@@ -7,19 +7,13 @@ params = {}
 "Commands/done.md" = "---\nartifactType: Command\ntitle: Done\n---\n\n```bash\nls\n```\n"
 
 [expect]
-files = 19
+files = 14
 errors = 3
-warnings = 7
+warnings = 1
 truncated = false
 issues = [
-  { path = "Snippets/bom.md", code = "migrate.pending", severity = "warning", params = {kind = "frontmatter"} },
-  { path = "Snippets/legacy.md", code = "migrate.pending", severity = "warning", params = {kind = "frontmatter"} },
-  { path = "AIAgentsConf/agent.md", code = "migrate.pending", severity = "warning", params = {kind = "frontmatter"} },
-  { path = "Commands/latin1.md", code = "migrate.pending", severity = "warning", params = {kind = "frontmatter"} },
   { path = "Variables/badkey.md", code = "vks.bad_key", severity = "error", params = {key = "VK-a.b", line = "1"} },
   { path = "Variables/ctrl.md", code = "vks.control_char", severity = "error", params = {line = "1"} },
   { path = "Variables/dup.md", code = "vks.duplicate_key", severity = "error", params = {key = "VK-a", line = "2"} },
-  { path = "Variables/fenceless.md", code = "vars.fenceless_section", severity = "warning", params = {heading = "Empty"} },
   { path = "Variables/mixed.md", code = "vars.mixed_file", severity = "warning", params = {} },
-  { path = "Variables/old.md", code = "migrate.pending", severity = "warning", params = {kind = "frontmatter"} },
 ]

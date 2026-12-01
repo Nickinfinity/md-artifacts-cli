@@ -2,10 +2,9 @@
 //! and an empty whole-file body written as frontmatter only. Split from `serialize.rs` (size).
 #![allow(clippy::unwrap_used, clippy::panic)] // reason: assertion helpers outside #[test] fns; a panic is the failure signal
 
-use mda_core::error::FieldReason;
 use mda_core::model::ArtifactModel;
 use mda_core::parse::parse_from_content;
-use mda_core::serialize::{SerializeError, from_parsed, serialize};
+use mda_core::serialize::{from_parsed, serialize};
 use serde_json::{Value, json};
 
 const MAX: usize = 1 << 20;
@@ -16,13 +15,6 @@ fn model(v: Value) -> ArtifactModel {
 
 fn ser(v: Value) -> String {
     serialize(&model(v), MAX).unwrap()
-}
-
-fn refused(v: Value) -> (String, FieldReason) {
-    match serialize(&model(v), MAX) {
-        Err(SerializeError::Field { field, reason }) => (field, reason),
-        other => panic!("expected Field, got {other:?}"),
-    }
 }
 
 // W7c: `index` (then `paths`) just before `tags`, which is last; tags as a block list.
@@ -59,8 +51,8 @@ fn index_survives_from_parsed_round_trip() {
 }
 
 #[test]
-fn empty_whole_file_body_is_frontmatter_only() {
-    let want = "---\nartifactType: Template\ntitle: a\nextension: ts\n---\n";
+fn empty_whole_file_body_is_an_empty_fence() {
+    let want = "---\nartifactType: Template\ntitle: a\nextension: ts\n---\n\n```\n```\n";
     for blocks in [json!([{"code":""}]), json!([]), json!([{"code":"  \n"}])] {
         let got =
             ser(json!({"artifactType":"Template","title":"a","extension":"ts","blocks":blocks}));
@@ -70,15 +62,19 @@ fn empty_whole_file_body_is_frontmatter_only() {
         ser(json!({"artifactType":"AIAgentsConfig","target":"CLAUDE.md","blocks":[{"code":""}]}));
     assert_eq!(
         got,
-        "---\nartifactType: AIAgentsConfig\ntarget: CLAUDE.md\n---\n"
+        "---\nartifactType: AIAgentsConfig\ntarget: CLAUDE.md\n---\n\n```\n```\n"
     );
 }
 
+// Decision row: an empty fence beside a defaults fence now round-trips (the reader sees one empty
+// block with those defaults), so it is accepted instead of refused.
 #[test]
-fn empty_whole_file_with_vars_stays_refused() {
-    let r = refused(json!({"artifactType":"Template","title":"a","blocks":[
+fn empty_whole_file_with_vars_round_trips() {
+    let out = ser(json!({"artifactType":"Template","title":"a","blocks":[
         {"code":"","vars":[{"name":"VK-a","value":"x"}]}]}));
-    assert_eq!(r, ("blocks/0/language".to_owned(), FieldReason::RoundTrip));
+    assert!(out.contains("```yaml VKs\nVK-a: x\n```"), "{out}");
+    let m = from_parsed(&parse_from_content(&out, "Templates/a.md"));
+    assert_eq!(serialize(&m, MAX).unwrap(), out);
 }
 
 #[test]

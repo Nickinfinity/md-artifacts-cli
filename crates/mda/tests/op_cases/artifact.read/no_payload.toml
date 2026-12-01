@@ -1,0 +1,5 @@
+# D-12: a note with no fence and no flags has no payload; refused, not read as empty.
+vault = "vault_nopayload"
+params = { path = "Templates/nopay.md" }
+expect_error = "artifact.no_payload"
+expect_error_params = { path = "Templates/nopay.md" }

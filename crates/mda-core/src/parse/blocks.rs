@@ -112,15 +112,6 @@ fn trailing_defaults(section: &str) -> Result<Vec<ParsedVar>, VarsError> {
     fence::vks_fence(section).map_or(Ok(vec![]), vks::read_fence)
 }
 
-/// Headings (`js_trim`med) of `## ` sections with no code fence, over the frontmatter-stripped body
-/// (#54: the parser drops them, so every rewrite does). A heading-less `## ` line is skipped.
-pub(crate) fn fenceless_headings(content: &str) -> Vec<String> {
-    sections(frontmatter::strip(content))
-        .filter(|(_, s)| fence::code_block(s).is_none())
-        .filter_map(|(_, s)| heading_raw(s).map(|h| js_trim(h).to_owned()))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -136,13 +127,5 @@ mod tests {
         // Block 0 has no vks fence: the file-level fence is block 1's.
         let later = "## A\n```sh\nx\n```\n## B\n```yaml VKs\nVK-b: 2\n```\n";
         assert_eq!(file_fence_block(later), Some(1));
-    }
-
-    #[test]
-    fn fenceless_headings_list() {
-        let c = "## Empty\n\ntext\n## Full\n```yaml VKs\nVK-a: x\n```\n";
-        assert_eq!(fenceless_headings(c), ["Empty"]);
-        assert!(fenceless_headings("## \n").is_empty());
-        assert_eq!(fenceless_headings("##  \n"), [""]);
     }
 }

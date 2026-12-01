@@ -9,7 +9,7 @@ use crate::cli::print::{clean, english, s};
 /// A row's printer: one op's response to its human text.
 type Printer = fn(&Value) -> String;
 
-/// One table row for an op printed by a group printer (`varsets`, `migrate`, `vault`, `types`).
+/// One table row for an op printed by a group printer (`varsets`, `vault`, `types`).
 macro_rules! group {
     ($op:literal, $m:ident) => {
         (
@@ -64,9 +64,7 @@ static TABLE: &[(&str, Printer)] = &[
     group!("vars.search", varsets),
     group!("varsets.match", varsets),
     group!("varsets.apply", varsets),
-    group!("migrate.frontmatter.plan", migrate),
-    group!("migrate.frontmatter.apply", migrate),
-    group!("vault.validate", migrate),
+    group!("vault.validate", vault),
     group!("vault.inspect", vault),
     group!("vault.select", vault),
     group!("vault.use", vault),

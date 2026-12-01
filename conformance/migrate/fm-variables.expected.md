@@ -1,4 +1,0 @@
----
-artifactType: Variables
----
-body

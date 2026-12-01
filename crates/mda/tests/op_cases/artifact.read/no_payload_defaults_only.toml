@@ -1,0 +1,5 @@
+# Spec §7.5 rule 2: a `yaml VKs` fence is not a payload; refused like a note with no fence.
+vault = "vault_nopayload"
+params = { path = "Snippets/defaults_only.md" }
+expect_error = "artifact.no_payload"
+expect_error_params = { path = "Snippets/defaults_only.md" }

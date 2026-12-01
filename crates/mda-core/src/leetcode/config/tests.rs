@@ -166,23 +166,6 @@ fn warning_order_is_scan_then_retained_then_duplicate() {
     );
 }
 
-// ── legacy_frontmatter_keys ────────────────────────────────────────────────
-#[test]
-fn legacy_keys() {
-    assert!(legacy_frontmatter_keys("type: leetcode\ntitle: Two Sum\n").is_empty());
-    assert_eq!(
-        legacy_frontmatter_keys("title: X\nfunction: twoSum\n"),
-        ["function"]
-    );
-    let fm = "libs:\n  python:\n    - a\ntest:\n  type: function\nlibs:\n  rust:\n    - b\n";
-    assert_eq!(legacy_frontmatter_keys(fm), ["libs", "test"]);
-    assert!(legacy_frontmatter_keys("title: X\n  function: nested\n").is_empty());
-    assert_eq!(
-        legacy_frontmatter_keys("a: 1\r\nreturns: int\r\n"),
-        ["returns"]
-    );
-}
-
 // ── split_frontmatter ──────────────────────────────────────────────────────
 #[test]
 fn split_frontmatter_cases() {
@@ -329,7 +312,6 @@ fn hostile_odd_text_never_panics() {
         let _ = extract_config_blocks(s);
         let _ = split_frontmatter(s);
         let _ = without_body_set_keys(s);
-        let _ = legacy_frontmatter_keys(s);
     }
     // NBSP / BOM count as JS whitespace in the marker.
     assert_eq!(

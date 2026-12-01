@@ -26,18 +26,15 @@ use crate::parse::{body_range, key_of};
 pub enum Discriminator {
     /// No `artifactType` key (a note, a README).
     Absent,
-    /// The extension's lowercase `leetcode` (migration pending, D-37).
-    Lowercase,
     /// Any other value, quoted or commented ones included; `found` ≤ 200 chars.
     Other(String),
     /// Exactly `artifactType: LeetCode`.
     Exact,
 }
 
-/// Classify the discriminator on the decoded text, by the rule `migrate::frontmatter::rewrite`
-/// uses (the parser's `key_of` over the frontmatter lines, the value `js_trim`med, no unquoting):
-/// the last `artifactType` line decides, as in the parser. With two such lines `rewrite` leaves the
-/// file alone, so a last line of `leetcode` is [`Discriminator::Other`], not a pending migration.
+/// Classify the discriminator on the decoded text (the parser's `key_of` over the frontmatter
+/// lines, the value `js_trim`med, no unquoting): the last `artifactType` line decides, as in the
+/// parser. Any value but `LeetCode` is [`Discriminator::Other`].
 ///
 /// # Examples
 ///
@@ -52,18 +49,10 @@ pub fn discriminator(src: &str) -> Discriminator {
     let mut found = lines(src, block)
         .into_iter()
         .filter(|(_, l)| key_of(l) == Some("artifactType"))
-        .map(|(_, l)| l.split_once(':').map_or("", |(_, v)| js_trim(v)))
-        .peekable();
-    let mut last = None;
-    let mut count = 0;
-    for raw in &mut found {
-        last = Some(raw);
-        count += 1;
-    }
-    match last {
+        .map(|(_, l)| l.split_once(':').map_or("", |(_, v)| js_trim(v)));
+    match found.next_back() {
         None => Discriminator::Absent,
         Some("LeetCode") => Discriminator::Exact,
-        Some("leetcode") if count == 1 => Discriminator::Lowercase,
         Some(raw) => Discriminator::Other(truncate_param(raw)),
     }
 }

@@ -166,10 +166,6 @@ fn leetcode_rule_codes_listed_with_exact_json() {
         assert!(ALL_CODES.contains(c), "{c}");
     }
     assert_eq!(
-        serde_json::to_value(OpError::new(LEETCODE_RULE_LEGACY_TYPE)).unwrap(),
-        serde_json::json!({"code": "leetcode.rule.legacy_type", "params": {}})
-    );
-    assert_eq!(
         serde_json::to_value(
             OpError::new(LEETCODE_RULE_KEY_ORDER)
                 .with("key", "leetcodeType")
@@ -380,32 +376,8 @@ fn vault_limit_maps() {
 fn w6_codes_exact_json() {
     let cases = [
         (
-            OpError::new(MIGRATE_UP_TO_DATE),
-            serde_json::json!({"code": "migrate.up_to_date", "params": {}}),
-        ),
-        (
-            OpError::new(MIGRATE_LEADING_BLANK),
-            serde_json::json!({"code": "migrate.leading_blank", "params": {}}),
-        ),
-        (
-            OpError::new(MIGRATE_QUOTED_TYPE).with("value", "\"template\""),
-            serde_json::json!({"code": "migrate.quoted_type", "params": {"value": "\"template\""}}),
-        ),
-        (
-            OpError::new(MIGRATE_PENDING).with("kind", "frontmatter"),
-            serde_json::json!({"code": "migrate.pending", "params": {"kind": "frontmatter"}}),
-        ),
-        (
-            OpError::new(VARS_FENCELESS_SECTION).with("heading", "Empty"),
-            serde_json::json!({"code": "vars.fenceless_section", "params": {"heading": "Empty"}}),
-        ),
-        (
             OpError::new(VARS_MIXED_FILE),
             serde_json::json!({"code": "vars.mixed_file", "params": {}}),
-        ),
-        (
-            OpError::new(VARS_UNTAGGED_DEFAULTS).with("info", "yaml"),
-            serde_json::json!({"code": "vars.untagged_defaults", "params": {"info": "yaml"}}),
         ),
         (
             OpError::new(RENDER_UNJOINABLE)
@@ -455,7 +427,7 @@ fn w6_codes_exact_json() {
         assert!(ALL_CODES.contains(&e.code), "{} not in ALL_CODES", e.code);
         assert_eq!(serde_json::to_value(e).unwrap(), want);
     }
-    assert_eq!(ALL_CODES.len(), 96);
+    assert_eq!(ALL_CODES.len(), 88);
     assert_eq!(
         ARTIFACT_UNREPRESENTABLE,
         mda_core::error::ARTIFACT_UNREPRESENTABLE
@@ -495,8 +467,8 @@ fn move_codes_exact_json() {
         (MOVE_LEFT_BEHIND, "count", "2"),
         (MOVE_SOURCE_KEPT, "path", "Snippets/a.md"),
         (ARTIFACT_UNSUPPORTED_TYPE, "type", "LeetCode"),
+        (ARTIFACT_NO_PAYLOAD, "path", "Templates/n.md"),
         (LEETCODE_NOT_EXERCISE, "path", "LeetCode/note.md"),
-        (LEETCODE_RULE_BODY_KEY, "keys", "function, params"),
         (LEETCODE_RULE_DISCRIMINATOR, "found", "Leetcode"),
         (LEETCODE_NOT_SERIALIZABLE, "reason", "fence"),
     ];

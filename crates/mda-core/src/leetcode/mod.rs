@@ -26,7 +26,6 @@ mod sections;
 mod shared;
 mod skeleton;
 
-pub use config::legacy_frontmatter_keys;
 pub use frontmatter::{
     Discriminator, OrderViolation, discriminator, is_exercise, order_violation, summary,
 };
@@ -67,13 +66,8 @@ pub fn parse(src: &str) -> LeetCodeExercise {
     let lines: Vec<&str> = config_text.split('\n').collect();
     let project = kind::is_multi_file(Some(fm.leetcode_type))
         .then(|| project::parse_project_artifact(&config_text, body));
-    let (warnings, libs, program) = collect_warnings(
-        project.as_ref(),
-        fm_raw,
-        blocks.warnings,
-        &lines,
-        fm.type_warning,
-    );
+    let (warnings, libs, program) =
+        collect_warnings(project.as_ref(), blocks.warnings, &lines, fm.type_warning);
     let (files, checks, packages, solution_files, unimplemented_kinds) = split_project(project);
     LeetCodeExercise {
         title: fm.title.unwrap_or_default(),
@@ -115,23 +109,16 @@ fn drop_proto_key(mut m: OrderedMap<String>) -> OrderedMap<String> {
 
 type Slots = (Vec<Warning>, Option<LibSpec>, Option<ProgramConfig>);
 
-/// Warnings in TS's slot order (project, legacy key, extractor, lib, program, type), plus the
+/// Warnings in TS's slot order (project, extractor, lib, program, type), plus the
 /// `libs` / `program` values read on the way. A project carries its own `libs`; the other shapes
 /// read them here, and an empty map is absent.
 fn collect_warnings(
     project: Option<&project::ProjectSections>,
-    fm_raw: &str,
     extractor: Vec<Warning>,
     lines: &[&str],
     type_warning: Option<Warning>,
 ) -> Slots {
     let mut warnings = project.map(|p| p.warnings.clone()).unwrap_or_default();
-    for key in config::legacy_frontmatter_keys(fm_raw) {
-        warnings.push(program::warning(
-            crate::error::LEETCODE_FRONTMATTER_IGNORED_KEY,
-            &[("key", &key)],
-        ));
-    }
     warnings.extend(extractor);
     let libs = match project {
         Some(p) => Some(p.libs.clone()),

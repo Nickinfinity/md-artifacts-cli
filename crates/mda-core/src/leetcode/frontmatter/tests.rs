@@ -157,7 +157,10 @@ fn discriminator_classes() {
     assert_eq!(disc("title: X"), Discriminator::Absent);
     assert_eq!(disc("artifactType: LeetCode"), Discriminator::Exact);
     assert_eq!(disc("artifactType:   LeetCode  "), Discriminator::Exact);
-    assert_eq!(disc("artifactType: leetcode"), Discriminator::Lowercase);
+    assert_eq!(
+        disc("artifactType: leetcode"),
+        Discriminator::Other("leetcode".into())
+    );
     assert_eq!(
         disc("artifactType: recipe"),
         Discriminator::Other("recipe".into())
@@ -182,29 +185,15 @@ fn discriminator_quoted_and_commented_are_other() {
 }
 
 #[test]
-fn discriminator_last_line_wins_and_agrees_with_rewrite() {
+fn discriminator_last_line_wins() {
     assert_eq!(
         disc("artifactType: leetcode\nartifactType: LeetCode"),
         Discriminator::Exact
     );
-    // rewrite leaves two artifactType lines alone, so "Lowercase" (migration pending) would never clear
     assert_eq!(
         disc("artifactType: LeetCode\nartifactType: leetcode"),
         Discriminator::Other("leetcode".into())
     );
-    for fm in [
-        "artifactType: leetcode",
-        "artifactType: LeetCode",
-        "artifactType: \"leetcode\"",
-    ] {
-        let src = format!("---\n{fm}\n---\n");
-        let pending = matches!(crate::migrate::frontmatter::rewrite(&src), Ok(Some(_)));
-        assert_eq!(
-            pending,
-            discriminator(&src) == Discriminator::Lowercase,
-            "{fm}"
-        );
-    }
 }
 
 #[test]
@@ -300,18 +289,14 @@ fn fm_type_and_w02_match_type_derivation_cases() {
 
 #[test]
 fn rules_cases_report_the_expected_rule() {
-    for (id, src, _) in conformance_cases("rules") {
+    let rules = conformance_cases("rules");
+    assert!(!rules.is_empty(), "the rules group must not be empty");
+    for (id, src, _) in rules {
         let codes: Vec<_> = crate::leetcode::frontmatter_rules(&src)
             .iter()
             .map(|w| w.code)
             .collect();
-        // lowercase discriminator: no rule (migrate.pending only, D-37); legacy `type:`: rule 1
-        let want: &[&str] = if id.contains("legacy-type") {
-            &["leetcode.rule.legacy_type"]
-        } else {
-            &[]
-        };
-        assert_eq!(codes, want, "{id}");
+        assert_eq!(codes, ["leetcode.rule.discriminator"], "{id}");
     }
     for (id, src, _) in conformance_cases("frontmatter-order") {
         assert_eq!(

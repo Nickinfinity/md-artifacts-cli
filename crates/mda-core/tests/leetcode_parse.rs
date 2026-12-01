@@ -29,12 +29,11 @@ fn project_parse_runs_only_for_multi_file_types() {
 }
 
 #[test]
-fn warning_slots_are_legacy_extractor_program_type() {
+fn warning_slots_are_extractor_program_type() {
     let src = "---\nparams: x\nleetcodeType: bogus\n---\n\n```yaml leetcode\nprogram:\n  entry: a\n```\n```yaml leetcode\nreturns: int\n```\n```yaml leetcode\nreturns: str\n```\n```yaml leetcode\n";
     assert_eq!(
         codes(src),
         [
-            "leetcode.frontmatter.ignored_key",
             "leetcode.config.unterminated_fence",
             "leetcode.config.duplicate_key",
             "leetcode.program.no_channel",

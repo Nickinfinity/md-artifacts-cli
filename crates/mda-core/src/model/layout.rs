@@ -1,4 +1,4 @@
-//! How a payload sits in the file (spec §7.6, W7c): fenced, a bare body, or flag-delimited regions
+//! How a payload sits in the file (spec §7.6, W7c): fenced, an index's member list, or flag-delimited regions
 //! with the author's notes around them. Read reports it, create/update write it back, so
 //! `create(read(f))` loses nothing the format defines.
 
@@ -10,6 +10,8 @@
 /// use mda_core::model::PayloadKind;
 /// assert_eq!(serde_json::to_string(&PayloadKind::Flags).unwrap(), r#""flags""#);
 /// assert!(PayloadKind::default().is_fence());
+/// assert!(serde_json::from_str::<PayloadKind>(r#""bare""#).is_err());
+/// assert_eq!(serde_json::from_str::<PayloadKind>(r#""index""#).unwrap(), PayloadKind::Index);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -17,8 +19,8 @@ pub enum PayloadKind {
     /// A code fence per block (spec §1–§2).
     #[default]
     Fence,
-    /// The whole body is the payload, no fence (whole-file types only, spec §7.5 rule 3).
-    Bare,
+    /// An index note (`index: true`): the whole body is the member list, no fence.
+    Index,
     /// `%%oa:start%%` … `%%oa:end%%` regions, one per block (spec §7).
     Flags,
 }
@@ -29,7 +31,7 @@ impl PayloadKind {
     /// # Examples
     ///
     /// ```
-    /// assert!(!mda_core::model::PayloadKind::Bare.is_fence());
+    /// assert!(!mda_core::model::PayloadKind::Index.is_fence());
     /// ```
     pub fn is_fence(&self) -> bool {
         *self == Self::Fence

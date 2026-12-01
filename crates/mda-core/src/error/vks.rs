@@ -20,8 +20,6 @@ pub const VKS_INLINE_COMMENT: &str = "vks.inline_comment";
 pub const VKS_CONTROL_CHAR: &str = "vks.control_char";
 /// A §9.7 limit. Params `limit`, `max`.
 pub const VKS_LIMIT: &str = "vks.limit";
-/// A `KEY=value` line inside a fence classified as YAML.
-pub const VKS_MIXED_DIALECT: &str = "vks.mixed_dialect";
 /// A value the emitter cannot write (spec §9.5). Params `var`, `reason` ([`EmitReason`]).
 pub const VKS_UNREPRESENTABLE: &str = "vks.unrepresentable";
 
@@ -30,7 +28,7 @@ pub const VKS_UNREPRESENTABLE: &str = "vks.unrepresentable";
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::error::VKS_CODES.len(), 11);
+/// assert_eq!(mda_core::error::VKS_CODES.len(), 10);
 /// ```
 pub const VKS_CODES: &[&str] = &[
     VKS_SYNTAX,
@@ -42,7 +40,6 @@ pub const VKS_CODES: &[&str] = &[
     VKS_INLINE_COMMENT,
     VKS_CONTROL_CHAR,
     VKS_LIMIT,
-    VKS_MIXED_DIALECT,
     VKS_UNREPRESENTABLE,
 ];
 

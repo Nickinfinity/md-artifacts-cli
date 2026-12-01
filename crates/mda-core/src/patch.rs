@@ -239,7 +239,7 @@ pub fn patch_code(
     if ok { Ok(out) } else { Err(bad) }
 }
 
-/// Replace the single body of a template index with `code`, whatever its layout (fence, bare or flagged;
+/// Replace the single body of a template index with `code`, whatever its layout (fence, index or flagged;
 /// [`patch_code`] refuses the last two, the usual index shape). Only the body's span changes.
 ///
 /// # Examples

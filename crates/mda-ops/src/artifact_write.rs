@@ -6,13 +6,14 @@ use std::path::Path;
 
 use mda_core::error::Refusal;
 use mda_core::model::ArtifactModel;
-use mda_core::parse::decode;
+use mda_core::parse::{decode, parse_from_content};
 use mda_core::patch::{CodeTarget, FmField, PatchError, patch_code, patch_field};
 use mda_core::serialize::{SerializeError, serialize};
 use mda_vault::{content_hash, create_new, delete as vault_delete, replace};
 
 use crate::artifact::{
-    MAX_ARTIFACT_BYTES, bad_path, check_dirs_at, locate, locate_generic, mid_dirs, segments,
+    MAX_ARTIFACT_BYTES, bad_path, check_dirs_at, locate, locate_generic, mid_dirs,
+    refuse_no_payload, segments,
 };
 use crate::artifact_rewrite::{read_checked_at, rewrite_at};
 use crate::error::vault_error_at;
@@ -353,6 +354,12 @@ pub fn patch(ctx: &Ctx, req: PatchRequest) -> Result<WriteResponse, OpError> {
     let bytes = read_checked_at(&r, &req.expected_hash)?;
     // Lossy like `update` and Obsidian's own save: invalid UTF-8 becomes U+FFFD (decision #35).
     let content = decode(&bytes);
+    // D-12: a payload-less note is refused by every op that loads it, a surgical patch included.
+    refuse_no_payload(
+        &parse_from_content(&content, &req.path),
+        &content,
+        &req.path,
+    )?;
     let added = match &edit {
         PatchEdit::Title { value } | PatchEdit::Description { value } => value.len(),
         PatchEdit::Code { code, .. } => code.len(),

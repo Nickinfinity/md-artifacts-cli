@@ -93,18 +93,18 @@ fn canonical(m: &ArtifactModel) -> ArtifactModel {
 
 /// Layout normalisations (W7c, spec §7.6): notes are blank-line trimmed; a flagged file has one
 /// region entry per block (missing ones are default), named by the block heading when there are
-/// several; the payload language defaults to `markdown`; an empty bare body is the fenced shape.
+/// several; the payload language defaults to `markdown`; an empty index body is the fenced shape.
 fn canonical_layout(c: &mut ArtifactModel, sections: bool) {
     let t = c.artifact_type;
     let kind = c.layout.payload;
     let one_code = c.blocks.first().map_or("", |b| b.code.as_str());
-    if kind == PayloadKind::Bare && !sections && js_trim(one_code).is_empty() {
+    if kind == PayloadKind::Index && !sections && js_trim(one_code).is_empty() {
         c.layout.payload = PayloadKind::Fence;
     }
     match c.layout.payload {
-        // Notes or regions on a fenced / bare model are not normalised away: the guard refuses them.
+        // Notes or regions on a fenced / index model are not normalised away: the guard refuses them.
         PayloadKind::Fence => {}
-        PayloadKind::Bare => {
+        PayloadKind::Index => {
             for b in &mut c.blocks {
                 b.code = js_trim(&b.code).to_owned();
                 b.language = payload_language(t, &b.language);
@@ -131,7 +131,7 @@ fn canonical_layout(c: &mut ArtifactModel, sections: bool) {
     }
 }
 
-/// The language a flags / bare payload reads back with: the type's fixed one, else the given one,
+/// The language a flags / index payload reads back with: the type's fixed one, else the given one,
 /// else `markdown`.
 fn payload_language(t: ArtifactType, lang: &str) -> String {
     let l = lang_for(t, lang);

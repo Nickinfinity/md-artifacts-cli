@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
-use mda_core::model::ParsedArtifact;
+use mda_core::model::{ParsedArtifact, PayloadKind};
 use mda_core::naming::{NameError, validate_dir_segment};
-use mda_core::parse::{decode, parse_from_content};
+use mda_core::parse::{decode, has_code_fence, parse_from_content};
 use mda_core::registry::{ArtifactType, Format, type_for_dir};
 use mda_vault::{
     DirState, Root, VaultError, contain, content_hash, dir_state, list_dir, read_bounded,
@@ -295,12 +295,35 @@ pub(crate) fn no_dot_below_root(place: &Place, rel: &str, virt: &str) -> Result<
     if dotted { Err(bad_path(virt)) } else { Ok(()) }
 }
 
+/// D-12/D-22, the one owner: a note holds a fence or flags (an index its member list); only a
+/// Variables file may be blank. Every reader and the rewrite path call this before using or editing
+/// a parsed note, so a payload-less note is never read as empty nor overwritten (its prose lost).
+pub(crate) fn refuse_no_payload(
+    a: &ParsedArtifact,
+    content: &str,
+    path: &str,
+) -> Result<(), OpError> {
+    let fm = &a.frontmatter;
+    if fm.artifact_type != ArtifactType::Variables
+        && fm.index != Some(true)
+        && a.layout.payload == PayloadKind::Fence
+        && a.blocks.is_empty()
+        && !has_code_fence(content)
+    {
+        return Err(OpError::new(error::ARTIFACT_NO_PAYLOAD).with("path", path));
+    }
+    Ok(())
+}
+
 /// Read and parse one artifact on a resolved location: reads the physical `rel`, parses (types)
 /// and names errors by the virtual path.
 pub(crate) fn load_at(r: &Resolved) -> Result<ReadResponse, OpError> {
     let bytes = read_at(r)?;
+    let content = decode(&bytes);
+    let artifact = parse_from_content(&content, &r.virt);
+    refuse_no_payload(&artifact, &content, &r.virt)?;
     Ok(ReadResponse {
-        artifact: parse_from_content(&decode(&bytes), &r.virt),
+        artifact,
         hash: content_hash(&bytes),
     })
 }

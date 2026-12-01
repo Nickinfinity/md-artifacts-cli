@@ -33,7 +33,7 @@ use session::RpcSession;
 ///     }
 /// }
 /// let mut out = Vec::new();
-/// let input = b"{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocol\":\"2.0\"}}\n";
+/// let input = b"{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocol\":\"3.0\"}}\n";
 /// ServeAdapter::new(&Echo).run(&input[..], &mut out).unwrap();
 /// assert!(String::from_utf8(out).unwrap().contains("\"protocol\""));
 /// ```
@@ -78,9 +78,9 @@ impl<'a> ServeAdapter<'a> {
 /// ```
 /// let ctx = mda_ops::Ctx::new(None);
 /// let mut out = Vec::new();
-/// let input = b"{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocol\":\"2.0\"}}\n";
+/// let input = b"{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocol\":\"3.0\"}}\n";
 /// mda::serve::run(&ctx, &input[..], &mut out).unwrap();
-/// assert!(String::from_utf8(out).unwrap().contains("\"protocol\":\"2.6\""));
+/// assert!(String::from_utf8(out).unwrap().contains("\"protocol\":\"3.0\""));
 /// ```
 pub fn run(ctx: &Ctx, input: impl BufRead, out: impl Write) -> std::io::Result<()> {
     let caller = Caller {

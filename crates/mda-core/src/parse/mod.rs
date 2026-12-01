@@ -11,10 +11,10 @@ pub mod tokens;
 
 use std::collections::{HashMap, HashSet};
 
-pub use fence::{DEFAULTS_INFO, untagged_defaults};
+pub use fence::DEFAULTS_INFO;
 pub use text::decode;
 
-pub(crate) use blocks::{block_code_ranges, fenceless_headings};
+pub(crate) use blocks::block_code_ranges;
 pub(crate) use frontmatter::{body_range, key_of};
 
 use crate::error::{Limit, VKS_LIMIT, VarsError};
@@ -24,7 +24,7 @@ use crate::vks::{MAX_BLOCK_DEFAULTS, VksValue};
 use flags::FlagScan;
 use text::js_trim;
 
-/// Fence language reported for a flag-delimited or bare-body payload (the note's own markdown).
+/// Fence language reported for a flag-delimited or index payload (the note's own markdown).
 pub(crate) const PAYLOAD_LANG: &str = "markdown";
 
 /// True when the frontmatter-stripped body holds at least one flagged region (spec §7). The
@@ -39,10 +39,19 @@ pub fn is_flagged(content: &str) -> bool {
     !flags::extract_flagged_regions(frontmatter::strip(content)).is_empty()
 }
 
-/// The frontmatter alone (no payload: `language` is not filled from a fence) — the migration guard
-/// compares it (spec §11.1).
-pub(crate) fn frontmatter_of(content: &str) -> crate::model::Frontmatter {
-    frontmatter::parse(content, ArtifactType::Snippet)
+/// True when the body holds a content code fence; a `yaml VKs` defaults fence does not count
+/// (spec §7.5 rule 2). The payload test behind `artifact.no_payload`.
+///
+/// # Examples
+///
+/// ```
+/// assert!(mda_core::parse::has_code_fence("---\ntitle: a\n---\n\n```\n```\n"));
+/// assert!(!mda_core::parse::has_code_fence("---\ntitle: a\n---\nprose\n"));
+/// assert!(!mda_core::parse::has_code_fence("```yaml VKs\nVK-a: 1\n```\n"));
+/// ```
+pub fn has_code_fence(content: &str) -> bool {
+    fence::code_block(frontmatter::strip(content))
+        .is_some_and(|(_, lang)| lang.as_deref() != Some(DEFAULTS_INFO))
 }
 
 /// Index of the parsed block whose `vks` fence is also the file-level fence (its `varsError` is the
@@ -100,7 +109,7 @@ pub fn parse_from_content(content: &str, path: &str) -> ParsedArtifact {
     // Flags win over fences; flag-less files take the classic path unchanged.
     let scan = flags::scan_flags(frontmatter::strip(content));
     let payload = if scan.regions.is_empty() {
-        unflagged(content, fm.artifact_type)
+        unflagged(content, fm.index == Some(true))
     } else {
         flagged(scan, content)
     };
@@ -177,13 +186,18 @@ fn fenced(content: &str) -> Payload {
     }
 }
 
-/// A flag-less file: the fenced payload, or, for a whole-file type with no content fence, the bare
-/// body minus its `vars:` section. A `vks` fence is the defaults section, not content.
-fn unflagged(content: &str, ty: ArtifactType) -> Payload {
+/// A flag-less file: the fenced payload, or, for an index note with no content fence, its body (the
+/// member list). A `vks` fence is the defaults section, not content. Any other note with no fence
+/// is a fenced payload with no blocks (`load_at` refuses it).
+fn unflagged(content: &str, index: bool) -> Payload {
     let fenced = fenced(content);
     let has_content_fence =
         !fenced.code.is_empty() && fenced.fence_lang.as_deref() != Some(DEFAULTS_INFO);
-    if has_content_fence || !ty.info().writes_file {
+    // An empty content fence is the written form of an empty body: a fenced payload, not a list.
+    let empty_fence = fenced.code.is_empty()
+        && fenced.fence_lang.as_deref() != Some(DEFAULTS_INFO)
+        && top_code_range(content).is_some();
+    if has_content_fence || empty_fence || !index {
         return fenced;
     }
     let body = fence::strip_vars_section(frontmatter::strip(content));
@@ -199,7 +213,7 @@ fn unflagged(content: &str, ty: ArtifactType) -> Payload {
         blocks: vec![],
         vars_error,
         layout: Layout {
-            payload: PayloadKind::Bare,
+            payload: PayloadKind::Index,
             ..Layout::default()
         },
     }
@@ -260,6 +274,24 @@ fn flagged(scan: FlagScan, content: &str) -> Payload {
 mod tests {
     use super::*;
     use crate::error::{VKS_SYNTAX, VarsError};
+
+    #[test]
+    fn index_note_reads_as_the_index_layout_with_its_members() {
+        let c = "---\nartifactType: Template\ntitle: I\nindex: true\n---\n\n> [!note]\n1. [[a]]\n2. [[b]]\n";
+        let a = parse_from_content(c, "Templates/i.md");
+        assert_eq!(a.layout.payload, PayloadKind::Index);
+        assert_eq!(a.code, "> [!note]\n1. [[a]]\n2. [[b]]");
+        let plain = "---\nartifactType: Template\n---\nprose\n";
+        let a = parse_from_content(plain, "Templates/p.md");
+        assert!(a.layout.payload.is_fence() && a.code.is_empty() && a.blocks.is_empty());
+    }
+
+    #[test]
+    fn index_note_with_an_empty_tagged_fence_is_a_fenced_empty_body() {
+        let c = "---\nartifactType: Template\nindex: true\n---\n\n```markdown\n```\n";
+        let a = parse_from_content(c, "Templates/i.md");
+        assert!(a.layout.payload.is_fence() && a.code.is_empty() && a.blocks.is_empty());
+    }
 
     fn scan(regions: &[(&str, &str)]) -> FlagScan {
         FlagScan {

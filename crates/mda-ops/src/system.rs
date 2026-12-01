@@ -51,11 +51,12 @@ pub struct ListOpsResponse {
     pub ops: Vec<OpInfo>,
 }
 
-/// One op's name and summary.
+/// One op's name, summary and class (what it may touch; protocol 3.0, D-14).
 #[derive(Serialize)]
 pub struct OpInfo {
     pub name: String,
     pub summary: String,
+    pub class: OpClass,
 }
 
 /// `system.version`: the engine and protocol versions.
@@ -73,8 +74,8 @@ pub fn version(_ctx: &Ctx, _req: VersionRequest) -> Result<VersionResponse, OpEr
     })
 }
 
-/// `system.ops`: every registered op, in registry order. Reads [`OpCatalog`] but emits only name
-/// and summary: the class stays internal until the W3b format commit (D-14).
+/// `system.ops`: every registered op, in registry order, read from [`OpCatalog`]: name, summary and
+/// class (`read` | `vault_write` | `workspace_write` | `config`).
 ///
 /// # Examples
 ///
@@ -89,6 +90,7 @@ pub fn list_ops(_ctx: &Ctx, _req: ListOpsRequest) -> Result<ListOpsResponse, OpE
         .map(|o| OpInfo {
             name: o.name.to_owned(),
             summary: o.summary.to_owned(),
+            class: o.class,
         })
         .collect();
     Ok(ListOpsResponse { ops })

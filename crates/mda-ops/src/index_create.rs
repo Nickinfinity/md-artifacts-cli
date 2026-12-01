@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use mda_core::model::{ArtifactModel, ModelBlock};
+use mda_core::model::{ArtifactModel, ModelBlock, PayloadKind};
 use mda_core::multi_index::safe_rel_path;
 use mda_core::naming::{MAX_NAME_BYTES, NameError, node_ext, node_stem, slugify, validate_stem};
 use mda_core::registry::{ArtifactType, OutputNameKey};
@@ -180,6 +180,9 @@ fn index_model(t: ArtifactType, links: &[String]) -> ArtifactModel {
         .map(|(i, l)| format!("{}. [[{l}]]", i + 1))
         .collect::<Vec<_>>()
         .join("\n");
+    if !links.is_empty() {
+        m.layout.payload = PayloadKind::Index;
+    }
     m.blocks = vec![ModelBlock {
         code,
         ..ModelBlock::default()

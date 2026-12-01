@@ -1,16 +1,16 @@
 {
-  "blocks": [],
-  "code": "[[dir_2/subdir1/Button]]\n[[../../etc/passwd]]\n[[/etc/passwd]]",
-  "fileName": "hostile-index",
   "filePath": "Templates/multi-index/hostile-index.md",
+  "fileName": "hostile-index",
+  "relativePath": "multi-index/hostile-index.md",
   "frontmatter": {
     "artifactType": "Template",
-    "index": true,
-    "language": "markdown"
+    "language": "markdown",
+    "index": true
   },
+  "code": "[[dir_2/subdir1/Button]]\n[[../../etc/passwd]]\n[[/etc/passwd]]",
+  "vars": [],
+  "blocks": [],
   "layout": {
-    "payload": "bare"
-  },
-  "relativePath": "multi-index/hostile-index.md",
-  "vars": []
+    "payload": "index"
+  }
 }

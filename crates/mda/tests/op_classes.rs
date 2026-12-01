@@ -12,7 +12,7 @@ use mda_ops::command::{catalog::OpCatalog, factory};
 use mda_ops::executor::{Caller, FrontEnd, Policy};
 use mda_ops::{Ctx, OpError, Root};
 
-/// Plan 7.1, one row per registered op (50).
+/// Plan 7.1, one row per registered op (48 since W3b: the migrate ops are gone).
 const CLASSES: &[(&str, OpClass)] = &[
     ("artifact.create", VaultWrite),
     ("artifact.delete", VaultWrite),
@@ -32,8 +32,6 @@ const CLASSES: &[(&str, OpClass)] = &[
     ("leetcode.read", Read),
     ("leetcode.record_outcome", VaultWrite),
     ("leetcode.write", VaultWrite),
-    ("migrate.frontmatter.apply", VaultWrite),
-    ("migrate.frontmatter.plan", Read),
     ("naming.check", Read),
     ("naming.output", Read),
     ("render.text", Read),
@@ -67,9 +65,9 @@ const CLASSES: &[(&str, OpClass)] = &[
 ];
 
 #[test]
-fn catalog_has_fifty_rows_each_with_its_plan_class() {
+fn catalog_has_one_row_per_op_each_with_its_plan_class() {
     let rows = OpCatalog::new(factory()).list();
-    assert_eq!(rows.len(), 50);
+    assert_eq!(rows.len(), 48);
     let got: Vec<_> = rows.iter().map(|r| (r.name, r.class)).collect();
     assert_eq!(got, CLASSES);
     let names: Vec<_> = mda_ops::ops().iter().map(|r| r.name).collect();

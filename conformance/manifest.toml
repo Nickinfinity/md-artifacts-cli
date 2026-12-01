@@ -1,9 +1,9 @@
 # Conformance manifest: every case the harness (crates/mda-core/tests/conformance.rs) runs.
-# A file under parse/, serialize/, render/, migrate/ or leetcode/ that no case lists fails the suite.
+# A file under parse/, serialize/, render/ or leetcode/ that no case lists fails the suite.
 #
 # [[cases]]
 # id = "unique-id"                 # unique
-# kind = "parse"                   # parse | serialize | render | idempotent | migrate | leetcode
+# kind = "parse"                   # parse | serialize | render | idempotent | leetcode
 # group = "config-blocks"         # leetcode only: the TS helper test file the case exercises (W4 Q-23)
 # input = "parse/x.md"             # path relative to conformance/
 # expected = "parse/x.expected.json"
@@ -880,14 +880,6 @@ path = "Variables/rs-vks-err-limit.md"
 origin = "rust"
 
 [[cases]]
-id = "rs-vks-err-mixed-dialect"
-kind = "parse"
-input = "parse/rs-vks-err-mixed-dialect.md"
-expected = "parse/rs-vks-err-mixed-dialect.expected.json"
-path = "Variables/rs-vks-err-mixed-dialect.md"
-origin = "rust"
-
-[[cases]]
 id = "rs-vks-err-mixed-list"
 kind = "parse"
 input = "parse/rs-vks-err-mixed-list.md"
@@ -1612,235 +1604,6 @@ path = "Commands/artifact-form/command-with-defaults.md"
 origin = "rust"
 deviates_from_ts = "frontmatter block-list tags/paths (Obsidian's property form, #56); TS reads inline arrays only"
 
-# migrate (W6, spec §11): input decoded, core rewrite run; `expected` = exact output bytes, `skip` = the
-# expected skip code, neither = no change. `migration` = frontmatter | vks; vks needs `path`.
-
-[[cases]]
-id = "fm-snippet"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-snippet.md"
-expected = "migrate/fm-snippet.expected.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-agent"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-agent.md"
-expected = "migrate/fm-agent.expected.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-command"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-command.md"
-expected = "migrate/fm-command.expected.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-template"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-template.md"
-expected = "migrate/fm-template.expected.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-variables"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-variables.md"
-expected = "migrate/fm-variables.expected.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-no-frontmatter"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-no-frontmatter.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-body-fence-only"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-body-fence-only.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-body-fence-kept"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-body-fence-kept.md"
-expected = "migrate/fm-body-fence-kept.expected.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-has-artifacttype"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-has-artifacttype.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-stray-type"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-stray-type.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-bogus"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-bogus.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-aiprompt"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-aiprompt.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-index-paths"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-index-paths.md"
-expected = "migrate/fm-index-paths.expected.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-crlf"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-crlf.md"
-expected = "migrate/fm-crlf.expected.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-no-trailing-newline"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-no-trailing-newline.md"
-expected = "migrate/fm-no-trailing-newline.expected.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-bom"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-bom.md"
-expected = "migrate/fm-bom.expected.md"
-origin = "ts@b368c20"
-deviates_from_ts = "Q-B: BOM stripped on read; TS skips with a BOM reason"
-
-[[cases]]
-id = "fm-leading-blank"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-leading-blank.md"
-skip = "migrate.leading_blank"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-quoted"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-quoted.md"
-skip = "migrate.quoted_type"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-plain"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-plain.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "fm-block-list"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-block-list.md"
-expected = "migrate/fm-block-list.expected.md"
-origin = "rust"
-deviates_from_ts = "Rust-only: block-list tags (#57) left as they are"
-
-[[cases]]
-id = "fm-leetcode"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-leetcode.md"
-expected = "migrate/fm-leetcode.expected.md"
-origin = "rust"
-deviates_from_ts = "Rust-only: the LeetCode discriminator migration (D-37); the extension never had it"
-
-[[cases]]
-id = "fm-leetcode-padded"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-leetcode-padded.md"
-expected = "migrate/fm-leetcode-padded.expected.md"
-origin = "rust"
-deviates_from_ts = "Rust-only: the LeetCode discriminator migration (D-37); the extension never had it"
-
-[[cases]]
-id = "fm-leetcode-crlf"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-leetcode-crlf.md"
-expected = "migrate/fm-leetcode-crlf.expected.md"
-origin = "rust"
-deviates_from_ts = "Rust-only: the LeetCode discriminator migration (D-37); the extension never had it"
-
-[[cases]]
-id = "fm-leetcode-done"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-leetcode-done.md"
-origin = "rust"
-deviates_from_ts = "Rust-only: the LeetCode discriminator migration (D-37); the extension never had it"
-
-[[cases]]
-id = "fm-leetcode-quoted"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-leetcode-quoted.md"
-skip = "migrate.quoted_type"
-origin = "rust"
-deviates_from_ts = "Rust-only: the LeetCode discriminator migration (D-37); the extension never had it"
-
-[[cases]]
-id = "fm-leetcode-dupe"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-leetcode-dupe.md"
-origin = "rust"
-deviates_from_ts = "Rust-only: the LeetCode discriminator migration (D-37); the extension never had it"
-
-[[cases]]
-id = "fm-leetcode-case"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-leetcode-case.md"
-origin = "rust"
-deviates_from_ts = "Rust-only: the LeetCode discriminator migration (D-37); the extension never had it"
-
-[[cases]]
-id = "fm-leetcode-legacy-type"
-kind = "migrate"
-migration = "frontmatter"
-input = "migrate/fm-leetcode-legacy-type.md"
-origin = "rust"
-deviates_from_ts = "Rust-only: the LeetCode discriminator migration (D-37); the extension never had it"
-
-# --- LeetCode exercises (W4 H4.0b): synthetic inputs; expected = the extension's TS parser at 84c437d,
-# normalised to the engine wire shape by docs/conformance-gen/leetcode/export.cjs (local, gitignored).
-
 [[cases]]
 id = "lc-config-blocks-duplicate-first"
 kind = "leetcode"
@@ -1919,14 +1682,6 @@ kind = "leetcode"
 group = "frontmatter"
 input = "leetcode/frontmatter/lc-frontmatter-custom-keys.md"
 expected = "leetcode/frontmatter/lc-frontmatter-custom-keys.expected.json"
-origin = "ts@84c437d"
-
-[[cases]]
-id = "lc-frontmatter-ignored-key"
-kind = "leetcode"
-group = "frontmatter"
-input = "leetcode/frontmatter/lc-frontmatter-ignored-key.md"
-expected = "leetcode/frontmatter/lc-frontmatter-ignored-key.expected.json"
 origin = "ts@84c437d"
 
 [[cases]]
@@ -2241,20 +1996,12 @@ expected = "leetcode/project-parser/lc-project-parser-unknown-role.expected.json
 origin = "ts@84c437d"
 
 [[cases]]
-id = "lc-rules-legacy-type"
+id = "lc-rules-wrong-case-discriminator"
 kind = "leetcode"
 group = "rules"
-input = "leetcode/rules/lc-rules-legacy-type.md"
-expected = "leetcode/rules/lc-rules-legacy-type.expected.json"
-origin = "ts@84c437d"
-
-[[cases]]
-id = "lc-rules-lowercase-discriminator"
-kind = "leetcode"
-group = "rules"
-input = "leetcode/rules/lc-rules-lowercase-discriminator.md"
-expected = "leetcode/rules/lc-rules-lowercase-discriminator.expected.json"
-origin = "ts@84c437d"
+input = "leetcode/rules/lc-rules-wrong-case-discriminator.md"
+expected = "leetcode/rules/lc-rules-wrong-case-discriminator.expected.json"
+origin = "rust"
 
 [[cases]]
 id = "lc-section-bounds-heading-in-fence"
@@ -2345,12 +2092,12 @@ expected = "leetcode/type-derivation/lc-type-derivation-absent-no-test.expected.
 origin = "ts@84c437d"
 
 [[cases]]
-id = "lc-type-derivation-derived-from-test-type"
+id = "lc-type-derivation-test-type-ignored"
 kind = "leetcode"
 group = "type-derivation"
-input = "leetcode/type-derivation/lc-type-derivation-derived-from-test-type.md"
-expected = "leetcode/type-derivation/lc-type-derivation-derived-from-test-type.expected.json"
-origin = "ts@84c437d"
+input = "leetcode/type-derivation/lc-type-derivation-test-type-ignored.md"
+expected = "leetcode/type-derivation/lc-type-derivation-test-type-ignored.expected.json"
+origin = "rust"
 
 [[cases]]
 id = "lc-type-derivation-stack-declared"

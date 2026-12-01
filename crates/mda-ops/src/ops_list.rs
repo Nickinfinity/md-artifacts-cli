@@ -4,8 +4,8 @@
 use crate::command::factory::{CommandFactory, entry};
 use crate::{
     artifact, artifact_rename, artifact_write, index, index_create, leetcode, leetcode_create,
-    leetcode_put, leetcode_write, migrate, naming, prefill, render, system, types, types_move,
-    validate, vars, varsets, vault, write_file,
+    leetcode_put, leetcode_write, naming, prefill, render, system, types, types_move, validate,
+    vars, varsets, vault, write_file,
 };
 
 pub(crate) static FACTORY: CommandFactory = CommandFactory::new(&[
@@ -37,8 +37,6 @@ pub(crate) static FACTORY: CommandFactory = CommandFactory::new(&[
     entry::<leetcode_put::WriteRequest>(
         "Write a LeetCode exercise from the model, re-emitting unchanged layout blocks",
     ),
-    entry::<migrate::ApplyRequest>("Rewrite planned files: type: → artifactType:"),
-    entry::<migrate::PlanRequest>("List files whose frontmatter type: needs migrating"),
     entry::<naming::CheckRequest>("Check a vault file name, or derive the default one"),
     entry::<naming::OutputRequest>("The output file name a whole-file artifact would write"),
     entry::<render::TextRequest>("Fill tokens in text with values (no artifact)"),

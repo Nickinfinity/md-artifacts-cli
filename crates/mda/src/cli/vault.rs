@@ -31,7 +31,7 @@ pub enum VaultCmd {
         /// A known vault folder.
         path: PathBuf,
     },
-    /// Check every artifact file: read errors, invalid variables, pending migrations (exit 1 on errors).
+    /// Check every artifact file: read errors, invalid variables (exit 1 on errors).
     Validate,
 }
 
@@ -80,6 +80,7 @@ pub(super) fn success(op: &str, v: &Value) -> Option<String> {
     let rows = |k: &str| v[k].as_array().into_iter().flatten();
     let name = |x: &Value, k: &str| clean(x[k].as_str().unwrap_or("?"), false);
     let lines: Vec<String> = match op {
+        "vault.validate" => validate_lines(v),
         "vault.inspect" => {
             let kind = if v["isObsidianVault"] == true {
                 "vault"
@@ -146,4 +147,47 @@ pub(super) fn success(op: &str, v: &Value) -> Option<String> {
         _ => return None,
     };
     Some(lines.join("\n"))
+}
+
+/// `vault.validate`: one line per issue, then the totals.
+fn validate_lines(v: &Value) -> Vec<String> {
+    use super::print::{coded_value, s};
+    let mut out: Vec<String> = Vec::new();
+    for i in v["issues"].as_array().into_iter().flatten() {
+        out.push(format!(
+            "{}  {}  {}",
+            s(i, "severity"),
+            s(i, "path"),
+            coded_value(i["code"].as_str().unwrap_or("?"), &i["params"])
+        ));
+    }
+    let cut = if v["truncated"] == true {
+        "  (first 10000 issues shown)"
+    } else {
+        ""
+    };
+    out.push(format!(
+        "{} files, {} errors, {} warnings{cut}",
+        v["files"], v["errors"], v["warnings"]
+    ));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn report_exit_maps_validate_errors() {
+        assert_eq!(
+            super::super::report_exit("vault.validate", &json!({"errors": 1})),
+            1
+        );
+        let ok = json!({"errors": 0, "warnings": 3});
+        assert_eq!(super::super::report_exit("vault.validate", &ok), 0);
+        assert_eq!(
+            super::super::report_exit("vault.inspect", &json!({"errors": 5})),
+            0
+        );
+    }
 }

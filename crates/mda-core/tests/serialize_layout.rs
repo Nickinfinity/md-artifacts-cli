@@ -127,7 +127,7 @@ fn hand_written_layout_converges_in_one_rewrite() {
 }
 
 #[test]
-fn bare_body_and_paths_round_trip() {
+fn index_body_and_paths_round_trip() {
     let src = "---
 artifactType: AIAgentsConfig
 title: Harness
@@ -147,7 +147,7 @@ Run me to scaffold every agent.
     assert_eq!(round_trip(src, "AIAgentsConf/i.md"), src);
     let m = from_parsed(&parse_from_content(src, "AIAgentsConf/i.md"));
     assert_eq!(m.paths, ["agents", "docs/agents"]);
-    assert_eq!(m.layout.payload, PayloadKind::Bare);
+    assert_eq!(m.layout.payload, PayloadKind::Index);
 }
 
 #[test]
@@ -194,9 +194,9 @@ fn blocks_disagreeing_on_a_default_are_refused() {
 
 #[test]
 fn layout_the_type_cannot_carry_is_refused() {
-    // Bare is whole-file only; flags are not a Variables shape; notes need flags.
+    // Index is for index notes only; flags are not a Variables shape; notes need flags.
     for v in [
-        json!({"artifactType":"Snippet","layout":{"payload":"bare"},"blocks":[{"code":"x"}]}),
+        json!({"artifactType":"Snippet","layout":{"payload":"index"},"blocks":[{"code":"x"}]}),
         json!({"artifactType":"Variables","layout":{"payload":"flags"},"blocks":[]}),
         json!({"artifactType":"Snippet","layout":{"notes":"n"},"blocks":[{"code":"x"}]}),
     ] {

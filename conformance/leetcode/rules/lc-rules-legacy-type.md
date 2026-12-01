@@ -1,4 +1,0 @@
----
-type: leetcode
-title: Legacy
----

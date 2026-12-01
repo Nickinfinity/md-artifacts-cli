@@ -12,15 +12,15 @@ client (CLI, VS Code extension, TUI, MCP) sees vault content only through the en
 > (`md-artifacts-snippets_and_tools-vscode` @ `b368c20`). §1–§8 describe the same format the extension
 > reads and writes today; only the implementation references changed. **§9 and §10 are new** (YAML
 > variable bodies, structured values, directives); the decisions they cite (D-2…D-11) were **ruled at
-> the engine-port plan's W1 Role A pass 1 (2026-10-09)**. §11.2 stays proposed until W6. Until the extension cuts over to the
+> the engine-port plan's W1 Role A pass 1 (2026-10-09)**. Until the extension cuts over to the
 > engine, parity with the extension's behaviour is measured by `conformance/`, not by reading code.
 > **§7.6 (lossless layout) and the Obsidian-style frontmatter (§1.1, §1.4, §8.7) were ruled at engine
 > W7c (2026-10-19)**: `create(read(f))` loses nothing the format defines, and a file in canonical layout
 > is written back byte for byte. Recorded deviations from the extension: `deviates_from_ts` in
 > `conformance/manifest.toml`.
 > **The defaults fence is ```` ```yaml VKs ```` since engine W7d (2026-10-20, §9)**; ```` ```vks ```` is no
-> longer read. **The `KEY=value` dialect, the unfenced `vars:` section and the vks migration are gone since
-> W7e** (2026-10-20, §9.6, §11.2).
+> longer read. **Protocol 3.0 reads no older layout**: no `KEY=value` dialect, no unfenced `vars:` section,
+> no `type:` key, no bare body, no migration op (§7.5, §9.6, §11).
 
 > Examples use `~~~` as the outer fence so inner ```` ``` ```` fences render literally. In a real file
 > every fence is a standard triple backtick.
@@ -32,7 +32,7 @@ client (CLI, VS Code extension, TUI, MCP) sees vault content only through the en
 | Frontmatter, code fence, `##` blocks, flags, tokens | `mda-core/src/parse/` |
 | The `vks` body (both dialects) | `mda-core/src/vks/` (codec) |
 | Token substitution and directive resolution (§4.1, §10) | `mda-core/src/render/` |
-| Emission | `mda-core/src/serialize/` (`mod.rs`; flags and bare bodies `payload.rs`; the round-trip guard `guard.rs`) |
+| Emission | `mda-core/src/serialize/` (`mod.rs`; flags `payload.rs`; the round-trip guard `guard.rs`) |
 | Artifact types, directories, per-type properties | `mda-core/src/registry.rs` |
 | Language names, fence aliases, file extensions | `mda-core/src/language.rs` |
 | Output file names (whole-file types), vault file-name stems, the default slug (§14) | `mda-core/src/naming.rs` |
@@ -81,8 +81,7 @@ each line is split on its **first** `:`; the key and value are trimmed. Unknown 
 
 - **`artifactType` is the only type key.** A legacy `type: <lowercase>` line is **not read** — not as
   a fallback, not as a second key. It is an unrecognised line; the other keys still parse, and the type
-  falls back to the directory default. The way forward for such files is the frontmatter migration
-  (`mda migrate frontmatter`, §11.1).
+  falls back to the directory default.
 - **`index` and `paths` are emitted** when the model sets them (§8.7; `paths` since W7c).
 - A blank line after the closing `---` is optional.
 
@@ -121,11 +120,9 @@ defaults section is kept, after the detected ones.
 - **Plain text** (`language` empty): a bare ```` ``` ```` fence and **no** `language` key at all.
 - **Defaults:** a `vars:` label then a ```` ```yaml VKs ```` fence, emitted **only if** at least one var has
   a non-empty value or a structured value (§9.3). Body per §9.5.
-- **Empty whole-file body:** a `Template` / `AIAgentsConfig` model with empty code and no defaults to
-  emit is written as **frontmatter only** (no fence), which reads back with empty code and **no** language
-  (§7.5: an empty bare body falls through to the fenced reading).
-  *(W3b R-28(1); the extension writes an empty fence, which its own parser then reads back as the fence
-  text — recorded deviation.)*
+- **Empty whole-file body:** a `Template` / `AIAgentsConfig` model with empty code is written with an
+  **empty fence** (```` ``` ```` then ```` ``` ````, no language), which reads back as one empty block. *(Protocol 3.0;
+  was frontmatter only, which §7.5 now refuses as having no payload.)*
 
 ---
 
@@ -229,7 +226,7 @@ VK-db_url: mongodb://localhost:27017
   re-scanned**: a value containing `<VK-y>` is output as those characters. *(Engine-port W3 R-11; the
   extension's two-pass `resolveVars` re-scans values placed by an adjacent pair — recorded deviation.)*
 - **What is a variable when rendering:** every default (§1.3 / §9) **plus every token detected in the
-  code being rendered**, in every layout (fenced, flagged, bare body). *(W3 R-25(1); the extension's
+  code being rendered**, in every layout (fenced, flagged). *(W3 R-25(1); the extension's
   fenced reader knows declared defaults only, so a fenced token without a default could never be
   filled — recorded deviation. `artifact.read` still reports a fenced file's defaults only.)*
 - **Unknown variables stay literal**, so partial substitution is safe. Supplied values whose name matches
@@ -296,8 +293,8 @@ registry (`registry.rs`) is the single source for these properties.
 |---|---|---|---|---|---|---|
 | `Snippet` | `Snippets/` | free (or plain text) | code fence | yes | no | |
 | `Command` | `Commands/` | **locked to `bash`** | code fence | yes | no | The emitter writes `bash` in frontmatter (single-block) and on every fence; `sh` or an empty fence still parses and is normalised on write |
-| `Template` | `Templates/` | free | code fence, flags, or bare body | **no** | **yes** | §5.1. May be an index (§8) |
-| `AIAgentsConfig` | `AIAgentsConf/` | optional | flags, code fence, or bare body | yes (authoring) / one region to write | **yes** | §5.2. May be an index (§8) |
+| `Template` | `Templates/` | free | code fence or flags | **no** | **yes** | §5.1. May be an index (§8) |
+| `AIAgentsConfig` | `AIAgentsConf/` | optional | flags or code fence | yes (authoring) / one region to write | **yes** | §5.2. May be an index (§8) |
 | `Variables` | `Variables/` | n/a | the vks fence | yes (sub-sets) | no | §3, §6 |
 | `AIPrompt` | `AIPrompts/` | always `markdown` | **flags** | yes (named regions) | no | §5.3 |
 | `LeetCode` | `LeetCode/` | n/a | its own format | n/a | no | Exercises: `spec/LEETCODE_FILE_FORMAT.md` (registry `format: leetcode`, disabled by default). Generic content ops answer `artifact.unsupported_type`; tree, rename (without a model), delete and `naming.check` accept it |
@@ -343,13 +340,13 @@ target: CLAUDE.md
   verbatim. The typed name, `target:` and the fallback are path-injection surfaces (same rejection and
   validation rules as §5.1).
 - Writing requires a single block/region, even though authoring may use several.
-- Usually authored with flags (§7); a fence or a bare body also works (§7.5).
+- Usually authored with flags (§7); a fence also works (§7.5).
 
 ### 5.3 `AIPrompt`
 
 Authored with flags exactly like an agent config's markdown payload; language is always `markdown`.
-It is **not** a whole-file type, so the bare-body fallback (§7.5) never applies: a prompt with **no
-flags and no fence parses to an empty payload**. That is accepted behaviour, not a bug. It is the only
+A prompt with **no flags and no fence** has no payload and is refused on read (`artifact.no_payload`,
+§7.5). It is the only
 type whose rendered output may be delivered to either an editor or a terminal (clients decide which;
 the engine only renders).
 
@@ -432,18 +429,18 @@ flagged file exactly as to a fenced one. **Flags are written back** (W7c, §7.6)
 `flags` is emitted with its flags, notes and `***` wrapping, so a payload holding fences or `## ` lines
 survives a rewrite.
 
-### 7.5 Flags are optional for whole-file types
+### 7.5 Every note has a payload *(protocol 3.0)*
 
 Payload precedence, strictly ordered:
 
 1. **Flags** — if any region exists, that is the payload.
 2. **Code fence** — a ```` ```yaml VKs ```` fence does not count (it is the defaults section).
-3. **Bare body** — **only for whole-file types** (`Template`, `AIAgentsConfig`): the whole body minus
-   its `vars:` label and ```` ```yaml VKs ```` fence, with `language: markdown`.
-   An **empty** bare body (after trimming) does not take this rule: the payload is the empty fenced
-   reading — empty code, no language (W3b R-29; §1.4 relies on it).
 
-`Snippet`, `Command`, `Variables` and `AIPrompt` never take rule 3.
+There is **no bare body**: a note that is not an index (§8) and not a Variables file, with neither
+flags nor a code fence, has no payload. The parser reads it as `fence` with no blocks, and **every op
+that loads it refuses it** with `artifact.no_payload{path}` (nothing is written). A Variables file
+needs no payload (a blank one is valid, §8.1 of the sets shape); an index note's layout is `index` and
+its body is the member list (§8).
 
 
 ### 7.6 Layout — writing a file back losslessly *(ruled — engine W7c, 2026-10-19)*
@@ -461,7 +458,7 @@ the same object back. Absent (the default) means **fenced** (§1–§2).
 
 | Field | Meaning |
 |---|---|
-| `payload` | `fence` (default, omitted) · `bare` (§7.5 rule 3, whole-file types, one block) · `flags` (§7) |
+| `payload` | `fence` (default, omitted) · `flags` (§7) · `index` (an index note, §8: the body is the member list) |
 | `regions[i].name` | the flag name; with two or more regions it is block `i`'s heading |
 | `regions[i].notes` | the text between the previous region (or the frontmatter) and this start flag; omitted when empty |
 | `regions[i].rule` | the region's first and last lines are `***` visual rules (chrome); omitted when false |
@@ -496,26 +493,24 @@ vars:
   Blank lines separate the parts; an empty part is left out with its blank line; `***` lines only
   when `rule` is true. The defaults fence is file-level (§7.3) and holds **every valued var of every
   block** (the reader gives every region every default, so blocks that disagree on a value are refused).
-- **Canonical bare layout:** frontmatter, a blank line, the trimmed body, then the defaults section.
-  A bare model with an empty body is the empty fenced shape (§1.4).
 - **Normalisations** (the round-trip guard applies them to both sides, nothing else): notes and
   payload trimmed as the reader trims them; missing `regions` entries are default; with several
   regions the name is the heading; the payload language defaults to `markdown`.
 - **Refused, never written lossy** (`artifact.unrepresentable{field, reason: round_trip}`): notes holding
   a start flag, a defaults fence or an unclosed fence; a payload holding an end flag, an all-asterisk
-  line or an unclosed fence; `bare` on a non-whole-file type or with a fence in the body; `flags` on a
-  Variables file; regions or notes on a fenced model.
+  line or an unclosed fence; `flags` on a Variables file; regions or notes on a fenced model.
 - **Byte for byte:** for a file already in canonical layout, `serialize(from_parsed(parse(f))) == f`.
   A hand-written file converges in one rewrite; what changes is spacing, key order, list style, the
   defaults fence's position and key order, and a missing end flag — never text the reader saw.
 - **Ceilings:** an all-asterisk line in the **middle** of a region is chrome and is dropped (§7.2); only
   the wrapping pair is recorded. A fence-less `## ` section of a multi-block file is not a block (§2) and
   is not carried; neither is prose around the fence of a fenced file (§1.2).
-- **Older clients:** a 1.0 client never sends `layout` / `paths`. `artifact.update` (and every `vars.*`
-  edit) on a flagged file whose model is not `flags`, or on an index whose `paths` the model drops, stays
-  `artifact.not_serializable{reason: flagged | index}` — the pre-W7c answer, so such a client can never
-  erase notes or `paths`. A flagged **Variables** file is always refused (`flagged`). A frontmatter
-  `artifact.patch` is byte-surgical and allowed on a flagged file; a code patch there stays refused.
+- **Data-loss protection:** `artifact.update` (and every `vars.*` edit) on a flagged file whose model
+  is not `flags`, or on an index whose model drops its `index` layout or `paths`, is refused
+  `artifact.not_serializable{reason: flagged | index}` with the file unchanged — the engine cannot
+  represent the request without erasing notes, regions or members. A flagged **Variables** file is
+  always refused (`flagged`). A frontmatter `artifact.patch` is byte-surgical and allowed on a flagged
+  file; a code patch there stays refused.
 ---
 
 ## 8. Template indexes — `index: true`
@@ -627,8 +622,7 @@ keeps a defaults fence apart from a YAML **code** fence (a docker-compose or Kub
 a bare ```` ```yaml ```` would collide with. It is case-sensitive and the only info string with a space
 that opens a fence (§1.2: any other ```` ```lang words ```` opener is not a fence). The pre-W7d
 ```` ```vks ```` spelling is **no longer read**: such a fence is an ordinary code fence with language
-`vks`. `vault.validate` warns `vars.untagged_defaults{info}` on a ```` ```yaml ```` (any info but
-`VKs`) or ```` ```vks ```` fence whose first significant line is a `VK-` key. A read reports a
+`vks`. A read reports a
 defaults fence's `fenceLang` (and a Variables file's hoisted `language`) as `yaml VKs`.
 
 ### 9.1 Grammar — a strict YAML subset (D-1, closed: hand-rolled, no YAML library)
@@ -673,7 +667,6 @@ in `code font` are the fixed vocabulary, part of the protocol like the codes the
 | `vks.inline_comment` | — | ` #` after a value on the same line (`name: a # note`, `color: #fff`); never truncated |
 | `vks.control_char` | — | a C0 control character or DEL other than tab; a newline is legal only as a line break or `"\n"` |
 | `vks.limit` | `limit`: `body_bytes` · `depth` · `nodes` · `list_items` · `map_keys` · `block_defaults`; `max` | any §9.7 limit, checked before the work it bounds |
-| `vks.mixed_dialect` | — | a non-comment line that is not a valid entry or item, contains `=`, and has no `:` before its first `=` — a `KEY=value` line of the removed dialect (§9.6) |
 
 Emission has one more code, `vks.unrepresentable` (§9.5).
 
@@ -750,10 +743,9 @@ of records.
 ### 9.6 The `KEY=value` dialect is gone *(ruled — engine W7e, 2026-10-20; was D-6 dual-read)*
 
 A defaults body is read as YAML (§9.1) only. There is no per-fence classifier and no unfenced `vars:`
-section: a `KEY=value` line is `vks.mixed_dialect` (so a whole pre-§9 body is rejected with that code,
-on its first line), and `vars:` followed by bare `KEY=value` lines after the code is plain text. An empty
-or comment-only body still reads as no vars. The vks migration that converted old bodies was removed with
-it (§11); a vault from before §9 needs converting with an engine older than 0.10.0 first.
+section: a `KEY=value` line is an ordinary syntax error, `vks.syntax{rule: expected_entry}`, and `vars:`
+followed by bare `KEY=value` lines after the code is plain text. An empty or comment-only body still reads
+as no vars. The engine reads no older layout (protocol 3.0).
 
 ### 9.7 Limits (checked before the work they bound)
 
@@ -861,61 +853,25 @@ const users = [
 
 ---
 
-## 11. Migrations *(ruled — engine-port W6 Role A pass 1, 2026-10-16)*
+## 11. Validation — `vault.validate` *(protocol 3.0: the migrations are gone)*
 
-One migration: a **plan** op that writes nothing and an **apply** op that rewrites files surgically,
-`migrate.frontmatter.plan|apply` (CLI `mda migrate frontmatter plan|apply`). Never automatic. (The vks
-migration, `migrate.vks.plan|apply`, was removed at W7e with the dialect it converted, §9.6.) Rules:
+The engine reads, detects and converts no older layout; there is no migration op. `vault.validate`
+checks the current format only.
 
 - **Scope:** every type's directory (`Snippets/`, `Commands/`, `Templates/`, `AIAgentsConf/`,
-  `AIPrompts/`, `Variables/`, `LeetCode/`; each at its location, §15), walked once with one shared budget (depth 32, 10 000 entries, 64 MiB
-  read; past it → `walk.limit{limit, max}`). Symlinked directories are **never descended** (deviation
-  from the extension, which descends contained ones); a symlinked `.md` file inside the vault is read
-  and written through (as `artifact.update`). `.obsidian/`, `.mda/`, `.git/`, `.trash/` are out of
-  scope by construction.
-- **Plan** → `{changes[…], skipped[{path, code, params}]}`; every change carries the file's `hash`.
-  A plan never carries variable values.
-- **Apply** takes `{files[{path, hash}]}` (≤ 10 000 entries; each path vault-relative, `.md`, under a
-  type directory, else the whole request is refused `artifact.bad_path` before any I/O). Per file:
-  bounded read (64 MiB budget across the call) → hash check (`file.conflict`) → the rewrite re-run on
-  the fresh bytes → atomic replace. Result per file: `written{hash}` or `skipped{code, params}`
-  (`migrate.up_to_date` when nothing is left to change), plus `written` / `skipped` counts. One file's
-  failure never aborts the rest; a file the plan cannot read is listed in `skipped` with its code.
-- **Bytes:** only the migrated span changes, except that the file is decoded lossily and written
-  without a BOM, as every engine write (§1); the plan flags such files with `normalises: [bom |
-  encoding]`. Idempotent: apply, then plan → no change.
-
-### 11.1 Frontmatter — `type:` → `artifactType:`
-
-Inside the first frontmatter block, when no `artifactType:` key exists, the first `type:` line whose
-trimmed value is a legacy name (the registry type name in lowercase, plus `agent` → `AIAgentsConfig`;
-`AIPrompt` and `LeetCode` have none) is rewritten to `artifactType: <TypeName>`, keeping its line ending. Unknown
-values are left silently. Skipped with a code: a blank line before the frontmatter
-(`migrate.leading_blank`), a quoted value (`migrate.quoted_type{value}`). Every other byte — `index:`,
-`paths:`, unknown keys, block-list `tags:`/`paths:` (§1.1; not normalised) — is preserved.
-
-**LeetCode discriminator** (since 2.6, D-37): when the frontmatter has exactly one `artifactType:` line and its trimmed
-value is exactly `leetcode`, that line becomes `artifactType: LeetCode`. A quoted `"leetcode"` / `'leetcode'` is skipped
-(`migrate.quoted_type{value}`); `LeetCode` (done), case variants (`LEETCODE`, `Leetcode`), a trailing comment and two
-`artifactType` lines are left silently. With an `artifactType:` line present the `type:` rule above never runs. The rule is
-**path-blind** (D-38): any file in the walk with exactly that value is rewritten, wherever its type directory.
-
-### 11.2 *(removed — W7e)*
-
-The `vks` migration (legacy `KEY=value` bodies → YAML) and its `migrate.unfenced_vars` report are gone with
-the dialect (§9.6).
-
-### 11.3 Validation — `vault.validate`
-
-Same scope and walk as §11. Response `{files, errors, warnings, truncated, issues[{path, code, params,
-severity}]}`, listing only files with issues; at most 10 000 issues are listed (`truncated: true`
-past that; the counts stay exact). A block's `varsError` carries `block` in its params and is not
-repeated when it equals the file-level one. **Errors:** a read failure (`file.too_large`,
-`file.not_regular`, `io.failed`, `path.outside_root`) or a file/block `varsError`. **Warnings:** a
-pending frontmatter migration (`migrate.pending{kind: frontmatter}`), a `## ` section with no defaults
-fence in a Variables file (dropped by every rewrite), a mixed Variables file (§13.1), and a fence with
-`VK-` keys that is not ```` ```yaml VKs ```` (`vars.untagged_defaults{info}`, §9). `mda vault
-validate` exits 1 when `errors > 0`, else 0.
+  `AIPrompts/`, `Variables/`, `LeetCode/`; each at its location, §15), walked once with one shared
+  budget (depth 32, 10 000 entries, 64 MiB read; past it → `walk.limit{limit, max}`). Symlinked
+  directories are **never descended**; a symlinked `.md` file inside the vault is read through.
+  `.obsidian/`, `.mda/`, `.git/`, `.trash/` are out of scope by construction.
+- **Response** `{files, errors, warnings, truncated, issues[{path, code, params, severity}]}`, listing
+  only files with issues; at most 10 000 issues are listed (`truncated: true` past that; the counts
+  stay exact). A block's `varsError` carries `block` in its params and is not repeated when it equals
+  the file-level one.
+- **Errors:** a read failure (`file.too_large`, `file.not_regular`, `io.failed`, `path.outside_root`),
+  a file/block `varsError`, and the LeetCode structural rules (`leetcode.rule.key_order`,
+  `leetcode.rule.discriminator`). **Warnings:** a mixed Variables file (§13.1), a `LeetCode/` note that
+  is not an exercise (`leetcode.not_exercise`), and the LeetCode parse warnings.
+- `mda vault validate` exits 1 when `errors > 0`, else 0.
 
 ## 12. Engine configuration files *(ruled — engine-port W4 Role A pass 1, 2026-10-11)*
 

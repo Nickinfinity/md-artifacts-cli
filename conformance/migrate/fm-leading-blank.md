@@ -1,5 +1,0 @@
-
----
-type: command
----
-body
