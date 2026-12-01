@@ -166,7 +166,19 @@ mod tests {
         let cmd = F.build("t.echo", json!({"x": "1"})).unwrap();
         assert_eq!((cmd.name(), cmd.class()), ("t.echo", OpClass::Read));
         let ctx = Ctx::new(None);
-        assert_eq!(cmd.execute(&ExecutionContext { ctx: &ctx }).unwrap(), "1");
+        let (s, sv) = (
+            crate::session::Session::from_ctx(&ctx),
+            crate::services::Services::for_ctx(&ctx),
+        );
+        assert_eq!(
+            cmd.execute(&ExecutionContext {
+                ctx: &ctx,
+                session: &s,
+                services: &sv
+            })
+            .unwrap(),
+            "1"
+        );
         assert!(F.build("t.echo", Value::Null).is_ok());
     }
 

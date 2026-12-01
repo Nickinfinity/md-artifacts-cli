@@ -23,6 +23,8 @@ pub mod registry;
 mod rename_links;
 pub mod render;
 pub mod scope;
+pub mod services;
+pub mod session;
 pub mod system;
 pub mod types;
 pub mod types_move;

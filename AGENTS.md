@@ -3,6 +3,13 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-01): W4b of plan `refactoring-reformat` landed (MAC-36) — seam, behaviour-neutral, beside today's code**:
+> `mda-ops/src/session/` (`Session` + `SessionState` State; `VaultResolver` chain `FlagStep` → `DefaultStep`; `VaultInspector`),
+> `mda-ops/src/services/` (`Services`: `StoreFactory` / `FileSinkFactory` + Fs and `MemoryStoreFactory` impls, the machine
+> `ConfigStore`, `ErrorTranslator`), `location/resolver.rs` (`LocationResolver`, `TypeLocation` = the moved `Place`),
+> `mda/src/engine.rs` (`EngineBuilder` → `Engine`: the composition root; CLI and `serve` built from it, formatter injected);
+> `ExecutionContext {ctx, session, services}`; `InProcessClient` bridges `Ctx` ⟷ `Session` per call (D-36) until W4c moves
+> every op onto the session and services and deletes `Ctx`, `dispatch` and the free vault fns.
 > **Status (2026-12-01): W4a of plan `refactoring-reformat` landed (MAC-36) — seam, behaviour-neutral**: the storage ports
 > `mda-core/src/ports/` (`ArtifactReader`, `FileWriter`, `ArtifactMover`, `ArtifactStore`, `PathProvisioner`, `ConfigStore`,
 > `VaultWalk`; `StoreError` = the moved `VaultError`, re-exported by mda-vault under its old name; `WalkBudget`, `normal_only`,
@@ -253,6 +260,8 @@ md-artifacts-cli/
 │   │   └── src/
 │   │       ├── lib.rs         # PROTOCOL constant, re-exports (Ctx, OpError, dispatch, ops, CommandFactory, OpCatalog, EngineClient, Root)
 │   │       ├── registry.rs    # Ctx; the facades `ops()` (catalog rows) and `dispatch` (= LoggingClient(InProcessClient))
+│   │       ├── session/       # Session (State), VaultResolver (FlagStep, DefaultStep), VaultInspector (W4b)
+│   │       ├── services/      # Services, StoreFactory, FileSinkFactory (Fs + memory impls) (W4b)
 │   │       ├── ops_list.rs    # THE registration list: a `static FACTORY: CommandFactory`, one `entry::<XRequest>(summary)` per op (W2)
 │   │       ├── command/       # OpMeta + OpRun → OpCommand, OpClass, ExecutionContext, `respond`; factory.rs (CommandFactory), catalog.rs (OpCatalog) (W1); every request struct implements OpMeta + OpRun next to its op fn (W2); `factory()`
 │   │       ├── executor/      # OpExecutor, Policy, Caller; direct.rs (CoreExecutor), guarded.rs (GuardedExecutor), policy.rs (AllowAll, AllOf, AnyOf) (W1)
@@ -270,7 +279,8 @@ md-artifacts-cli/
 │   ├── mda/                   # lib + bin: `mda`
 │   │   └── src/
 │   │       ├── main.rs        # 3 lines: `mda::cli::run()`
-│   │       ├── lib.rs         # pub mod cli · serve · debug
+│   │       ├── lib.rs         # pub mod cli · serve · debug · engine
+│   │       ├── engine.rs      # EngineBuilder → Engine: THE composition root (W4b)
 │   │       ├── cli/           # clap derive, one enum per ops group (`artifact.rs`, `index.rs`, `vault.rs`, `vars.rs`, `varsets.rs`; English table `english.rs`), `mda call`; human printer + --json; exit codes; `CliAdapter` (argv → op + params → client stack → formatter; W2); output/ (OutputFormatter: HumanFormatter, JsonFormatter; W1)
 │   │       ├── serve/         # NDJSON JSON-RPC server: `ServeAdapter` = codec.rs (FrameCodec) + session.rs (RpcSession: AwaitingInit, Ready) over the client stack (W2)
 │   │       └── debug/         # the one logger (stderr or --log-file); sink.rs (LogSink port: StderrLogSink, FileLogSink; W1)
@@ -402,7 +412,9 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | `StoreError` → `OpError` | `mda-ops/src/error/translate.rs` (`ErrorTranslator`) |
 | Configuration files | `mda-vault/src/config.rs` |
 | Vault validation, type-dir creation | `mda-vault/src/vault.rs` (`validate_vault`, `create_type_dir`) |
-| Session vault resolution | `mda-ops/src/vault.rs` (`resolve`) |
+| Session vault resolution | `mda-ops/src/vault.rs` (`resolve`; `session/resolver.rs` `VaultResolver` beside it until W4c) |
+| Wiring the engine (services, session, client stack) | `mda/src/engine.rs` (`EngineBuilder`, `Engine`) |
+| Port factories per root / workspace | `mda-ops/src/services/` (`StoreFactory`, `FileSinkFactory`) |
 | The operation list | `CommandFactory` (`mda-ops/src/ops_list.rs`); name + class from each request's `OpMeta` |
 | Access to ops (policy before execution) | `GuardedExecutor` (`mda-ops/src/executor/guarded.rs`) |
 | The op log lines | `LoggingClient` (`mda-ops/src/client/logging.rs`) |

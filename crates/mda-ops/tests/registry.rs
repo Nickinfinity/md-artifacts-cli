@@ -43,8 +43,15 @@ fn ctx() -> Ctx {
 
 fn run(name: &str, params: Value) -> Result<Value, OpError> {
     let ctx = ctx();
-    LIST.build(name, params)?
-        .execute(&ExecutionContext { ctx: &ctx })
+    let (s, sv) = (
+        mda_ops::session::Session::from_ctx(&ctx),
+        mda_ops::services::Services::for_ctx(&ctx),
+    );
+    LIST.build(name, params)?.execute(&ExecutionContext {
+        ctx: &ctx,
+        session: &s,
+        services: &sv,
+    })
 }
 
 #[test]

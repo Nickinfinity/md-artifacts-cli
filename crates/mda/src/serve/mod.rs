@@ -90,3 +90,24 @@ pub fn run(ctx: &Ctx, input: impl BufRead, out: impl Write) -> std::io::Result<(
     let client = LoggingClient::new(Box::new(InProcessClient::new(ctx, caller)));
     ServeAdapter::new(&client).run(input, out)
 }
+
+/// Serve over an already-built client (the composition root's), until EOF.
+///
+/// # Examples
+///
+/// ```
+/// let ctx = mda_ops::Ctx::new(None);
+/// let caller = mda_ops::executor::Caller { front: mda_ops::executor::FrontEnd::Serve, allow_write: true };
+/// let c = mda_ops::client::in_process::InProcessClient::new(&ctx, caller);
+/// let mut out = Vec::new();
+/// let input = b"{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocol\":\"3.0\"}}\n";
+/// mda::serve::run_with(&c, &input[..], &mut out).unwrap();
+/// assert!(String::from_utf8(out).unwrap().contains("\"protocol\":\"3.0\""));
+/// ```
+pub fn run_with(
+    client: &dyn EngineClient,
+    input: impl BufRead,
+    out: impl Write,
+) -> std::io::Result<()> {
+    ServeAdapter::new(client).run(input, out)
+}

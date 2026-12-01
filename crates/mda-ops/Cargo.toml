@@ -13,5 +13,12 @@ serde_json.workspace = true
 thiserror.workspace = true
 log.workspace = true
 
+[features]
+# `MemoryStoreFactory` and the core memory fakes, for other crates' tests (W4b).
+test-fakes = ["mda-core/test-fakes"]
+
+[dev-dependencies]
+mda-core = { workspace = true, features = ["test-fakes"] }
+
 [lints]
 workspace = true

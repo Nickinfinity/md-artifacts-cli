@@ -1,0 +1,136 @@
+//! The services an op runs with (W4b): constructor-injected port factories, built once by the
+//! composition root. Stores are made per root because the active vault switches (`vault.use`) and
+//! a type's place can be another vault (D-31).
+
+#[cfg(any(test, feature = "test-fakes"))]
+pub mod memory;
+
+use std::path::PathBuf;
+
+use mda_core::ports::{ArtifactStore, ConfigStore, FileWriter, VaultWalk};
+use mda_vault::adapters::{Containment, FsArtifactStore, FsConfigStore, FsFileWriter, FsVaultWalk};
+
+use crate::error::ErrorTranslator;
+use crate::{Ctx, Root};
+
+/// Makes the vault-side adapters for a root. Pattern: Abstract Factory.
+///
+/// # Examples
+///
+/// ```
+/// fn _takes(_: &dyn mda_ops::services::StoreFactory) {}
+/// ```
+pub trait StoreFactory {
+    /// The artifact store contained to `root`.
+    fn store(&self, root: &Root) -> Box<dyn ArtifactStore>;
+    /// A walker over `roots` (one budget per walk).
+    fn walker(&self, roots: &[Root]) -> Box<dyn VaultWalk>;
+    /// The vault-scope config store of `root` (follows `vault.use` / `select`).
+    fn config(&self, root: &Root) -> Box<dyn ConfigStore>;
+}
+
+/// Makes the writer for a client's workspace root, per request. Pattern: Factory Method.
+///
+/// # Examples
+///
+/// ```
+/// fn _takes(_: &dyn mda_ops::services::FileSinkFactory) {}
+/// ```
+pub trait FileSinkFactory {
+    /// A writer contained to `workspace`.
+    fn sink(&self, workspace: &Root) -> Box<dyn FileWriter>;
+}
+
+/// The filesystem stores. Pattern: Abstract Factory (concrete factory).
+///
+/// # Examples
+///
+/// ```
+/// use mda_ops::services::{FsStoreFactory, StoreFactory};
+/// let root = mda_ops::Root::new(&std::env::temp_dir()).unwrap();
+/// let _store = FsStoreFactory.store(&root);
+/// ```
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FsStoreFactory;
+
+impl StoreFactory for FsStoreFactory {
+    fn store(&self, root: &Root) -> Box<dyn ArtifactStore> {
+        Box::new(FsArtifactStore::new(Containment::new(root.clone())))
+    }
+
+    fn walker(&self, roots: &[Root]) -> Box<dyn VaultWalk> {
+        Box::new(FsVaultWalk::new(roots.to_vec()))
+    }
+
+    fn config(&self, root: &Root) -> Box<dyn ConfigStore> {
+        Box::new(FsConfigStore::vault(root.clone()))
+    }
+}
+
+/// The filesystem workspace writer. Pattern: Factory Method (concrete creator).
+///
+/// # Examples
+///
+/// ```
+/// use mda_ops::services::{FileSinkFactory, FsFileSinkFactory};
+/// let ws = mda_ops::Root::new(&std::env::temp_dir()).unwrap();
+/// let _sink = FsFileSinkFactory.sink(&ws);
+/// ```
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FsFileSinkFactory;
+
+impl FileSinkFactory for FsFileSinkFactory {
+    fn sink(&self, workspace: &Root) -> Box<dyn FileWriter> {
+        Box::new(FsFileWriter::new(Containment::new(workspace.clone())))
+    }
+}
+
+/// Everything an op may call besides the session: port factories, the machine config store and
+/// the error mapping. Pattern: Service Aggregate (constructor-injected; no Service Locator — the
+/// set is fixed, built once by the composition root).
+///
+/// # Examples
+///
+/// ```
+/// let sv = mda_ops::services::Services::fs(None);
+/// assert!(sv.machine.is_none());
+/// ```
+pub struct Services {
+    pub stores: Box<dyn StoreFactory>,
+    pub sinks: Box<dyn FileSinkFactory>,
+    /// The machine config file; `None` when the process has no config dir.
+    pub machine: Option<Box<dyn ConfigStore>>,
+    pub errors: ErrorTranslator,
+}
+
+impl Services {
+    /// Wire the services from their parts (the composition root's call).
+    pub fn new(
+        stores: Box<dyn StoreFactory>,
+        sinks: Box<dyn FileSinkFactory>,
+        machine: Option<Box<dyn ConfigStore>>,
+    ) -> Self {
+        Self {
+            stores,
+            sinks,
+            machine,
+            errors: ErrorTranslator,
+        }
+    }
+
+    /// The filesystem services for a machine config dir.
+    pub fn fs(config_dir: Option<PathBuf>) -> Self {
+        let machine =
+            config_dir.map(|d| Box::new(FsConfigStore::machine(d)) as Box<dyn ConfigStore>);
+        Self::new(
+            Box::new(FsStoreFactory),
+            Box::new(FsFileSinkFactory),
+            machine,
+        )
+    }
+
+    /// D-36 bridge (deleted at the W4c close): the filesystem services `ctx` implies.
+    pub fn for_ctx(ctx: &Ctx) -> Self {
+        Self::fs(ctx.config_dir.clone())
+    }
+}

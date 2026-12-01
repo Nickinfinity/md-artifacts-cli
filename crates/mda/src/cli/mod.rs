@@ -2,15 +2,16 @@
 //! response. Stub landed by H0.0b; T0.4 implements it.
 
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
 use mda_ops::OpError;
-use mda_ops::client::{EngineClient, in_process::InProcessClient, logging::LoggingClient};
+use mda_ops::client::EngineClient;
 use mda_ops::executor::{Caller, FrontEnd};
 use serde_json::{Value, json};
 
+use crate::engine::EngineBuilder;
 use crate::{debug, serve};
 use output::{OutputFormatter, human::HumanFormatter, json::JsonFormatter};
 
@@ -151,23 +152,30 @@ pub fn run() -> ExitCode {
         Err(e) => return fail(&e, cli.json),
     };
     let cfg = mda_ops::vault::config_dir(std::env::consts::OS, |k| std::env::var_os(k));
-    let ctx = match mda_ops::vault::resolve(flag.as_deref().map(Path::new), cfg) {
-        Ok(c) => c,
+    let mut builder = EngineBuilder::default().with_config_dir(cfg);
+    if let Some(f) = flag {
+        builder = builder.with_vault(f.into());
+    }
+    let engine = match builder.build() {
+        Ok(e) => e,
         Err(e) => return fail(&e, cli.json),
     };
     if matches!(cli.command, Command::Serve) {
-        return match serve::run(&ctx, std::io::stdin().lock(), std::io::stdout().lock()) {
+        let client = engine.client(Caller {
+            front: FrontEnd::Serve,
+            allow_write: true,
+        });
+        return match serve::run_with(&*client, std::io::stdin().lock(), std::io::stdout().lock()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::from(3),
         };
     }
-    // The one path into the engine: the client stack, built once from the context.
+    // The one path into the engine: the client stack, built once by the composition root.
     let caller = Caller {
         front: FrontEnd::Cli,
         allow_write: true,
     };
-    let client = LoggingClient::new(Box::new(InProcessClient::new(&ctx, caller)));
-    CliAdapter::new(Box::new(client), cli.json)
+    CliAdapter::with_formatter(engine.client(caller), formatter(cli.json), cli.json)
         .execute(cli.command)
         .unwrap_or(ExitCode::SUCCESS) // serve returned above
 }
@@ -204,9 +212,18 @@ pub struct CliAdapter<'a> {
 impl<'a> CliAdapter<'a> {
     /// An adapter over `client` printing in the `--json` or the human format.
     pub fn new(client: Box<dyn EngineClient + 'a>, json: bool) -> Self {
+        Self::with_formatter(client, formatter(json), json)
+    }
+
+    /// An adapter with the formatter injected by the composition root; `json` selects the error stream.
+    pub fn with_formatter(
+        client: Box<dyn EngineClient + 'a>,
+        formatter: Box<dyn OutputFormatter>,
+        json: bool,
+    ) -> Self {
         Self {
             client,
-            formatter: formatter(json),
+            formatter,
             json,
         }
     }

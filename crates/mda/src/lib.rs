@@ -4,4 +4,5 @@
 
 pub mod cli;
 pub mod debug;
+pub mod engine;
 pub mod serve;

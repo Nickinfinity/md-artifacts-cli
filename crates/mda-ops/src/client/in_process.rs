@@ -8,6 +8,8 @@ use crate::executor::direct::CoreExecutor;
 use crate::executor::guarded::GuardedExecutor;
 use crate::executor::policy::AllowAll;
 use crate::executor::{Caller, OpExecutor, Policy};
+use crate::services::Services;
+use crate::session::Session;
 use crate::{Ctx, OpError};
 
 /// Builds the command from the registry and runs it through the guarded executor stack.
@@ -25,7 +27,24 @@ use crate::{Ctx, OpError};
 /// ```
 pub struct InProcessClient<'a> {
     ctx: &'a Ctx,
+    services: Held<'a>,
     executor: GuardedExecutor,
+}
+
+/// The services a client runs with: injected by the composition root, or built from `ctx` (the
+/// D-36 fallback, deleted at the W4c close).
+enum Held<'a> {
+    Own(Box<Services>),
+    Injected(&'a Services),
+}
+
+impl Held<'_> {
+    fn get(&self) -> &Services {
+        match self {
+            Self::Own(s) => s,
+            Self::Injected(s) => s,
+        }
+    }
 }
 
 impl<'a> InProcessClient<'a> {
@@ -48,14 +67,54 @@ impl<'a> InProcessClient<'a> {
     /// ```
     pub fn with_policy(ctx: &'a Ctx, caller: Caller, policy: Box<dyn Policy>) -> Self {
         let executor = GuardedExecutor::new(Box::new(CoreExecutor), policy, caller);
-        Self { ctx, executor }
+        Self {
+            ctx,
+            services: Held::Own(Box::new(Services::for_ctx(ctx))),
+            executor,
+        }
+    }
+
+    /// A client over `ctx` running with `services` injected by the composition root.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_ops::client::{EngineClient, in_process::InProcessClient};
+    /// use mda_ops::executor::{Caller, FrontEnd, policy::AllowAll};
+    /// let ctx = mda_ops::Ctx::new(None);
+    /// let sv = mda_ops::services::Services::fs(None);
+    /// let caller = Caller { front: FrontEnd::Cli, allow_write: true };
+    /// let c = InProcessClient::with_services(&ctx, caller, Box::new(AllowAll), &sv);
+    /// assert!(c.call("system.version", serde_json::Value::Null).is_ok());
+    /// ```
+    pub fn with_services(
+        ctx: &'a Ctx,
+        caller: Caller,
+        policy: Box<dyn Policy>,
+        services: &'a Services,
+    ) -> Self {
+        let executor = GuardedExecutor::new(Box::new(CoreExecutor), policy, caller);
+        Self {
+            ctx,
+            services: Held::Injected(services),
+            executor,
+        }
     }
 }
 
 impl EngineClient for InProcessClient<'_> {
     fn call(&self, name: &str, params: Value) -> Result<Value, OpError> {
         let cmd = factory().build(name, params)?;
-        self.executor.run(&ExecutionContext { ctx: self.ctx }, cmd)
+        // D-36 bridge (deleted at the W4c close): one state owner while ops move off `Ctx`.
+        let session = Session::from_ctx(self.ctx);
+        let cx = ExecutionContext {
+            ctx: self.ctx,
+            session: &session,
+            services: self.services.get(),
+        };
+        let out = self.executor.run(&cx, cmd);
+        session.write_back(self.ctx);
+        out
     }
 }
 

@@ -15,24 +15,14 @@ use crate::artifact::{bad_path, root_of, segments};
 use crate::vault::read_plain;
 use crate::{Ctx, OpError, error};
 
+pub mod resolver;
 mod set;
 pub use set::{LocationSpec, LocationView};
 pub(crate) use set::{check_location, persist_location, place_for};
 
-/// A type's resolved place: its vault and the base directory inside it (`None` = vault root).
-///
-/// # Examples
-///
-/// ```
-/// let root = mda_ops::Root::new(&std::env::temp_dir()).unwrap();
-/// let p = mda_ops::location::Place { root, base: None };
-/// assert!(p.base.is_none());
-/// ```
-#[derive(Debug, Clone)]
-pub struct Place {
-    pub root: Root,
-    pub base: Option<String>,
-}
+// `Place` moved to `resolver::TypeLocation` (W4b); the alias keeps its 13 importers compiling until
+// W4c moves them onto `LocationResolver`.
+pub use resolver::TypeLocation as Place;
 
 /// One virtual path resolved: its type, place, physical vault-relative path and the virtual path
 /// as the client sent it (D-15).

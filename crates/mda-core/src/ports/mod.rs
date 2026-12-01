@@ -124,6 +124,20 @@ impl<T: FileWriter + ?Sized> FileWriter for std::rc::Rc<T> {
     }
 }
 
+impl<T: ConfigStore + ?Sized> ConfigStore for std::rc::Rc<T> {
+    fn read(&self, scope: ConfigScope) -> Result<Option<(Vec<u8>, ContentHash)>, StoreError> {
+        (**self).read(scope)
+    }
+    fn write(
+        &self,
+        scope: ConfigScope,
+        bytes: &[u8],
+        expected: Option<&ContentHash>,
+    ) -> Result<(), StoreError> {
+        (**self).write(scope, bytes, expected)
+    }
+}
+
 impl<T: ArtifactMover + ?Sized> ArtifactMover for std::rc::Rc<T> {
     fn rename_new(
         &self,

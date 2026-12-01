@@ -21,7 +21,8 @@ use crate::command::{ExecutionContext, OpCommand};
 ///     }
 /// }
 /// let ctx = mda_ops::Ctx::new(None);
-/// let v = CoreExecutor.run(&ExecutionContext { ctx: &ctx }, Box::new(Ping)).unwrap();
+/// let (s, sv) = (mda_ops::session::Session::from_ctx(&ctx), mda_ops::services::Services::for_ctx(&ctx));
+/// let v = CoreExecutor.run(&ExecutionContext { ctx: &ctx, session: &s, services: &sv }, Box::new(Ping)).unwrap();
 /// assert_eq!(v, "pong");
 /// ```
 #[derive(Debug, Clone, Copy, Default)]

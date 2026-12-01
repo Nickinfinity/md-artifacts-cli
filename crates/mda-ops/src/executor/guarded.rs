@@ -83,10 +83,18 @@ mod tests {
     fn denied_command_executes_nothing() {
         let path = sink("denied");
         let ctx = crate::Ctx::new(None);
+        let (s, sv) = (
+            crate::session::Session::from_ctx(&ctx),
+            crate::services::Services::for_ctx(&ctx),
+        );
         let g = GuardedExecutor::new(Box::new(CoreExecutor), Box::new(DenyAll), caller());
         let e = g
             .run(
-                &ExecutionContext { ctx: &ctx },
+                &ExecutionContext {
+                    ctx: &ctx,
+                    session: &s,
+                    services: &sv,
+                },
                 Box::new(Writer(path.clone())),
             )
             .unwrap_err();
@@ -98,9 +106,17 @@ mod tests {
     fn allowed_command_runs() {
         let path = sink("allowed");
         let ctx = crate::Ctx::new(None);
+        let (s, sv) = (
+            crate::session::Session::from_ctx(&ctx),
+            crate::services::Services::for_ctx(&ctx),
+        );
         let g = GuardedExecutor::new(Box::new(CoreExecutor), Box::new(AllowAll), caller());
         g.run(
-            &ExecutionContext { ctx: &ctx },
+            &ExecutionContext {
+                ctx: &ctx,
+                session: &s,
+                services: &sv,
+            },
             Box::new(Writer(path.clone())),
         )
         .unwrap();

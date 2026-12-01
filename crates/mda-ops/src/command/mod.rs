@@ -4,6 +4,8 @@
 
 use serde_json::Value;
 
+use crate::services::Services;
+use crate::session::Session;
 use crate::{Ctx, OpError, error};
 
 pub mod catalog;
@@ -52,7 +54,8 @@ pub trait OpMeta {
 ///     }
 /// }
 /// let ctx = mda_ops::Ctx::new(None);
-/// let v = Box::new(Ping).execute(&ExecutionContext { ctx: &ctx }).unwrap();
+/// let (s, sv) = (mda_ops::session::Session::from_ctx(&ctx), mda_ops::services::Services::for_ctx(&ctx));
+/// let v = Box::new(Ping).execute(&ExecutionContext { ctx: &ctx, session: &s, services: &sv }).unwrap();
 /// assert_eq!(v, "pong");
 /// ```
 pub trait OpRun {
@@ -77,7 +80,8 @@ pub trait OpRun {
 /// let cmd: Box<dyn OpCommand> = Box::new(Ping);
 /// assert_eq!((cmd.name(), cmd.class()), ("t.ping", OpClass::Read));
 /// let ctx = mda_ops::Ctx::new(None);
-/// assert_eq!(cmd.execute(&ExecutionContext { ctx: &ctx }).unwrap(), 1);
+/// let (s, sv) = (mda_ops::session::Session::from_ctx(&ctx), mda_ops::services::Services::for_ctx(&ctx));
+/// assert_eq!(cmd.execute(&ExecutionContext { ctx: &ctx, session: &s, services: &sv }).unwrap(), 1);
 /// ```
 pub trait OpCommand {
     /// The registered dotted name.
@@ -134,19 +138,25 @@ pub fn respond<R: serde::Serialize>(r: Result<R, OpError>) -> Result<Value, OpEr
     serde_json::to_value(r?).map_err(|_| OpError::new(error::OP_INTERNAL))
 }
 
-/// Pattern: Value Object (execution context). W1: wraps today's `Ctx` (single-threaded; never hold a
-/// `borrow()` across a call). W4b replaces it.
+/// Pattern: Value Object (execution context): what a command runs with. W4b adds the session and
+/// the services beside today's `Ctx` (single-threaded; never hold a `borrow()` across a call);
+/// `ctx` goes at the W4c close.
 ///
 /// # Examples
 ///
 /// ```
 /// let ctx = mda_ops::Ctx::new(None);
-/// let cx = mda_ops::command::ExecutionContext { ctx: &ctx };
-/// assert!(cx.ctx.root.borrow().is_none());
+/// let (s, sv) = (mda_ops::session::Session::from_ctx(&ctx), mda_ops::services::Services::for_ctx(&ctx));
+/// let cx = mda_ops::command::ExecutionContext { ctx: &ctx, session: &s, services: &sv };
+/// assert!(cx.session.active_root().is_none());
 /// ```
 pub struct ExecutionContext<'a> {
-    /// Today's session context.
+    /// Today's session context (deleted at the W4c close).
     pub ctx: &'a Ctx,
+    /// The session's vault state.
+    pub session: &'a Session,
+    /// The injected port factories and error mapping.
+    pub services: &'a Services,
 }
 
 #[cfg(test)]
