@@ -342,7 +342,9 @@ impl From<VaultError> for OpError {
 
 /// A path as a client sees it: no Windows `\\?\` prefix (`plain_path`).
 pub(crate) fn shown(p: &std::path::Path) -> String {
-    mda_vault::plain_path(p).display().to_string()
+    mda_vault::adapters::Containment::plain(p)
+        .display()
+        .to_string()
 }
 
 // A rejected client value (render `values`): the codec's `{code, params}` moved over unchanged.

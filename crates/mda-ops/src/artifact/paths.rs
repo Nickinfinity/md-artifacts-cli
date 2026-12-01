@@ -1,15 +1,12 @@
 //! The artifact path rules, pure and before any I/O: segments, type, name checks, the dot rule.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use mda_core::naming::{NameError, validate_dir_segment};
-use mda_core::ports::{ArtifactReader, DirState, StoreError};
+use mda_core::ports::{ArtifactReader, DirState};
 use mda_core::registry::{ArtifactType, Format, type_for_dir};
-use mda_vault::Root;
-use mda_vault::adapters::Containment;
 
 use crate::command::ExecutionContext;
-use crate::error::ErrorTranslator;
 use crate::location::Place;
 use crate::{OpError, error};
 
@@ -38,17 +35,6 @@ pub(crate) fn check_dirs(
 ) -> Result<(), OpError> {
     check_dirs_in(
         &*cx.services.stores.store(&place.root),
-        place.base.as_deref(),
-        dirs,
-    )
-}
-
-/// `check_dirs` over the filesystem store, for the groups still on the old call (B: index, vars;
-/// C1: leetcode_create) until they pass `cx`; deleted with the last of them.
-pub(crate) fn check_dirs_at(place: &Place, dirs: &[&str]) -> Result<(), OpError> {
-    use crate::services::{FsStoreFactory, StoreFactory};
-    check_dirs_in(
-        &*FsStoreFactory.store(&place.root),
         place.base.as_deref(),
         dirs,
     )
@@ -116,23 +102,21 @@ pub(crate) fn leetcode_path(p: &str) -> Result<ArtifactType, OpError> {
     }
 }
 
-/// The canonical (symlinks resolved), contained form of `rel` under `root`, for the identity pins
-/// (the dot rule, the type-dir pin, the moved-file skip).
-// shortcut: no storage port yields a canonical path (the ports speak relative paths), so this one
-// helper asks the `Containment` adapter directly — one owner for the three pin sites; a
-// `canonical` method on `ArtifactReader` retires it, at the W4c close.
-pub(crate) fn canonical(root: &Root, rel: &Path) -> Result<PathBuf, StoreError> {
-    Containment::new(root.clone()).resolve(rel)
-}
-
 /// At a root place, refuse a physical `rel` whose canonical form has a `.`-prefixed component.
-pub(crate) fn no_dot_below_root(place: &Place, rel: &str, virt: &str) -> Result<(), OpError> {
+pub(crate) fn no_dot_below_root(
+    cx: &ExecutionContext<'_>,
+    place: &Place,
+    rel: &str,
+    virt: &str,
+) -> Result<(), OpError> {
     if place.base.is_some() {
         return Ok(());
     }
-    let full = canonical(&place.root, Path::new(rel))
-        .map_err(|e| ErrorTranslator.at_virtual(e, &place.root, virt))?;
-    let dotted = full.strip_prefix(place.root.path()).is_ok_and(|p| {
+    let store = cx.services.stores.store(&place.root);
+    let at = |e| cx.services.errors.at_virtual(e, &place.root, virt);
+    let full = store.canonical(Path::new(rel)).map_err(at)?;
+    let base = store.canonical(Path::new("")).map_err(at)?;
+    let dotted = full.strip_prefix(base).is_ok_and(|p| {
         p.components()
             .any(|c| c.as_os_str().to_str().is_none_or(|s| s.starts_with('.')))
     });

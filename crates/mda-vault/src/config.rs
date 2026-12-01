@@ -9,11 +9,9 @@ use std::path::{Path, PathBuf};
 use mda_core::registry::ArtifactType;
 
 use mda_core::hash::ContentHash;
-use mda_core::ports::{ConfigScope, ConfigStore};
 
-use crate::adapters::FsConfigStore;
+use crate::VaultError;
 use crate::contain::MAX_PATH_BYTES;
-use crate::{Root, VaultError};
 
 /// Largest config file read; checked on metadata before reading.
 pub const MAX_CONFIG_BYTES: u64 = 65_536;
@@ -125,77 +123,6 @@ pub fn config_dir(os: &str, env: impl Fn(&str) -> Option<OsString>) -> Option<Pa
             .map(|x| x.join("mda"))
             .or_else(|| abs("HOME").map(|h| h.join(".config/mda"))),
     }
-}
-
-/// Read the machine file in `dir`: missing dir or file → empty config, `hash: None`.
-///
-/// # Examples
-///
-/// ```
-/// let c = mda_vault::config::read_machine(std::path::Path::new("/nonexistent-mda-doc")).unwrap();
-/// assert!(c.vaults.is_empty());
-/// ```
-pub fn read_machine(dir: &Path) -> Result<MachineConfig, VaultError> {
-    let store = FsConfigStore::machine(dir.to_path_buf());
-    match store.read(ConfigScope::Machine)? {
-        None => Ok(MachineConfig::default()),
-        Some((bytes, _)) => MachineConfig::parse(&bytes, &dir.join(MACHINE_FILE)),
-    }
-}
-
-/// Write the machine file in `dir` (created if missing): `create_new` when `cfg.hash` is `None`,
-/// else a hash-checked `replace`; a lost race is `Conflict`.
-///
-/// # Examples
-///
-/// ```no_run
-/// use mda_vault::config::{MachineConfig, write_machine};
-/// write_machine(std::path::Path::new("/tmp/mda-cfg"), &MachineConfig::default()).unwrap();
-/// ```
-pub fn write_machine(dir: &Path, cfg: &MachineConfig) -> Result<(), VaultError> {
-    let text = cfg.to_bytes(&dir.join(MACHINE_FILE))?;
-    FsConfigStore::machine(dir.to_path_buf()).write(
-        ConfigScope::Machine,
-        &text,
-        cfg.hash.as_deref().map(ContentHash::from_hex).as_ref(),
-    )
-}
-
-/// Read `<root>/.mda/config.toml`: missing `.mda` or file → empty config.
-///
-/// # Examples
-///
-/// ```no_run
-/// use mda_vault::{Root, config::read_vault_config};
-/// let root = Root::new(std::path::Path::new("/vault")).unwrap();
-/// let c = read_vault_config(&root).unwrap();
-/// # let _ = c;
-/// ```
-pub fn read_vault_config(root: &Root) -> Result<VaultConfig, VaultError> {
-    let store = FsConfigStore::vault(root.clone());
-    match store.read(ConfigScope::Vault)? {
-        None => Ok(VaultConfig::default()),
-        Some((bytes, _)) => VaultConfig::parse(&bytes, &root.path().join(VAULT_FILE)),
-    }
-}
-
-/// Write `<root>/.mda/config.toml` (`.mda/` created on first write), hash-checked like the machine
-/// file.
-///
-/// # Examples
-///
-/// ```no_run
-/// use mda_vault::{Root, config::{VaultConfig, write_vault_config}};
-/// let root = Root::new(std::path::Path::new("/vault")).unwrap();
-/// write_vault_config(&root, &VaultConfig::default()).unwrap();
-/// ```
-pub fn write_vault_config(root: &Root, cfg: &VaultConfig) -> Result<(), VaultError> {
-    let text = cfg.to_bytes(&root.path().join(VAULT_FILE))?;
-    FsConfigStore::vault(root.clone()).write(
-        ConfigScope::Vault,
-        &text,
-        cfg.hash.as_deref().map(ContentHash::from_hex).as_ref(),
-    )
 }
 
 /// Serialize a table; `err_path` names the file in `ConfigInvalid`.
@@ -349,6 +276,8 @@ fn check_types(t: &toml::Table, path: &Path) -> Result<(), VaultError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adapters::FsConfigStore;
+    use mda_core::ports::{ConfigScope, ConfigStore};
 
     #[test]
     fn corrupt_machine_file_is_refused_and_never_overwritten() {
@@ -356,12 +285,17 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("config.toml"), "vaults = [").unwrap();
+        let store = FsConfigStore::machine(d.clone());
+        let (bytes, _) = store.read(ConfigScope::Machine).unwrap().unwrap();
         assert!(matches!(
-            read_machine(&d),
+            MachineConfig::parse(&bytes, &d.join(MACHINE_FILE)),
             Err(VaultError::ConfigInvalid { .. })
         ));
         // A caller that never got a hash cannot clobber it.
-        assert!(write_machine(&d, &MachineConfig::default()).is_err());
+        let text = MachineConfig::default()
+            .to_bytes(&d.join(MACHINE_FILE))
+            .unwrap();
+        assert!(store.write(ConfigScope::Machine, &text, None).is_err());
         assert_eq!(std::fs::read(d.join("config.toml")).unwrap(), b"vaults = [");
     }
 }

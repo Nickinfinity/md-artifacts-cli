@@ -28,7 +28,7 @@ fn select_relative_path_stores_absolute() {
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     let toml = std::fs::read_to_string(cfg.join("config.toml")).unwrap();
     // parsed: the writer picks `'...'` for backslashes, so the text form differs per OS
-    let want = mda_ops::plain_path(&parent.join("v").canonicalize().unwrap());
+    let want = mda_ops::Containment::plain(&parent.join("v").canonicalize().unwrap());
     let t: toml::Table = toml::from_str(&toml).unwrap();
     assert_eq!(t["default"].as_str(), want.to_str(), "{toml}");
     assert!(

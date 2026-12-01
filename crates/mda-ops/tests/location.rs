@@ -240,7 +240,10 @@ fn verbatim_vault_equal_to_session_conflicts() {
     let (a, _b, ctx) = setup("verb", "");
     // `canonicalize` is already verbatim on Windows; build the `\\?\` form from the plain path so
     // the stored value is exactly one `\\?\` prefix over the session vault.
-    let verbatim = format!(r"\\?\{}", mda_vault::plain_path(&a).display());
+    let verbatim = format!(
+        r"\\?\{}",
+        mda_vault::adapters::Containment::plain(&a).display()
+    );
     assert!(verbatim.starts_with(r"\\?\") && !verbatim.starts_with(r"\\?\\\?\"));
     let cfg = format!("[types.Template]\nvault = '{verbatim}'\nroot = true\n");
     fs::write(ctx.config_dir.as_ref().unwrap().join("config.toml"), cfg).unwrap();

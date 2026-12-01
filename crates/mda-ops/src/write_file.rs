@@ -112,7 +112,7 @@ pub fn write_file(
     )
 }
 
-/// The whole-file checks, in the one skip order (`emit_whole_file`, `index.plan`): the parsed type writes
+/// The whole-file checks, in the one skip order (`emit`, `index.plan`): the parsed type writes
 /// a file → not an index → at most one block.
 pub(crate) fn check_whole_file(p: &ParsedArtifact) -> Result<(), OpError> {
     // The parsed type decides, not the directory (TS `writesWholeFile(frontmatter.artifactType)`).
@@ -173,34 +173,6 @@ pub(crate) fn emit(
         warnings: out.warnings,
         contains_escape: out.contains_escape,
     })
-}
-
-/// `emit` with the loose argument list, for `index.run` (group B) until it builds a `WholeFile`;
-/// deleted with that move.
-// 8 args only because `cx` joins the old seven; the wrapper dies with its last caller.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn emit_whole_file(
-    cx: &ExecutionContext<'_>,
-    ws: &Root,
-    dest_dir: &str,
-    p: &ParsedArtifact,
-    block: Option<usize>,
-    file_name: Option<&str>,
-    values: &Values,
-    expected: Option<&str>,
-) -> Result<WriteFileResponse, OpError> {
-    emit(
-        cx,
-        &WholeFile {
-            ws,
-            dest_dir,
-            artifact: p,
-            block,
-            file_name,
-            values,
-            expected,
-        },
-    )
 }
 
 fn check_dest(dest_dir: &str) -> Result<(), OpError> {

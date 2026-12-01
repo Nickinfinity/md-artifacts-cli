@@ -11,7 +11,7 @@ pub mod memory;
 pub mod rel;
 pub mod types;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub use crate::hash::ContentHash;
 pub use budget::{MAX_WALK_BYTES, MAX_WALK_DEPTH, MAX_WALK_FILES, WalkBudget};
@@ -35,6 +35,9 @@ pub trait ArtifactReader {
     fn list(&self, rel: &Path) -> Result<DirListing, StoreError>;
     /// Whether `rel` is a directory, missing, or blocked.
     fn dir_state(&self, rel: &Path) -> DirState;
+    /// The contained absolute path of `rel`, symlinks resolved (the identity the dot rule and the
+    /// moved-file skip compare); `OutsideRoot` when it cannot be proven inside.
+    fn canonical(&self, rel: &Path) -> Result<PathBuf, StoreError>;
 }
 
 /// Atomic, hash-checked writes. Pattern: Port.
@@ -104,6 +107,9 @@ impl<T: ArtifactReader + ?Sized> ArtifactReader for std::rc::Rc<T> {
     fn dir_state(&self, rel: &Path) -> DirState {
         (**self).dir_state(rel)
     }
+    fn canonical(&self, rel: &Path) -> Result<PathBuf, StoreError> {
+        (**self).canonical(rel)
+    }
 }
 
 impl<T: FileWriter + ?Sized> FileWriter for std::rc::Rc<T> {
@@ -163,6 +169,15 @@ pub trait PathProvisioner {
     fn ensure_dir(&self, rel: &Path) -> Result<bool, StoreError>;
     /// Create one level `rel`; `Ok(false)` when it already was a directory, `NotDir` for a file.
     fn create_dir(&self, rel: &Path) -> Result<bool, StoreError>;
+}
+
+impl<T: PathProvisioner + ?Sized> PathProvisioner for std::rc::Rc<T> {
+    fn ensure_dir(&self, rel: &Path) -> Result<bool, StoreError> {
+        (**self).ensure_dir(rel)
+    }
+    fn create_dir(&self, rel: &Path) -> Result<bool, StoreError> {
+        (**self).create_dir(rel)
+    }
 }
 
 /// The two configuration files, as bytes (parsing stays with the config model). Pattern: Port.

@@ -8,10 +8,10 @@ use mda_core::model::ParsedArtifact;
 use mda_core::multi_index::{RelPathError, dest_candidates, is_index, plan_links, safe_rel_path};
 use mda_core::parse::{decode, parse_from_content};
 use mda_core::render::{Values, Warning, check_values};
-use mda_vault::{Root, adapters::Containment};
+use mda_vault::Root;
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic, refuse_no_payload};
-use crate::write_file::{WriteFileResponse, check_whole_file, emit_whole_file};
+use crate::write_file::{WholeFile, WriteFileResponse, check_whole_file, emit};
 use crate::{OpError, error};
 
 /// Most links one index may hold (`index.plan`), checked before any linked read.
@@ -319,9 +319,13 @@ fn index_root<'r>(
     let (root, pdir) = (&r.place.root, r.rel.rsplit_once('/').map_or("", |(d, _)| d));
     let vdir = r.virt.rsplit_once('/').map_or("", |(d, _)| d);
     let at = |e| cx.services.errors.at_virtual(e, root, vdir);
-    let real = Containment::new(root.clone())
-        .resolve(Path::new(pdir))
+    let real = cx
+        .services
+        .stores
+        .store(root)
+        .canonical(Path::new(pdir))
         .map_err(at)?;
+    // Fs-only: a `Root` is a real directory handle, so the memory fakes' synthetic path cannot be one.
     let ir = Root::new(&real).map_err(at)?;
     Ok((ir, vdir))
 }
@@ -399,15 +403,17 @@ fn step(
 ) -> Result<WriteFileResponse, OpError> {
     let rel = safe_rel_path(&s.rel_path).map_err(|e| path_error(e, &s.rel_path))?;
     let p = read_linked(cx, root, ir, dir, &rel).map_err(|e| echo_path(e, &s.rel_path))?;
-    emit_whole_file(
+    emit(
         cx,
-        ws,
-        &s.dest_dir,
-        &p,
-        None,
-        s.file_name.as_deref(),
-        values,
-        None,
+        &WholeFile {
+            ws,
+            dest_dir: &s.dest_dir,
+            artifact: &p,
+            block: None,
+            file_name: s.file_name.as_deref(),
+            values,
+            expected: None,
+        },
     )
 }
 

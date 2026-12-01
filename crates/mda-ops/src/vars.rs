@@ -12,9 +12,7 @@ use mda_core::parse::text::js_trim;
 use mda_core::serialize::serialize;
 use mda_core::variables::{self, EditError};
 
-use crate::artifact::{
-    artifact_path, bad_path, check_dirs_at, locate, no_dot_below_root, segments,
-};
+use crate::artifact::{artifact_path, bad_path, check_dirs, locate, no_dot_below_root, segments};
 use crate::artifact_rewrite::rewrite_at;
 use crate::artifact_write::{WriteResponse, map_serialize, max_bytes};
 use crate::location::physical;
@@ -64,8 +62,8 @@ pub(crate) fn create_variables_file(
         return Err(bad_path(dir));
     }
     let at = physical(cx, dir)?;
-    no_dot_below_root(&at.place, &at.rel, dir)?;
-    check_dirs_at(&at.place, mid_dirs_of(&segs))?;
+    no_dot_below_root(cx, &at.place, &at.rel, dir)?;
+    check_dirs(cx, &at.place, mid_dirs_of(&segs))?;
     let stem = default_stem(&model.title);
     validate_stem(&stem)?;
     let path = format!("{dir}/{stem}.md");

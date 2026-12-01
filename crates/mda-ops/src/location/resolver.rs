@@ -6,9 +6,9 @@ use std::path::Path;
 
 use mda_core::ports::{ConfigScope, ConfigStore};
 use mda_core::registry::{ArtifactType, TYPES, type_for_dir};
-use mda_vault::adapters::Containment;
+use mda_vault::adapters::{Containment, VaultCheck};
 use mda_vault::config::{MACHINE_FILE, MachineConfig};
-use mda_vault::{Location, Where, location, plain_path, set_location, validate_vault};
+use mda_vault::{Location, Where, location, set_location};
 
 use super::{Resolved, map};
 use crate::artifact::{bad_path, segments};
@@ -158,7 +158,7 @@ impl<'a> LocationResolver<'a> {
         session: Result<&Root, &OpError>,
     ) -> Result<Eff, OpError> {
         let root = match &loc.vault {
-            Some(v) => validate_vault(&plain_path(Path::new(v))).map_err(|_| {
+            Some(v) => VaultCheck::validate(&Containment::plain(Path::new(v))).map_err(|_| {
                 OpError::new(error::CONFIG_LOCATION_INVALID)
                     .with("type", t.as_str())
                     .with("reason", "vault")

@@ -98,7 +98,7 @@ pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteRespon
     let store = cx.services.stores.store(&r.place.root);
     let (out, disk) = match &req.expected_hash {
         None => {
-            check_new_path(&r, &req.path)?;
+            check_new_path(cx, &r, &req.path)?;
             // Probe first so `file.exists` wins and no assemble work runs; `create_new` stays the
             // atomic authority (a race still ends in `exists_actual`).
             if let Ok(b) = store.read(rel, MAX_ARTIFACT_BYTES) {

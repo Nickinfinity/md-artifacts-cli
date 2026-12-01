@@ -39,7 +39,7 @@ pub use command::catalog::OpCatalog;
 pub use command::factory::CommandFactory;
 pub use error::OpError;
 pub use mda_core::registry::{ArtifactType, Format, TYPES};
-pub use mda_vault::{Root, plain_path};
+pub use mda_vault::{Root, adapters::Containment};
 pub use registry::{Ctx, Source, dispatch, ops};
 
 /// The protocol version this engine speaks. Single owner for `system.version` and `initialize`.

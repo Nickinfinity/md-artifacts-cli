@@ -10,9 +10,8 @@ use mda_core::multi_index::safe_rel_path;
 use mda_core::naming::{MAX_NAME_BYTES, NameError, node_ext, node_stem, slugify, validate_stem};
 use mda_core::registry::{ArtifactType, OutputNameKey};
 use mda_core::serialize::serialize;
-use mda_vault::adapters::Containment;
 
-use crate::artifact::{bad_path, check_dirs_at, generic_type, no_dot_below_root, segments};
+use crate::artifact::{bad_path, check_dirs, generic_type, no_dot_below_root, segments};
 use crate::artifact_write::{map_serialize, max_bytes};
 use crate::index::{BatchResponse, MAX_STEPS, StepResult, limit_error, path_error};
 use crate::location::{Place, map, physical};
@@ -68,10 +67,12 @@ pub fn create(
     let below = dir_segs.get(1..).unwrap_or_default();
     let r = physical(cx, &req.dir)?;
     let (place, root) = (&r.place, &r.place.root);
-    no_dot_below_root(place, &r.rel, &req.dir)?;
-    check_dirs_at(place, below)?;
-    Containment::new(root.clone())
-        .resolve(Path::new(&r.rel))
+    no_dot_below_root(cx, place, &r.rel, &req.dir)?;
+    check_dirs(cx, place, below)?;
+    cx.services
+        .stores
+        .store(root)
+        .canonical(Path::new(&r.rel))
         .map_err(|e| cx.services.errors.at_virtual(e, root, &req.dir))?;
 
     // Derive, build and serialize every file before the first write: a late rejection leaves nothing.
@@ -80,7 +81,7 @@ pub fn create(
     let mut links = Vec::new();
     for raw in &req.paths {
         let norm = safe_rel_path(raw).map_err(|e| path_error(e, raw))?;
-        let link = derive_link(place, below, &norm, &mut used)?;
+        let link = derive_link(cx, place, below, &norm, &mut used)?;
         let model = sibling(t, &link, &norm);
         let path = format!("{}/{link}.md", req.dir);
         let text = serialize(&model, max_bytes()).map_err(|e| map_serialize(e, &path))?;
@@ -121,6 +122,7 @@ pub fn create(
 /// The slugged link for a normalised input path, unique within `used` (the emitted set, so
 /// `a.ts, a.md, a-2.ts` give `a, a-2, a-2-2`).
 fn derive_link(
+    cx: &ExecutionContext<'_>,
     place: &Place,
     below: &[&str],
     norm: &str,
@@ -153,7 +155,7 @@ fn derive_link(
         .copied()
         .chain(derived.iter().map(String::as_str))
         .collect();
-    check_dirs_at(place, &dirs)?;
+    check_dirs(cx, place, &dirs)?;
     if file.len() + ".md".len() > MAX_NAME_BYTES {
         return Err(NameError::TooLong.into());
     }

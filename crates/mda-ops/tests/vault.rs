@@ -23,7 +23,7 @@ fn bare(name: &str) -> PathBuf {
     let d = tmp(name);
     fs::create_dir_all(d.join(".obsidian")).unwrap();
     // plain form: what the engine returns (D-33); `Root::new` canonicalizes again
-    mda_ops::plain_path(&d.canonicalize().unwrap())
+    mda_ops::Containment::plain(&d.canonicalize().unwrap())
 }
 
 fn sel(path: &Path) -> SelectRequest {
@@ -88,7 +88,10 @@ fn use_under_flag_switches_root_and_source() {
     assert_eq!(ctx.source.get(), Source::Default);
     // `Root` stays canonical by design (D-33); `b` is the plain form.
     let root = ctx.root.borrow();
-    assert_eq!(mda_ops::plain_path(root.as_ref().unwrap().path()), b);
+    assert_eq!(
+        mda_ops::Containment::plain(root.as_ref().unwrap().path()),
+        b
+    );
 }
 
 #[test]

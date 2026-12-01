@@ -10,8 +10,8 @@ use mda_core::model::ArtifactModel;
 use mda_vault::{Root, VaultError};
 
 use crate::artifact::{
-    MAX_ARTIFACT_BYTES, artifact_path, bad_path, canonical, check_dirs, generic_path, locate,
-    mid_dirs, no_dot_below_root, segments,
+    MAX_ARTIFACT_BYTES, artifact_path, bad_path, check_dirs, generic_path, locate, mid_dirs,
+    no_dot_below_root, segments,
 };
 use crate::artifact_rewrite::prepare_at;
 use crate::location::{Resolved, map};
@@ -113,7 +113,7 @@ pub fn rename(cx: &ExecutionContext<'_>, req: RenameRequest) -> Result<RenameRes
         return Err(bad_path(new));
     }
     let new_rel = map(t, &r.place, new)?;
-    no_dot_below_root(&r.place, &new_rel, new)?;
+    no_dot_below_root(cx, &r.place, &new_rel, new)?;
     let new_segs = segments(new).map_err(|()| bad_path(new))?;
     check_dirs(cx, &r.place, mid_dirs(&new_segs))?;
     let stem = new.rsplit('/').next().and_then(|f| f.strip_suffix(".md"));
@@ -123,8 +123,12 @@ pub fn rename(cx: &ExecutionContext<'_>, req: RenameRequest) -> Result<RenameRes
     }
     // Type-dir pin: canonical, so a symlinked type dir works, an in-vault symlink to another type
     // dir does not; a symlink out of the vault is `contain`'s own `path.outside_root`.
-    let pin =
-        |rel: &Path| canonical(root, rel).map_err(|e| cx.services.errors.at_virtual(e, root, new));
+    let store = cx.services.stores.store(root);
+    let pin = |rel: &Path| {
+        store
+            .canonical(rel)
+            .map_err(|e| cx.services.errors.at_virtual(e, root, new))
+    };
     let dir_abs = pin(Path::new(r.place.base.as_deref().unwrap_or_default()))?;
     let new_abs = pin(Path::new(&new_rel))?;
     if !new_abs.starts_with(&dir_abs) {

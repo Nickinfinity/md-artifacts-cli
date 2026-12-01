@@ -40,7 +40,7 @@ pub fn tree(cx: &ExecutionContext<'_>, req: TreeRequest) -> Result<TreeResponse,
         (None, None) => String::new(),
     };
     let (rel, virt) = (join(place.base.as_deref()), join(Some(ty.info().dir)));
-    no_dot_below_root(&place, &rel, &virt)?;
+    no_dot_below_root(cx, &place, &rel, &virt)?;
     let listing = match cx.services.stores.store(root).list(Path::new(&rel)) {
         Ok(l) => l,
         // A fresh vault has no type directories yet (TS parity).

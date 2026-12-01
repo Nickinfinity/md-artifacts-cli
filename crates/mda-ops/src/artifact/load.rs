@@ -24,7 +24,7 @@ pub(crate) fn locate_generic(cx: &ExecutionContext<'_>, virt: &str) -> Result<Re
 pub(crate) fn locate(cx: &ExecutionContext<'_>, virt: &str) -> Result<Resolved, OpError> {
     artifact_path(virt)?;
     let r = physical(cx, virt)?;
-    no_dot_below_root(&r.place, &r.rel, virt)?;
+    no_dot_below_root(cx, &r.place, &r.rel, virt)?;
     Ok(r)
 }
 

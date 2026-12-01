@@ -5,7 +5,7 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use mda_core::hash::ContentHash;
 use mda_core::ports::{
@@ -48,6 +48,10 @@ impl FsArtifactStore {
 }
 
 impl ArtifactReader for FsArtifactStore {
+    fn canonical(&self, rel: &Path) -> Result<PathBuf, StoreError> {
+        self.at.resolve(rel)
+    }
+
     fn read(&self, rel: &Path, max: u64) -> Result<Vec<u8>, StoreError> {
         ByteLimits.read(&self.at, rel, max)
     }

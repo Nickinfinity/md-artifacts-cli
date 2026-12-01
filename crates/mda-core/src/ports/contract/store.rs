@@ -31,7 +31,7 @@ fn bytes_of<S: ArtifactStore + ?Sized>(s: &S, rel: &str) -> Vec<u8> {
 /// mda_core::ports::contract::store::run_all(make);
 /// ```
 pub fn run_all<S: ArtifactStore + ?Sized>(make: impl Fn() -> Box<S>) {
-    let checks: [fn(&S); 9] = [
+    let checks: [fn(&S); 11] = [
         replace_with_wrong_hash_conflicts,
         create_new_never_clobbers,
         rename_new_never_clobbers,
@@ -39,6 +39,8 @@ pub fn run_all<S: ArtifactStore + ?Sized>(make: impl Fn() -> Box<S>) {
         delete_checks_hash,
         read_refuses_over_max,
         dotdot_refused,
+        canonical_refuses_dotdot,
+        canonical_is_stable,
         list_sorts_dirs_and_md_files,
         dir_state_present_missing_blocked,
     ];
@@ -190,6 +192,23 @@ fn dotdot_refused<S: ArtifactStore + ?Sized>(s: &S) {
     assert_eq!(bytes_of(s, "T/a.md"), b"one", "{N}: source kept");
 }
 
+fn canonical_refuses_dotdot<S: ArtifactStore + ?Sized>(s: &S) {
+    let r = s.canonical(p("../x.md"));
+    assert!(
+        matches!(r, Err(StoreError::OutsideRoot { .. })),
+        "canonical_refuses_dotdot"
+    );
+}
+
+fn canonical_is_stable<S: ArtifactStore + ?Sized>(s: &S) {
+    const N: &str = "canonical_is_stable";
+    seed(s, "T/a.md", b"one");
+    let a = s.canonical(p("T/a.md")).expect(N);
+    assert!(a.is_absolute(), "{N}: absolute");
+    assert_eq!(a, s.canonical(p("T/a.md")).expect(N), "{N}: same rel");
+    assert_ne!(a, s.canonical(p("T/b.md")).expect(N), "{N}: other rel");
+}
+
 fn list_sorts_dirs_and_md_files<S: ArtifactStore + ?Sized>(s: &S) {
     const N: &str = "list_sorts_dirs_and_md_files";
     for f in [
@@ -250,6 +269,10 @@ mod tests {
     }
 
     impl ArtifactReader for Stub {
+        fn canonical(&self, rel: &Path) -> Result<std::path::PathBuf, StoreError> {
+            crate::ports::normal_only(rel)?;
+            Ok(Path::new("/stub").join(key(rel)))
+        }
         fn read(&self, rel: &Path, max: u64) -> Result<Vec<u8>, StoreError> {
             if let Some(e) = bad(rel) {
                 return Err(e);

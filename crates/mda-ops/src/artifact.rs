@@ -13,8 +13,8 @@ mod tests;
 pub use load::read;
 pub(crate) use load::{load_at, locate, locate_generic, read_at, refuse_no_payload};
 pub(crate) use paths::{
-    artifact_path, bad_path, canonical, check_dirs, check_dirs_at, generic_path, generic_type,
-    leetcode_path, mid_dirs, no_dot_below_root, segments,
+    artifact_path, bad_path, check_dirs, generic_path, generic_type, leetcode_path, mid_dirs,
+    no_dot_below_root, segments,
 };
 pub use tree::tree;
 pub use types::{

@@ -8,10 +8,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use mda_core::registry::ArtifactType;
-use mda_vault::config::{
-    MachineConfig, VaultConfig, config_dir, read_machine, read_vault_config, write_machine,
-    write_vault_config,
-};
+use mda_vault::config::{MachineConfig, VaultConfig, config_dir};
+mod cfg_io;
+use cfg_io::{read_machine, read_vault_config, write_machine, write_vault_config};
 use mda_vault::{Root, VaultError, content_hash};
 
 /// Fresh temp dir, removed on drop (std only).

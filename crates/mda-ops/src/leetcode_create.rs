@@ -9,7 +9,7 @@ use mda_core::leetcode::{
 };
 use mda_core::naming::validate_stem;
 
-use crate::artifact::{bad_path, check_dirs_at, leetcode_path, locate, mid_dirs, segments};
+use crate::artifact::{bad_path, check_dirs, leetcode_path, locate, mid_dirs, segments};
 use crate::artifact_write::{WriteResponse, too_large, written};
 use crate::location::Resolved;
 use crate::write_file::exists_actual;
@@ -65,9 +65,13 @@ impl From<CreateRequest> for SkeletonInput {
 }
 
 /// The create-side path rule shared with `leetcode.write`: segments, mid directories, file stem.
-pub(crate) fn check_new_path(r: &Resolved, path: &str) -> Result<(), OpError> {
+pub(crate) fn check_new_path(
+    cx: &ExecutionContext<'_>,
+    r: &Resolved,
+    path: &str,
+) -> Result<(), OpError> {
     let segs = segments(path).map_err(|()| bad_path(path))?;
-    check_dirs_at(&r.place, mid_dirs(&segs))?;
+    check_dirs(cx, &r.place, mid_dirs(&segs))?;
     let file = path.rsplit('/').next().unwrap_or_default();
     validate_stem(file.strip_suffix(".md").unwrap_or(file))?;
     Ok(())
@@ -96,7 +100,7 @@ pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResp
     }
     leetcode_path(&req.path)?;
     let r = locate(cx, &req.path)?;
-    check_new_path(&r, &req.path)?;
+    check_new_path(cx, &r, &req.path)?;
     let path = req.path.clone();
     let text = skeleton(&req.into());
     too_large(&path, text.len())?;

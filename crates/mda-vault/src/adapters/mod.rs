@@ -8,6 +8,7 @@ pub mod hash_guard;
 pub mod limits;
 pub mod provisioner;
 pub mod store;
+pub mod vault_check;
 pub mod walk;
 pub mod writer;
 
@@ -17,5 +18,6 @@ pub use hash_guard::HashGuard;
 pub use limits::ByteLimits;
 pub use provisioner::FsPathProvisioner;
 pub use store::FsArtifactStore;
+pub use vault_check::VaultCheck;
 pub use walk::FsVaultWalk;
 pub use writer::FsFileWriter;

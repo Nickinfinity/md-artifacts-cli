@@ -3,7 +3,8 @@
 use std::path::Path;
 
 use mda_core::registry::TYPES;
-use mda_vault::{DirState, VaultError, dir_state, validate_vault};
+use mda_vault::adapters::VaultCheck;
+use mda_vault::{DirState, VaultError, dir_state};
 
 use crate::error::{ErrorTranslator, shown};
 use crate::vault::{DirRow, InspectResponse};
@@ -29,7 +30,7 @@ impl VaultInspector {
         if !path.is_absolute() {
             return Err(crate::vault::not_absolute());
         }
-        let (root, is_vault) = match validate_vault(path) {
+        let (root, is_vault) = match VaultCheck::validate(path) {
             Ok(r) => (r, true),
             Err(VaultError::NotObsidian { .. }) => (
                 Root::new(path).map_err(|e| ErrorTranslator.rootless(e))?,

@@ -257,6 +257,9 @@ mod tests {
         fn dir_state(&self, _: &Path) -> DirState {
             unreachable!()
         }
+        fn canonical(&self, _: &Path) -> Result<std::path::PathBuf, StoreError> {
+            unreachable!()
+        }
     }
     impl FileWriter for S {
         fn create_new(&self, rel: &Path, b: &[u8]) -> Result<(), StoreError> {

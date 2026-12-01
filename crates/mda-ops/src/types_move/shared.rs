@@ -75,7 +75,12 @@ pub(super) fn left_warning(left: usize) -> Option<OpError> {
 
 /// The physical path of `virt` in the target `place`. The mapping's `artifact.bad_path` (a
 /// `.`-segment headed for a root location, string-level or through a symlink) is `move.bad_path`.
-pub(super) fn target_rel(t: ArtifactType, place: &Place, virt: &str) -> Result<String, OpError> {
+pub(super) fn target_rel(
+    cx: &ExecutionContext<'_>,
+    t: ArtifactType,
+    place: &Place,
+    virt: &str,
+) -> Result<String, OpError> {
     let remap = |e: OpError| {
         if e.code == ARTIFACT_BAD_PATH {
             OpError::new(MOVE_BAD_PATH).with("path", virt)
@@ -84,7 +89,7 @@ pub(super) fn target_rel(t: ArtifactType, place: &Place, virt: &str) -> Result<S
         }
     };
     let rel = map(t, place, virt).map_err(remap)?;
-    no_dot_below_root(place, &rel, virt).map_err(remap)?;
+    no_dot_below_root(cx, place, &rel, virt).map_err(remap)?;
     Ok(rel)
 }
 

@@ -5,9 +5,10 @@
 use std::fs;
 use std::path::PathBuf;
 
+use mda_vault::adapters::VaultCheck;
 #[cfg(unix)]
 use mda_vault::{DirState, dir_state};
-use mda_vault::{Root, VaultError, create_type_dir, validate_vault};
+use mda_vault::{Root, VaultError, create_type_dir};
 
 /// Fresh temp dir, removed on drop (std only).
 struct Tmp(PathBuf);
@@ -43,7 +44,7 @@ fn vault_with(t: &Tmp, dirs: &[&str]) -> Root {
 fn validate_accepts_obsidian_dir() {
     let t = Tmp::new("val-ok");
     vault_with(&t, &[".obsidian"]);
-    assert!(validate_vault(&t.join("v")).is_ok());
+    assert!(VaultCheck::validate(&t.join("v")).is_ok());
 }
 
 #[test]
@@ -51,7 +52,7 @@ fn validate_without_obsidian_is_not_obsidian() {
     let t = Tmp::new("val-none");
     vault_with(&t, &[]);
     assert!(matches!(
-        validate_vault(&t.join("v")),
+        VaultCheck::validate(&t.join("v")),
         Err(VaultError::NotObsidian { .. })
     ));
 }
@@ -62,7 +63,7 @@ fn validate_obsidian_file_is_not_obsidian() {
     vault_with(&t, &[]);
     fs::write(t.join("v/.obsidian"), b"x").unwrap();
     assert!(matches!(
-        validate_vault(&t.join("v")),
+        VaultCheck::validate(&t.join("v")),
         Err(VaultError::NotObsidian { .. })
     ));
 }
@@ -71,12 +72,12 @@ fn validate_obsidian_file_is_not_obsidian() {
 fn validate_missing_and_file_paths() {
     let t = Tmp::new("val-paths");
     assert!(matches!(
-        validate_vault(&t.join("nope")),
+        VaultCheck::validate(&t.join("nope")),
         Err(VaultError::NotFound { .. })
     ));
     fs::write(t.join("f"), b"x").unwrap();
     assert!(matches!(
-        validate_vault(&t.join("f")),
+        VaultCheck::validate(&t.join("f")),
         Err(VaultError::NotDir { .. })
     ));
 }
@@ -89,11 +90,11 @@ fn validate_symlinked_obsidian() {
     vault_with(&t, &[]);
     fs::create_dir_all(t.join("elsewhere")).unwrap();
     symlink(t.join("elsewhere"), t.join("v/.obsidian")).unwrap();
-    assert!(validate_vault(&t.join("v")).is_ok());
+    assert!(VaultCheck::validate(&t.join("v")).is_ok());
     fs::remove_file(t.join("v/.obsidian")).unwrap();
     symlink(t.join("gone"), t.join("v/.obsidian")).unwrap();
     assert!(matches!(
-        validate_vault(&t.join("v")),
+        VaultCheck::validate(&t.join("v")),
         Err(VaultError::NotObsidian { .. })
     ));
 }

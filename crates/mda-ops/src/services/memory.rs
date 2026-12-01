@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use mda_core::ports::memory::{MemoryArtifactStore, MemoryConfigStore, MemoryVaultWalk};
 use mda_core::ports::{
-    ArtifactStore, ConfigStore, FileWriter, PathProvisioner, StoreError, VaultWalk, WalkCaps,
+    ArtifactStore, ConfigStore, FileWriter, PathProvisioner, VaultWalk, WalkCaps,
 };
 
 use crate::Root;
@@ -67,19 +67,7 @@ impl StoreFactory for MemoryStoreFactory {
     }
 
     fn provisioner(&self, root: &Root) -> Box<dyn PathProvisioner> {
-        Box::new(SharedDirs(self.seed(root)))
-    }
-}
-
-/// The shared memory store as a `PathProvisioner` (`Rc` has no blanket impl for it: orphan rule).
-struct SharedDirs(Rc<MemoryArtifactStore>);
-
-impl PathProvisioner for SharedDirs {
-    fn ensure_dir(&self, rel: &std::path::Path) -> Result<bool, StoreError> {
-        self.0.ensure_dir(rel)
-    }
-    fn create_dir(&self, rel: &std::path::Path) -> Result<bool, StoreError> {
-        self.0.create_dir(rel)
+        Box::new(self.seed(root))
     }
 }
 

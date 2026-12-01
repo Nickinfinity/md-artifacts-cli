@@ -149,6 +149,10 @@ pub(super) fn sorted(mut v: Vec<String>) -> Vec<String> {
 }
 
 impl ArtifactReader for MemoryArtifactStore {
+    fn canonical(&self, rel: &Path) -> Result<PathBuf, StoreError> {
+        Ok(Path::new("/memory").join(key(rel)?))
+    }
+
     fn read(&self, rel: &Path, max: u64) -> Result<Vec<u8>, StoreError> {
         let k = key(rel)?;
         let t = self.tree.borrow();

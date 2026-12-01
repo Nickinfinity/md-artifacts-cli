@@ -125,7 +125,7 @@ pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse,
     let (files, left) = shared::walk_source(cx, t, &resolve(cx, t)?)?;
     let mut conflicts = Vec::new();
     for s in &files {
-        let clash = match shared::target_rel(t, &target, &s.virt) {
+        let clash = match shared::target_rel(cx, t, &target, &s.virt) {
             Ok(rel) => shared::occupied(cx, &target, &rel, &s.virt)?,
             Err(e) if e.code == crate::error::MOVE_BAD_PATH => true,
             Err(e) => return Err(e),
@@ -171,7 +171,7 @@ pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<ApplyRespon
     apply::matches_plan(&files, &req.files)?;
     let rels = files
         .iter()
-        .map(|s| shared::target_rel(t, &target, &s.virt))
+        .map(|s| shared::target_rel(cx, t, &target, &s.virt))
         .collect::<Result<Vec<_>, _>>()?;
     let made = apply::copy_verified(cx, &target, &files, &rels)?;
     if let Err(e) = persist_location(cx, &dir, cfg, t, loc) {

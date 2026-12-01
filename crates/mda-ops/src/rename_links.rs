@@ -13,7 +13,7 @@ use mda_core::ports::{StoreError, WalkMode};
 use mda_core::registry::type_for_dir;
 
 use crate::OpError;
-use crate::artifact::{MAX_ARTIFACT_BYTES, canonical};
+use crate::artifact::MAX_ARTIFACT_BYTES;
 use crate::artifact_rename::UpdatedIndex;
 use crate::command::ExecutionContext;
 use crate::error::{RENAME_INDEX_LINK, RENAME_LINK_UPDATE_FAILED, RENAME_LINKS_UNCHECKED};
@@ -120,12 +120,12 @@ fn apply(
     // The moved file is skipped by canonical identity (right on case-insensitive and -sensitive
     // filesystems alike). A `contain` error means "not the moved file": `rewrite_one`'s own pin
     // then refuses a path it cannot contain, and a vanished `new` cannot match anything.
-    let root = &place.root;
+    let store = cx.services.stores.store(&place.root);
     let moved = type_for_dir(new.split('/').next().unwrap_or_default())
         .and_then(|t| map(t, place, new).ok())
-        .and_then(|p| canonical(root, Path::new(&p)).ok());
+        .and_then(|p| store.canonical(Path::new(&p)).ok());
     for hit in &scan.hits {
-        if moved.is_some() && canonical(root, Path::new(&hit.phys)).ok() == moved {
+        if moved.is_some() && store.canonical(Path::new(&hit.phys)).ok() == moved {
             continue;
         }
         match rewrite_one(cx, place, hit, old, new) {
@@ -186,17 +186,15 @@ fn rewrite_one(
     let patched = patch_index_body(body, &hit.rel, &new_code).map_err(|_| "not_patchable")?;
     let out = format!("{bom}{patched}");
     // Pin: an in-vault symlink to another type dir must not be written through.
-    let root = &place.root;
+    let store = cx.services.stores.store(&place.root);
     match (
-        canonical(root, Path::new(start(place))),
-        canonical(root, Path::new(&hit.phys)),
+        store.canonical(Path::new(start(place))),
+        store.canonical(Path::new(&hit.phys)),
     ) {
         (Ok(d), Ok(f)) if f.starts_with(&d) => {}
         _ => return Err("not_patchable"),
     }
-    cx.services
-        .stores
-        .store(root)
+    store
         .replace(
             Path::new(&hit.phys),
             out.as_bytes(),

@@ -8,8 +8,8 @@ use mda_core::hash::ContentHash;
 use mda_core::ports::{ConfigScope, ConfigStore, DirState};
 use mda_core::registry::TYPES;
 use mda_vault::adapters::FsConfigStore;
+use mda_vault::adapters::VaultCheck;
 use mda_vault::config::{MACHINE_FILE, MAX_VAULTS, MachineConfig};
-use mda_vault::validate_vault;
 
 use crate::error::shown;
 use crate::location::resolver::LocationResolver;
@@ -253,7 +253,7 @@ pub fn open_vault(path: &Path) -> Result<Root, OpError> {
     if !path.is_absolute() {
         return Err(not_absolute());
     }
-    Ok(validate_vault(path)?)
+    Ok(VaultCheck::validate(path)?)
 }
 
 /// `vault.inspect`: read-only report on a folder.
@@ -316,7 +316,7 @@ pub fn list(cx: &ExecutionContext<'_>, _req: ListRequest) -> Result<ListResponse
         .vaults
         .into_iter()
         .map(|path| KnownVault {
-            available: validate_vault(Path::new(&path)).is_ok(),
+            available: VaultCheck::validate(Path::new(&path)).is_ok(),
             path,
         })
         .collect();

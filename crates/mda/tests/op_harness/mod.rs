@@ -239,7 +239,7 @@ fn leg_dir(op: &str, name: &str, leg: &str, kind: &str, seed: Option<&Path>) -> 
         None => fs::create_dir_all(&d).unwrap(),
     }
     // The plain form is what the engine returns and stores (D-33); a `\\?\` root would never match.
-    mda_ops::plain_path(&d.canonicalize().unwrap())
+    mda_ops::Containment::plain(&d.canonicalize().unwrap())
 }
 
 /// Failure strings (each naming case and leg) for one case.
