@@ -2,6 +2,7 @@
 //! result into a folder of the client's workspace — contained to the root the client passes and
 //! written through the same atomic path as vault writes.
 
+use crate::command::ExecutionContext;
 use std::path::Path;
 
 use mda_core::model::ParsedArtifact;
@@ -12,7 +13,7 @@ use mda_vault::{Root, VaultError, content_hash, create_new, read_bounded, replac
 use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic, segments};
 use crate::error::{vault_error, vault_error_at};
 use crate::render::render_error;
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 /// `artifact.write_file` params. `workspaceRoot` is absolute; `destDir` is workspace-relative POSIX
 /// (`""` = the root). No `expectedHash` → create (never clobbers); a hash → replace that file.
@@ -50,7 +51,7 @@ impl crate::command::OpRun for WriteFileRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(write_file(cx.ctx, *self))
+        crate::command::respond(write_file(cx, *self))
     }
 }
 
@@ -80,10 +81,13 @@ pub struct WriteFileResponse {
 /// use mda_ops::{Ctx, write_file};
 /// let req: write_file::WriteFileRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/a.md", "workspaceRoot": "/w", "destDir": ""})).unwrap();
-/// assert_eq!(write_file::write_file(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| write_file::write_file(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn write_file(ctx: &Ctx, req: WriteFileRequest) -> Result<WriteFileResponse, OpError> {
-    let r = locate_generic(ctx, &req.path)?;
+pub fn write_file(
+    cx: &ExecutionContext<'_>,
+    req: WriteFileRequest,
+) -> Result<WriteFileResponse, OpError> {
+    let r = locate_generic(cx, &req.path)?;
     if !Path::new(&req.workspace_root).is_absolute() {
         return Err(
             OpError::new(error::OP_BAD_REQUEST).with("reason", "workspaceRoot must be absolute")

@@ -52,7 +52,9 @@ fn text_req(text: String, values: Values) -> TextRequest {
 fn text_over_max_is_too_large() {
     let (c, _) = vault("big", &[]);
     let size = usize::try_from(MAX_ARTIFACT_BYTES).unwrap() + 1;
-    let e = text(&c, text_req("a".repeat(size), Values::new())).unwrap_err();
+    let e =
+        mda_ops::command::with_ctx(&c, |cx| text(cx, text_req("a".repeat(size), Values::new())))
+            .unwrap_err();
     assert_eq!(e.code, "file.too_large");
     assert_eq!(e.params["path"], "");
     assert_eq!(e.params["size"], size.to_string());
@@ -64,7 +66,8 @@ fn text_output_limit_is_a_code() {
     let (c, _) = vault("lim", &[]);
     let mut v = Values::new();
     v.insert("VK-a".into(), VksValue::Str("a".repeat(2048)));
-    let e = text(&c, text_req("<VK-a>".repeat(1000), v)).unwrap_err();
+    let e = mda_ops::command::with_ctx(&c, |cx| text(cx, text_req("<VK-a>".repeat(1000), v)))
+        .unwrap_err();
     assert_eq!(e.code, "render.limit");
     assert_eq!(e.params["limit"], "output_bytes");
 }
@@ -81,7 +84,7 @@ fn save_through_symlinked_dir_writes_nothing_outside() {
         serde_json::json!({"title": "X", "dir": "Variables/sub", "values": {"VK-a": "b"}}),
     )
     .unwrap();
-    let e = save(&c, req).unwrap_err();
+    let e = mda_ops::command::with_ctx(&c, |cx| save(cx, req)).unwrap_err();
     assert_eq!(e.code, "path.outside_root");
     assert_eq!(fs::read_dir(&out).unwrap().count(), 0);
 }
@@ -92,8 +95,8 @@ fn saved_file_reads_back() {
     let req: SaveRequest =
         serde_json::from_value(serde_json::json!({"title": "Rb", "values": {"VK-a": "b"}}))
             .unwrap();
-    let w = save(&c, req).unwrap();
-    let r = read(&c, ReadRequest { path: w.path }).unwrap();
+    let w = mda_ops::command::with_ctx(&c, |cx| save(cx, req)).unwrap();
+    let r = mda_ops::command::with_ctx(&c, |cx| read(cx, ReadRequest { path: w.path })).unwrap();
     assert_eq!(r.hash, w.hash);
     assert_eq!(r.artifact.vars.len(), 1);
     assert_eq!(r.artifact.vars[0].name, "VK-a");
@@ -110,7 +113,7 @@ fn ties_break_by_path_then_index() {
             ("Variables/a.md", vars_file("A", "", body)),
         ],
     );
-    let r = match_(&c, m("Snippets/s.md")).unwrap();
+    let r = mda_ops::command::with_ctx(&c, |cx| match_(cx, m("Snippets/s.md"))).unwrap();
     let got: Vec<(&str, usize)> = r
         .matches
         .iter()
@@ -137,7 +140,7 @@ fn one_bad_block_skips_the_whole_file() {
             ("Variables/m.md", vars_file("M", "", body)),
         ],
     );
-    let r = match_(&c, m("Snippets/s.md")).unwrap();
+    let r = mda_ops::command::with_ctx(&c, |cx| match_(cx, m("Snippets/s.md"))).unwrap();
     assert!(r.matches.is_empty() && r.paths.is_empty());
 }
 
@@ -153,7 +156,7 @@ fn block_list_tags_count() {
             ),
         ],
     );
-    let r = match_(&c, m("Snippets/s.md")).unwrap();
+    let r = mda_ops::command::with_ctx(&c, |cx| match_(cx, m("Snippets/s.md"))).unwrap();
     assert_eq!(r.matches[0].score.tag_matches, 1);
 }
 
@@ -172,7 +175,7 @@ fn profile_is_built_once_per_call() {
         ],
     );
     let t = std::time::Instant::now();
-    let r = match_(&c, m("Snippets/s.md")).unwrap();
+    let r = mda_ops::command::with_ctx(&c, |cx| match_(cx, m("Snippets/s.md"))).unwrap();
     assert_eq!(r.matches.len(), 10_000);
     assert!(t.elapsed().as_secs() < 3, "{:?}", t.elapsed());
 }
@@ -202,42 +205,49 @@ fn save_list_match_apply_render_agree() {
     let req: SaveRequest = serde_json::from_value(serde_json::json!(
         {"title": "Api Local", "values": {"VK-host": "h", "VK-path": "p"}, "tags": ["api"]}))
     .unwrap();
-    let w = save(&ctx, req).unwrap();
+    let w = mda_ops::command::with_ctx(&ctx, |cx| save(cx, req)).unwrap();
     assert_eq!(w.path, "Variables/api-local.md");
     assert_eq!(
         w.hash,
-        read(
-            &ctx,
+        mda_ops::command::with_ctx(&ctx, |cx| read(
+            cx,
             ReadRequest {
                 path: w.path.clone()
             }
-        )
+        ))
         .unwrap()
         .hash
     );
-    let l = mda_ops::vars::list(&ctx, mda_ops::vars::ListRequest {}).unwrap();
+    let l = mda_ops::command::with_ctx(&ctx, |cx| {
+        mda_ops::vars::list(cx, mda_ops::vars::ListRequest {})
+    })
+    .unwrap();
     let f = l.files.iter().find(|f| f.path == w.path).unwrap();
     assert_eq!(serde_json::to_value(f.shape).unwrap(), "flat");
-    let r = match_(&ctx, m("Snippets/api.md")).unwrap();
+    let r = mda_ops::command::with_ctx(&ctx, |cx| match_(cx, m("Snippets/api.md"))).unwrap();
     let top = &r.matches[0];
     assert_eq!(r.paths[top.path_index], w.path);
     assert_eq!(top.score.match_ratio, 0.6666666666666666);
     assert_eq!(top.score.tag_matches, 1);
-    let a = mda_ops::varsets::apply(
-        &ctx,
-        serde_json::from_value(serde_json::json!({"path": w.path, "values": {}})).unwrap(),
-    )
+    let a = mda_ops::command::with_ctx(&ctx, |cx| {
+        mda_ops::varsets::apply(
+            cx,
+            serde_json::from_value(serde_json::json!({"path": w.path, "values": {}})).unwrap(),
+        )
+    })
     .unwrap();
     assert_eq!(a.values.get("VK-host"), Some(&VksValue::Str("h".into())));
     assert_eq!(a.values.get("VK-path"), Some(&VksValue::Str("p".into())));
-    let out = text(
-        &ctx,
-        TextRequest {
-            text: "<VK-host>/<VK-path>".into(),
-            values: a.values,
-            join: None,
-        },
-    )
+    let out = mda_ops::command::with_ctx(&ctx, |cx| {
+        text(
+            cx,
+            TextRequest {
+                text: "<VK-host>/<VK-path>".into(),
+                values: a.values,
+                join: None,
+            },
+        )
+    })
     .unwrap();
     assert_eq!(out.output, "h/p");
     fs::remove_dir_all(dir).unwrap();

@@ -59,7 +59,8 @@ impl Env {
         serde_json::from_value(v).unwrap()
     }
     fn run(&self, dest: &str, extra: serde_json::Value) -> Result<(), OpError> {
-        write_file(&self.ctx, self.req(dest, extra)).map(|_| ())
+        mda_ops::command::with_ctx(&self.ctx, |cx| write_file(cx, self.req(dest, extra)))
+            .map(|_| ())
     }
     /// No error may carry a machine path (either canonical root).
     fn assert_no_abs(&self, e: &OpError) {
@@ -113,7 +114,7 @@ fn workspace_equal_to_vault_root_writes_inside_it() {
     let req: WriteFileRequest = serde_json::from_value(json!({"path": "Templates/component.md",
         "workspaceRoot": e.vault.display().to_string(), "destDir": "gen"}))
     .unwrap();
-    let r = write_file(&e.ctx, req).unwrap();
+    let r = mda_ops::command::with_ctx(&e.ctx, |cx| write_file(cx, req)).unwrap();
     assert_eq!(r.path, "gen/Button.tsx");
     assert_eq!(
         fs::read_to_string(e.vault.join("gen/Button.tsx")).unwrap(),
@@ -132,7 +133,7 @@ fn render_limit_creates_nothing() {
     .unwrap();
     let mut req = e.req("out", json!({}));
     req.path = "Templates/big.md".into();
-    let err = write_file(&e.ctx, req).unwrap_err();
+    let err = mda_ops::command::with_ctx(&e.ctx, |cx| write_file(cx, req)).unwrap_err();
     assert_eq!(err.code, "render.limit");
     e.assert_no_abs(&err);
     assert_eq!(fs::read_dir(&e.ws).unwrap().count(), 0, "nothing created");
@@ -176,7 +177,7 @@ fn artifact_create_over_existing_carries_actual_too() {
     let req: CreateRequest = serde_json::from_value(json!({"path": "Templates/component.md",
         "model": {"artifactType": "Template", "title": "x", "blocks": [{"code": "y"}]}}))
     .unwrap();
-    let err = create(&e.ctx, req).unwrap_err();
+    let err = mda_ops::command::with_ctx(&e.ctx, |cx| create(cx, req)).unwrap_err();
     assert_eq!(err.code, "file.exists");
     assert_eq!(
         err.params["actual"],

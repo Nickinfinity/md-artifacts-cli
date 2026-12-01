@@ -29,7 +29,8 @@ fn assert_no_abs(e: &OpError, base: &Path) {
 }
 
 fn json(ctx: &Ctx) -> String {
-    serde_json::to_string(&list(ctx, ListRequest {}).unwrap()).unwrap()
+    serde_json::to_string(&mda_ops::command::with_ctx(ctx, |cx| list(cx, ListRequest {})).unwrap())
+        .unwrap()
 }
 
 #[cfg(unix)]
@@ -61,7 +62,7 @@ fn symlinked_file_out_is_an_outside_root_entry() {
     );
     // Search keeps an error entry only when its name hits.
     let kept = |q: &str| {
-        search(&ctx, SearchRequest { query: q.into() })
+        mda_ops::command::with_ctx(&ctx, |cx| search(cx, SearchRequest { query: q.into() }))
             .unwrap()
             .files
             .len()
@@ -80,8 +81,9 @@ fn deep_chain_is_vars_limit_depth() {
     fs::create_dir_all(&p).unwrap();
     fs::write(p.join("x.md"), "").unwrap();
     for e in [
-        list(&ctx, ListRequest {}).unwrap_err(),
-        search(&ctx, SearchRequest { query: "x".into() }).unwrap_err(),
+        mda_ops::command::with_ctx(&ctx, |cx| list(cx, ListRequest {})).unwrap_err(),
+        mda_ops::command::with_ctx(&ctx, |cx| search(cx, SearchRequest { query: "x".into() }))
+            .unwrap_err(),
     ] {
         assert_eq!(e.code, "walk.limit");
         assert_eq!(e.params["limit"], "depth");
@@ -130,8 +132,9 @@ fn variables_symlinked_out_is_outside_root() {
     fs::write(d.join("outside/s.md"), MARKER).unwrap();
     std::os::unix::fs::symlink(d.join("outside"), d.join("vault/Variables")).unwrap();
     for e in [
-        list(&ctx, ListRequest {}).unwrap_err(),
-        search(&ctx, SearchRequest { query: "a".into() }).unwrap_err(),
+        mda_ops::command::with_ctx(&ctx, |cx| list(cx, ListRequest {})).unwrap_err(),
+        mda_ops::command::with_ctx(&ctx, |cx| search(cx, SearchRequest { query: "a".into() }))
+            .unwrap_err(),
     ] {
         assert_eq!(e.code, "path.outside_root");
         assert_no_abs(&e, &d);
@@ -146,12 +149,14 @@ fn search_keeps_the_subset_index_not_the_filtered_position() {
         "---\nartifactType: Variables\ntitle: S\n---\n\n## A\n\n```yaml VKs\nVK-a: 1\n```\n\n## B\n\n```yaml VKs\nVK-b: needle\n```\n",
     )
     .unwrap();
-    let r = search(
-        &ctx,
-        SearchRequest {
-            query: "needle".into(),
-        },
-    )
+    let r = mda_ops::command::with_ctx(&ctx, |cx| {
+        search(
+            cx,
+            SearchRequest {
+                query: "needle".into(),
+            },
+        )
+    })
     .unwrap();
     assert_eq!(r.files.len(), 1);
     assert_eq!(r.files[0].subsets.len(), 1);

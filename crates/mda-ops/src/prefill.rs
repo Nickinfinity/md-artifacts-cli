@@ -2,13 +2,14 @@
 //! an [`ArtifactModel`] for the client's create form. Pure: the client passes the text; nothing is
 //! read or written.
 
+use crate::command::ExecutionContext;
 use mda_core::language::map_language_id;
 use mda_core::model::{ArtifactModel, ModelBlock};
 use mda_core::naming::{NameField, check_injection, node_ext, validate_name};
 use mda_core::registry::{ArtifactType, LanguageMode, OutputNameKey};
 
 use crate::artifact::generic_type;
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 /// Largest source text, in **bytes** (the extension counts UTF-16 units,
 /// `explorer.capture.ts:27` — bytes are stricter on non-ASCII text; recorded deviation R-26).
@@ -62,7 +63,7 @@ impl crate::command::OpRun for PrefillRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(prefill(cx.ctx, *self))
+        crate::command::respond(prefill(cx, *self))
     }
 }
 
@@ -74,9 +75,10 @@ impl crate::command::OpRun for PrefillRequest {
 /// use mda_ops::{Ctx, prefill};
 /// let req: prefill::PrefillRequest = serde_json::from_value(serde_json::json!(
 ///     {"source": "selection", "type": "Snippet", "text": "x"})).unwrap();
-/// assert!(prefill::prefill(&Ctx::new(None), req).is_ok());
+/// assert!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| prefill::prefill(cx, req)).is_ok());
 /// ```
-pub fn prefill(ctx: &Ctx, req: PrefillRequest) -> Result<ArtifactModel, OpError> {
+pub fn prefill(cx: &ExecutionContext<'_>, req: PrefillRequest) -> Result<ArtifactModel, OpError> {
+    let ctx = cx.ctx;
     let _ = ctx; // pure: no vault, no I/O
     generic_type(req.artifact_type)?;
     let name = req.file_name.as_deref();
@@ -136,6 +138,7 @@ pub fn prefill(ctx: &Ctx, req: PrefillRequest) -> Result<ArtifactModel, OpError>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Ctx;
 
     #[test]
     fn prefill_source_is_lowercase() {
@@ -151,8 +154,14 @@ mod tests {
             language_id: None,
             file_name: None,
         };
-        assert!(prefill(&Ctx::new(None), req(MAX_PREFILL_BYTES)).is_ok());
-        let e = prefill(&Ctx::new(None), req(MAX_PREFILL_BYTES + 1)).unwrap_err();
+        assert!(
+            crate::command::with_ctx(&Ctx::new(None), |cx| prefill(cx, req(MAX_PREFILL_BYTES)))
+                .is_ok()
+        );
+        let e = crate::command::with_ctx(&Ctx::new(None), |cx| {
+            prefill(cx, req(MAX_PREFILL_BYTES + 1))
+        })
+        .unwrap_err();
         assert_eq!(e.code, error::FILE_TOO_LARGE);
     }
 }

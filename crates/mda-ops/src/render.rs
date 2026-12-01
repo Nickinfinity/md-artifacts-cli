@@ -7,7 +7,8 @@ use mda_core::render::{
 };
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic};
-use crate::{Ctx, OpError, error};
+use crate::command::ExecutionContext;
+use crate::{OpError, error};
 
 /// `artifact.render` params: the artifact path, an optional block index, optional unsaved code for
 /// that block, and the client's values by full variable name.
@@ -44,7 +45,7 @@ impl crate::command::OpRun for RenderRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(render(cx.ctx, *self))
+        crate::command::respond(render(cx, *self))
     }
 }
 
@@ -78,10 +79,10 @@ pub fn render_error(e: RenderError) -> OpError {
 /// ```
 /// use mda_ops::{Ctx, render};
 /// let req = render::RenderRequest { path: "Snippets/a.md".into(), block: None, code: None, values: Default::default(), join: None };
-/// assert_eq!(render::render(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| render::render(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn render(ctx: &Ctx, req: RenderRequest) -> Result<Rendered, OpError> {
-    let r = locate_generic(ctx, &req.path)?;
+pub fn render(cx: &ExecutionContext<'_>, req: RenderRequest) -> Result<Rendered, OpError> {
+    let r = locate_generic(cx, &req.path)?;
     // Before any I/O: `render` collects every token match before its step budget applies, so an
     // oversize `code` must be refused here, and bad values must not cost a 1 MiB read.
     if let Some(c) = &req.code
@@ -165,7 +166,7 @@ impl crate::command::OpRun for TextRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(text(cx.ctx, *self))
+        crate::command::respond(text(cx, *self))
     }
 }
 
@@ -177,9 +178,10 @@ impl crate::command::OpRun for TextRequest {
 /// ```
 /// use mda_ops::{Ctx, render};
 /// let req = render::TextRequest { text: "plain".into(), values: Default::default(), join: None };
-/// assert!(!render::text(&Ctx::new(None), req).unwrap().contains_escape);
+/// assert!(!mda_ops::command::with_ctx(&Ctx::new(None), |cx| render::text(cx, req)).unwrap().contains_escape);
 /// ```
-pub fn text(ctx: &Ctx, req: TextRequest) -> Result<Rendered, OpError> {
+pub fn text(cx: &ExecutionContext<'_>, req: TextRequest) -> Result<Rendered, OpError> {
+    let ctx = cx.ctx;
     // Pure: no vault, so no `root_of`. Same gates and order as `artifact.render`.
     let _ = ctx;
     if req.text.len() as u64 > MAX_ARTIFACT_BYTES {

@@ -2,6 +2,7 @@
 //! verbatim, or rewritten from a model in the same op — never overwriting, and report the template
 //! indexes that link the old path (spec §14.2, §14.3).
 
+use crate::command::ExecutionContext;
 use std::path::Path;
 
 use mda_core::model::ArtifactModel;
@@ -16,7 +17,7 @@ use crate::error::{vault_error, vault_error_at};
 use crate::location::{Resolved, map};
 use crate::rename_links::{index_links_to, update_index_links};
 use crate::write_file::exists_actual;
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 /// `artifact.rename` params: the file at `path` (hash `expectedHash`) moves to `newPath` in the same
 /// type directory; with `model`, the moved file's content is that model, serialized as `artifact.update`
@@ -51,7 +52,7 @@ impl crate::command::OpRun for RenameRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(rename(cx.ctx, *self))
+        crate::command::respond(rename(cx, *self))
     }
 }
 
@@ -98,13 +99,13 @@ pub struct RenameResponse {
 /// use mda_ops::{Ctx, artifact_rename::{rename, RenameRequest}};
 /// let req: RenameRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Snippets/a.md", "expectedHash": "h", "newPath": "Snippets/b.md"})).unwrap();
-/// assert!(rename(&Ctx::new(None), req).is_err());
+/// assert!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| rename(cx, req)).is_err());
 /// ```
-pub fn rename(ctx: &Ctx, req: RenameRequest) -> Result<RenameResponse, OpError> {
+pub fn rename(cx: &ExecutionContext<'_>, req: RenameRequest) -> Result<RenameResponse, OpError> {
     if req.model.is_some() {
         generic_path(&req.path)?;
     }
-    let r = locate(ctx, &req.path)?;
+    let r = locate(cx, &req.path)?;
     let (root, t) = (&r.place.root, r.ty);
     let new = req.new_path.as_str();
     // Same type dir; `newPath` maps against the SAME place (resolved once) and passes the same

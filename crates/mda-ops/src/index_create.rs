@@ -17,7 +17,7 @@ use crate::error::vault_error_at;
 use crate::index::{BatchResponse, MAX_STEPS, StepResult, limit_error, path_error};
 use crate::location::{Place, map, physical};
 use crate::write_file::{WriteFileResponse, exists_actual};
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 /// `index.create` params: the whole-file type, the vault-relative folder (under the type's dir) and the
 /// workspace-style paths each sibling stands for.
@@ -46,9 +46,12 @@ pub struct CreateIndexRequest {
 /// use mda_ops::{Ctx, index_create};
 /// let req: index_create::CreateIndexRequest = serde_json::from_value(serde_json::json!(
 ///     {"type": "Template", "dir": "Templates", "paths": []})).unwrap();
-/// assert_eq!(index_create::create(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| index_create::create(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn create(ctx: &Ctx, req: CreateIndexRequest) -> Result<BatchResponse, OpError> {
+pub fn create(
+    cx: &ExecutionContext<'_>,
+    req: CreateIndexRequest,
+) -> Result<BatchResponse, OpError> {
     let t = generic_type(req.artifact_type)?;
     let info = t.info();
     if !info.writes_file {
@@ -63,7 +66,7 @@ pub fn create(ctx: &Ctx, req: CreateIndexRequest) -> Result<BatchResponse, OpErr
     }
     let dir_segs = segments(&req.dir).unwrap_or_default();
     let below = dir_segs.get(1..).unwrap_or_default();
-    let r = physical(ctx, &req.dir)?;
+    let r = physical(cx, &req.dir)?;
     let (place, root) = (&r.place, &r.place.root);
     no_dot_below_root(place, &r.rel, &req.dir)?;
     check_dirs_at(place, below)?;
@@ -232,7 +235,7 @@ impl OpMeta for CreateIndexRequest {
 /// Pattern: Command (execution): `index.create` runs its handler unchanged.
 impl OpRun for CreateIndexRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(create(cx.ctx, *self))
+        respond(create(cx, *self))
     }
 }
 

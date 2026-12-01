@@ -1,6 +1,7 @@
 //! `artifact.read` and `artifact.tree`: parse one artifact file (with its content hash); list one
 //! level of a type directory.
 
+use crate::command::ExecutionContext;
 use std::path::Path;
 
 use mda_core::model::{ParsedArtifact, PayloadKind};
@@ -13,7 +14,7 @@ use mda_vault::{
 
 use crate::error::vault_error_at;
 use crate::location::{Place, Resolved, physical, resolve};
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 /// Largest artifact file read (checked by `read_bounded` before reading).
 pub const MAX_ARTIFACT_BYTES: u64 = 1 << 20;
@@ -43,7 +44,7 @@ impl crate::command::OpRun for ReadRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(read(cx.ctx, *self))
+        crate::command::respond(read(cx, *self))
     }
 }
 
@@ -75,7 +76,7 @@ impl crate::command::OpRun for TreeRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(tree(cx.ctx, *self))
+        crate::command::respond(tree(cx, *self))
     }
 }
 
@@ -221,7 +222,8 @@ pub(crate) fn mid_dirs<'a>(segs: &'a [&'a str]) -> &'a [&'a str] {
 
 /// The session vault (owned: `select`/`use` may switch it); else the deferred default error
 /// (`vault.unavailable` / `config.invalid`, V-3); else `vault.not_selected`.
-pub(crate) fn root_of(ctx: &Ctx) -> Result<Root, OpError> {
+pub(crate) fn root_of(cx: &ExecutionContext<'_>) -> Result<Root, OpError> {
+    let ctx = cx.ctx;
     if let Some(r) = ctx.root.borrow().as_ref() {
         return Ok(r.clone());
     }
@@ -267,16 +269,16 @@ pub(crate) fn leetcode_path(p: &str) -> Result<ArtifactType, OpError> {
 }
 
 /// `locate` for the generic ops: refuses non-artifact-format types before `locate`'s I/O.
-pub(crate) fn locate_generic(ctx: &Ctx, virt: &str) -> Result<Resolved, OpError> {
+pub(crate) fn locate_generic(cx: &ExecutionContext<'_>, virt: &str) -> Result<Resolved, OpError> {
     generic_path(virt)?;
-    locate(ctx, virt)
+    locate(cx, virt)
 }
 
 /// D-5 + W1 review (b): the artifact path rule, then the virtual → physical mapping, then at a
 /// root location the canonical path may hold no `.`-component (a symlink into `.obsidian`).
-pub(crate) fn locate(ctx: &Ctx, virt: &str) -> Result<Resolved, OpError> {
+pub(crate) fn locate(cx: &ExecutionContext<'_>, virt: &str) -> Result<Resolved, OpError> {
     artifact_path(virt)?;
-    let r = physical(ctx, virt)?;
+    let r = physical(cx, virt)?;
     no_dot_below_root(&r.place, &r.rel, virt)?;
     Ok(r)
 }
@@ -342,10 +344,10 @@ pub(crate) fn read_at(r: &Resolved) -> Result<Vec<u8>, OpError> {
 /// ```
 /// use mda_ops::{Ctx, artifact};
 /// let req = artifact::ReadRequest { path: "Snippets/a.md".into() };
-/// assert_eq!(artifact::read(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| artifact::read(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn read(ctx: &Ctx, req: ReadRequest) -> Result<ReadResponse, OpError> {
-    load_at(&locate_generic(ctx, &req.path)?)
+pub fn read(cx: &ExecutionContext<'_>, req: ReadRequest) -> Result<ReadResponse, OpError> {
+    load_at(&locate_generic(cx, &req.path)?)
 }
 
 /// `artifact.tree`: one level of a type directory.
@@ -355,11 +357,11 @@ pub fn read(ctx: &Ctx, req: ReadRequest) -> Result<ReadResponse, OpError> {
 /// ```
 /// use mda_ops::{Ctx, artifact, ArtifactType};
 /// let req = artifact::TreeRequest { artifact_type: ArtifactType::Snippet, dir: None };
-/// assert!(artifact::tree(&Ctx::new(None), req).is_err());
+/// assert!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| artifact::tree(cx, req)).is_err());
 /// ```
-pub fn tree(ctx: &Ctx, req: TreeRequest) -> Result<TreeResponse, OpError> {
+pub fn tree(cx: &ExecutionContext<'_>, req: TreeRequest) -> Result<TreeResponse, OpError> {
     let ty = req.artifact_type;
-    let place = resolve(ctx, ty)?;
+    let place = resolve(cx, ty)?;
     let root = &place.root;
     if let Some(d) = &req.dir {
         segments(d).map_err(|()| bad_path(d))?;
@@ -469,6 +471,7 @@ fn leetcode_row(r: &Resolved, path: String, name: String) -> TreeFile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Ctx;
 
     /// 🔒 W5 A2 #8: a never-closing frontmatter at exactly the cap is a bounded row, one byte
     /// more is `file.too_large`; neither row carries body text. (Generated here: fixtures are
@@ -492,7 +495,7 @@ mod tests {
             artifact_type: ArtifactType::LeetCode,
             dir: None,
         };
-        let t = tree(&ctx, req).unwrap();
+        let t = crate::command::with_ctx(&ctx, |cx| tree(cx, req)).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         let json = serde_json::to_string(&t).unwrap();
         assert!(!json.contains("SECRET") && !json.contains("xxxx"));

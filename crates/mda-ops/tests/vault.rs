@@ -52,7 +52,7 @@ fn select_switches_the_session() {
             .code,
         "vault.not_selected"
     );
-    select(&ctx, sel(&v)).unwrap();
+    mda_ops::command::with_ctx(&ctx, |cx| select(cx, sel(&v))).unwrap();
     let t = dispatch(&ctx, "artifact.tree", json!({"type": "Snippet"})).unwrap();
     assert_eq!(t["files"], json!([]));
     assert_eq!(ctx.source.get(), Source::Default);
@@ -62,9 +62,9 @@ fn select_switches_the_session() {
 fn select_twice_does_not_panic() {
     let (a, b, cfg) = (bare("tw-a"), bare("tw-b"), tmp("tw-cfg"));
     let ctx = Ctx::new(None).with_config_dir(cfg);
-    select(&ctx, sel(&a)).unwrap();
-    select(&ctx, sel(&b)).unwrap();
-    let r = get(&ctx, ConfigGetRequest {}).unwrap();
+    mda_ops::command::with_ctx(&ctx, |cx| select(cx, sel(&a))).unwrap();
+    mda_ops::command::with_ctx(&ctx, |cx| select(cx, sel(&b))).unwrap();
+    let r = mda_ops::command::with_ctx(&ctx, |cx| get(cx, ConfigGetRequest {})).unwrap();
     assert_eq!(r.vault.as_deref(), b.to_str());
 }
 
@@ -72,16 +72,18 @@ fn select_twice_does_not_panic() {
 fn use_under_flag_switches_root_and_source() {
     let (a, b, cfg) = (bare("us-a"), bare("us-b"), tmp("us-cfg"));
     let setup = Ctx::new(None).with_config_dir(cfg.clone());
-    select(&setup, sel(&a)).unwrap();
-    select(&setup, sel(&b)).unwrap();
+    mda_ops::command::with_ctx(&setup, |cx| select(cx, sel(&a))).unwrap();
+    mda_ops::command::with_ctx(&setup, |cx| select(cx, sel(&b))).unwrap();
     let ctx = resolve(Some(&a), Some(cfg)).unwrap();
     assert_eq!(ctx.source.get(), Source::Flag);
-    use_vault(
-        &ctx,
-        UseRequest {
-            path: b.display().to_string(),
-        },
-    )
+    mda_ops::command::with_ctx(&ctx, |cx| {
+        use_vault(
+            cx,
+            UseRequest {
+                path: b.display().to_string(),
+            },
+        )
+    })
     .unwrap();
     assert_eq!(ctx.source.get(), Source::Default);
     // `Root` stays canonical by design (D-33); `b` is the plain form.
@@ -128,7 +130,12 @@ fn select_blocked_type_dir_persists_nothing() {
     let (v, cfg) = (bare("bl-v"), tmp("bl-cfg"));
     fs::write(v.join("Snippets"), "x").unwrap();
     let ctx = Ctx::new(None).with_config_dir(cfg.clone());
-    assert_eq!(select(&ctx, sel(&v)).unwrap_err().code, "path.not_dir");
+    assert_eq!(
+        mda_ops::command::with_ctx(&ctx, |cx| select(cx, sel(&v)))
+            .unwrap_err()
+            .code,
+        "path.not_dir"
+    );
     assert!(names(&cfg).is_empty());
     assert!(ctx.root.borrow().is_none());
 }
@@ -137,7 +144,7 @@ fn select_blocked_type_dir_persists_nothing() {
 fn select_creates_only_default_dirs() {
     let (v, cfg) = (bare("cd-v"), tmp("cd-cfg"));
     let ctx = Ctx::new(None).with_config_dir(cfg);
-    select(&ctx, sel(&v)).unwrap();
+    mda_ops::command::with_ctx(&ctx, |cx| select(cx, sel(&v))).unwrap();
     for d in ["Snippets", "AIAgentsConf", "AIPrompts"] {
         assert!(v.join(d).is_dir(), "{d}");
     }
@@ -157,7 +164,12 @@ fn refused_machine_file_creates_no_dir() {
         let (v, cfg) = (bare(&format!("rf-{tag}-v")), tmp(&format!("rf-{tag}-cfg")));
         fs::write(cfg.join("config.toml"), &body).unwrap();
         let ctx = Ctx::new(None).with_config_dir(cfg.clone());
-        assert_eq!(select(&ctx, sel(&v)).unwrap_err().code, "config.invalid");
+        assert_eq!(
+            mda_ops::command::with_ctx(&ctx, |cx| select(cx, sel(&v)))
+                .unwrap_err()
+                .code,
+            "config.invalid"
+        );
         assert_eq!(names(&v), [".obsidian"], "{tag}: a type dir was created");
         assert_eq!(fs::read_to_string(cfg.join("config.toml")).unwrap(), body);
     }
@@ -170,7 +182,12 @@ fn config_dir_that_is_a_file_is_refused_untouched() {
     fs::write(&cfg, "keep").unwrap();
     let ctx = Ctx::new(None).with_config_dir(cfg.clone());
     // Observed: `Root::new` on a file is `NotDir`, surfaced as `path.not_dir`.
-    assert_eq!(select(&ctx, sel(&v)).unwrap_err().code, "path.not_dir");
+    assert_eq!(
+        mda_ops::command::with_ctx(&ctx, |cx| select(cx, sel(&v)))
+            .unwrap_err()
+            .code,
+        "path.not_dir"
+    );
     assert_eq!(fs::read_to_string(&cfg).unwrap(), "keep");
     assert_eq!(names(&v), [".obsidian"]);
 }
@@ -179,7 +196,7 @@ fn config_dir_that_is_a_file_is_refused_untouched() {
 fn no_config_dir_is_config_invalid() {
     let v = bare("nc-v");
     let ctx = Ctx::new(None);
-    let e = select(&ctx, sel(&v)).unwrap_err();
+    let e = mda_ops::command::with_ctx(&ctx, |cx| select(cx, sel(&v))).unwrap_err();
     assert_eq!((e.code, e.params["path"].as_str()), ("config.invalid", ""));
     assert_eq!(names(&v), [".obsidian"]);
 }

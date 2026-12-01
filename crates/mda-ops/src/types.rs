@@ -13,7 +13,7 @@ use crate::location::{
     LocationSpec, LocationView, check_location, persist_location, place_for, resolve,
 };
 use crate::vault::machine;
-use crate::{ArtifactType, Ctx, Format, OpError, TYPES};
+use crate::{ArtifactType, Format, OpError, TYPES};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 
@@ -24,7 +24,7 @@ impl OpMeta for ListTypesRequest {
 
 impl OpRun for ListTypesRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(list(cx.ctx, *self))
+        respond(list(cx, *self))
     }
 }
 
@@ -35,7 +35,7 @@ impl OpMeta for SetEnabledRequest {
 
 impl OpRun for SetEnabledRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(set_enabled(cx.ctx, *self))
+        respond(set_enabled(cx, *self))
     }
 }
 
@@ -46,7 +46,7 @@ impl OpMeta for SetLocationRequest {
 
 impl OpRun for SetLocationRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(set_location(cx.ctx, *self))
+        respond(set_location(cx, *self))
     }
 }
 
@@ -101,19 +101,19 @@ pub struct SetEnabledResponse {
 ///
 /// ```
 /// use mda_ops::{Ctx, types::{list, ListTypesRequest}};
-/// let e = list(&Ctx::new(None), ListTypesRequest {}).unwrap_err();
+/// let e = mda_ops::command::with_ctx(&Ctx::new(None), |cx| list(cx, ListTypesRequest {})).unwrap_err();
 /// assert_eq!(e.code, "vault.not_selected");
 /// ```
-pub fn list(ctx: &Ctx, req: ListTypesRequest) -> Result<Vec<TypeRow>, OpError> {
+pub fn list(cx: &ExecutionContext<'_>, req: ListTypesRequest) -> Result<Vec<TypeRow>, OpError> {
     let ListTypesRequest {} = req;
-    TYPES.iter().map(|t| row(ctx, t)).collect()
+    TYPES.iter().map(|t| row(cx, t)).collect()
 }
 
 /// `enabled` is the type's own vault file's say (D-6), else whether its directory exists (V-12);
 /// a root location always exists. One `resolve` per type.
-fn row(ctx: &Ctx, t: &TypeInfo) -> Result<TypeRow, OpError> {
+fn row(cx: &ExecutionContext<'_>, t: &TypeInfo) -> Result<TypeRow, OpError> {
     // A broken location of one type is that row's error; everything else is op-level.
-    let place = match resolve(ctx, t.artifact_type) {
+    let place = match resolve(cx, t.artifact_type) {
         Ok(p) => p,
         Err(e)
             if [
@@ -159,11 +159,14 @@ fn row(ctx: &Ctx, t: &TypeInfo) -> Result<TypeRow, OpError> {
 /// ```
 /// use mda_ops::{ArtifactType, Ctx, types::{set_enabled, SetEnabledRequest}};
 /// let req = SetEnabledRequest { artifact_type: ArtifactType::Command, enabled: true };
-/// let e = set_enabled(&Ctx::new(None), req).unwrap_err();
+/// let e = mda_ops::command::with_ctx(&Ctx::new(None), |cx| set_enabled(cx, req)).unwrap_err();
 /// assert_eq!(e.code, "vault.not_selected");
 /// ```
-pub fn set_enabled(ctx: &Ctx, req: SetEnabledRequest) -> Result<SetEnabledResponse, OpError> {
-    let place = resolve(ctx, req.artifact_type)?;
+pub fn set_enabled(
+    cx: &ExecutionContext<'_>,
+    req: SetEnabledRequest,
+) -> Result<SetEnabledResponse, OpError> {
+    let place = resolve(cx, req.artifact_type)?;
     let root = &place.root;
     let err = |e| vault_error(e, root);
     // Read first: a corrupt file refuses before any directory is made.
@@ -210,9 +213,12 @@ pub struct SetLocationResponse {
 /// ```
 /// use mda_ops::{ArtifactType, Ctx, types::{set_location, SetLocationRequest}};
 /// let req = SetLocationRequest { artifact_type: ArtifactType::Snippet, vault: None, dir: None, root: None };
-/// assert_eq!(set_location(&Ctx::new(None), req).unwrap_err().code, "config.invalid");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| set_location(cx, req)).unwrap_err().code, "config.invalid");
 /// ```
-pub fn set_location(ctx: &Ctx, req: SetLocationRequest) -> Result<SetLocationResponse, OpError> {
+pub fn set_location(
+    cx: &ExecutionContext<'_>,
+    req: SetLocationRequest,
+) -> Result<SetLocationResponse, OpError> {
     let t = req.artifact_type;
     let spec = LocationSpec {
         vault: req.vault,
@@ -220,9 +226,9 @@ pub fn set_location(ctx: &Ctx, req: SetLocationRequest) -> Result<SetLocationRes
         root: req.root,
     };
     let loc = spec.to_location(t)?;
-    let (dir, cfg) = machine(ctx)?;
-    check_location(ctx, &cfg, t, loc.as_ref())?;
-    let place = place_for(ctx, t, loc.as_ref())?;
+    let (dir, cfg) = machine(cx)?;
+    check_location(cx, &cfg, t, loc.as_ref())?;
+    let place = place_for(cx, t, loc.as_ref())?;
     if let Some(b) = &place.base {
         let root = &place.root;
         let enabled = read_vault_config(root)

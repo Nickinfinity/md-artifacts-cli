@@ -31,7 +31,7 @@ fn env(name: &str) -> Env {
 fn run(e: &Env, dir: &str, paths: &[String]) -> Result<mda_ops::index::BatchResponse, OpError> {
     let req: CreateIndexRequest =
         serde_json::from_value(json!({"type": "Template", "dir": dir, "paths": paths})).unwrap();
-    create(&e.ctx, req)
+    mda_ops::command::with_ctx(&e.ctx, |cx| create(cx, req))
 }
 
 fn assert_no_abs(e: &Env, err: &OpError) {
@@ -131,7 +131,7 @@ fn created_index_plans_back() {
     assert_eq!((out.written, out.skipped), (3, 0));
     let req: mda_ops::index::PlanRequest =
         serde_json::from_value(json!({"path": "Templates/gen/index.md"})).unwrap();
-    let plan = mda_ops::index::plan(&e.ctx, req).unwrap();
+    let plan = mda_ops::command::with_ctx(&e.ctx, |cx| mda_ops::index::plan(cx, req)).unwrap();
     let rels: Vec<&str> = plan.steps.iter().map(|s| s.rel_path.as_str()).collect();
     assert_eq!(rels, ["a.md", "sub/b.md"]);
     assert!(

@@ -50,14 +50,16 @@ fn env_paths(name: &str, index_body: &str, paths_line: &str) -> Env {
 
 impl Env {
     fn plan(&self) -> Result<PlanResponse, OpError> {
-        plan(
-            &self.ctx,
-            serde_json::from_value(json!({"path": "Templates/index.md"})).unwrap(),
-        )
+        mda_ops::command::with_ctx(&self.ctx, |cx| {
+            plan(
+                cx,
+                serde_json::from_value(json!({"path": "Templates/index.md"})).unwrap(),
+            )
+        })
     }
     fn run(&self, steps: serde_json::Value) -> Result<BatchResponse, OpError> {
         let v = json!({"path": "Templates/index.md", "workspaceRoot": self.ws.display().to_string(), "steps": steps});
-        run(&self.ctx, serde_json::from_value(v).unwrap())
+        mda_ops::command::with_ctx(&self.ctx, |cx| run(cx, serde_json::from_value(v).unwrap()))
     }
     fn assert_no_abs(&self, params: &impl std::fmt::Debug) {
         let text = format!("{params:?}");

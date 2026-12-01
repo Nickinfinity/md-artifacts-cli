@@ -97,10 +97,12 @@ fn to_b(e: &Env, dir: &str) -> Value {
 }
 
 fn do_plan(e: &Env, to: &Value) -> Result<mda_ops::types_move::PlanResponse, OpError> {
-    plan(
-        &e.ctx,
-        serde_json::from_value::<PlanRequest>(json!({"type": "Snippet", "to": to})).unwrap(),
-    )
+    mda_ops::command::with_ctx(&e.ctx, |cx| {
+        plan(
+            cx,
+            serde_json::from_value::<PlanRequest>(json!({"type": "Snippet", "to": to})).unwrap(),
+        )
+    })
 }
 
 fn do_apply(
@@ -109,13 +111,15 @@ fn do_apply(
     files: &[FileRef],
 ) -> Result<mda_ops::types_move::ApplyResponse, OpError> {
     let files = serde_json::to_value(files).unwrap();
-    apply(
-        &e.ctx,
-        serde_json::from_value::<ApplyRequest>(
-            json!({"type": "Snippet", "to": to, "files": files}),
+    mda_ops::command::with_ctx(&e.ctx, |cx| {
+        apply(
+            cx,
+            serde_json::from_value::<ApplyRequest>(
+                json!({"type": "Snippet", "to": to, "files": files}),
+            )
+            .unwrap(),
         )
-        .unwrap(),
-    )
+    })
 }
 
 /// Plan to `to`, apply the plan's files; the result must be `code` and nothing may change.

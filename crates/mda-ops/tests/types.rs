@@ -49,8 +49,9 @@ fn mda_a_file_is_not_dir_and_bytes_kept() {
     let (v, ctx) = vault("mdafile");
     fs::write(v.join(".mda"), "keep").unwrap();
     for e in [
-        set_enabled(&ctx, req(ArtifactType::Snippet, true)).unwrap_err(),
-        list(&ctx, ListTypesRequest {}).unwrap_err(),
+        mda_ops::command::with_ctx(&ctx, |cx| set_enabled(cx, req(ArtifactType::Snippet, true)))
+            .unwrap_err(),
+        mda_ops::command::with_ctx(&ctx, |cx| list(cx, ListTypesRequest {})).unwrap_err(),
     ] {
         assert_eq!(e.code, "path.not_dir");
         assert_eq!(e.params["path"], ".mda");
@@ -63,7 +64,9 @@ fn mda_a_file_is_not_dir_and_bytes_kept() {
 fn commands_a_file_refuses_enable_and_writes_no_config() {
     let (v, ctx) = vault("cmdfile");
     fs::write(v.join("Commands"), "keep").unwrap();
-    let e = set_enabled(&ctx, req(ArtifactType::Command, true)).unwrap_err();
+    let e =
+        mda_ops::command::with_ctx(&ctx, |cx| set_enabled(cx, req(ArtifactType::Command, true)))
+            .unwrap_err();
     assert_eq!(e.code, "path.not_dir");
     assert_eq!(e.params["path"], "Commands");
     assert_no_abs(&e, &v);
@@ -77,7 +80,9 @@ fn commands_symlink_out_is_outside_root() {
     let (v, ctx) = vault("cmdlink");
     let out = vault("cmdlink-out").0;
     symlink(&out, v.join("Commands")).unwrap();
-    let e = set_enabled(&ctx, req(ArtifactType::Command, true)).unwrap_err();
+    let e =
+        mda_ops::command::with_ctx(&ctx, |cx| set_enabled(cx, req(ArtifactType::Command, true)))
+            .unwrap_err();
     assert_eq!(e.code, "path.outside_root");
     assert_no_abs(&e, &v);
     assert!(!v.join(".mda").exists());
@@ -90,7 +95,9 @@ fn mda_symlink_out_is_outside_root() {
     let (v, ctx) = vault("mdalink");
     let out = vault("mdalink-out").0;
     symlink(&out, v.join(".mda")).unwrap();
-    let e = set_enabled(&ctx, req(ArtifactType::Snippet, true)).unwrap_err();
+    let e =
+        mda_ops::command::with_ctx(&ctx, |cx| set_enabled(cx, req(ArtifactType::Snippet, true)))
+            .unwrap_err();
     assert_eq!(e.code, "path.outside_root");
     assert_no_abs(&e, &v);
     assert_eq!(names(&out), [".obsidian"]);
@@ -101,7 +108,10 @@ fn disable_keeps_dir_and_files() {
     let (v, ctx) = vault("disable");
     fs::create_dir(v.join("Snippets")).unwrap();
     fs::write(v.join("Snippets/a.md"), "x").unwrap();
-    let r = set_enabled(&ctx, req(ArtifactType::Snippet, false)).unwrap();
+    let r = mda_ops::command::with_ctx(&ctx, |cx| {
+        set_enabled(cx, req(ArtifactType::Snippet, false))
+    })
+    .unwrap();
     assert!(!r.enabled && !r.created);
     assert_eq!(fs::read_to_string(v.join("Snippets/a.md")).unwrap(), "x");
 }
@@ -111,7 +121,9 @@ fn corrupt_config_refuses_enable_and_creates_no_dir() {
     let (v, ctx) = vault("corrupt");
     fs::create_dir(v.join(".mda")).unwrap();
     fs::write(v.join(".mda/config.toml"), "[types\n").unwrap();
-    let e = set_enabled(&ctx, req(ArtifactType::Snippet, true)).unwrap_err();
+    let e =
+        mda_ops::command::with_ctx(&ctx, |cx| set_enabled(cx, req(ArtifactType::Snippet, true)))
+            .unwrap_err();
     assert_eq!(e.code, "config.invalid");
     assert_eq!(e.params["path"], ".mda/config.toml");
     assert!(

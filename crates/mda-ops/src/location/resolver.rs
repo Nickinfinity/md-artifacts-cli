@@ -204,7 +204,8 @@ mod tests {
         let root = Root::new(&v).unwrap();
         let store = FsConfigStore::machine(cfg.clone());
         let new = LocationResolver::new(Some(&store), Some(&cfg)).physical(virt, Ok(&root));
-        let old = super::super::physical(&Ctx::new(Some(root)).with_config_dir(cfg), virt);
+        let old_ctx = Ctx::new(Some(root)).with_config_dir(cfg);
+        let old = crate::command::with_ctx(&old_ctx, |cx| super::super::physical(cx, virt));
         match (&new, &old) {
             (Ok(n), Ok(o)) => {
                 assert_eq!(n.ty, o.ty);
@@ -247,11 +248,10 @@ mod tests {
         let new = LocationResolver::new(Some(&store), Some(&cfg))
             .physical("Snippets/x/a.md", Ok(&root))
             .unwrap();
-        let old = super::super::physical(
-            &Ctx::new(Some(root)).with_config_dir(cfg),
-            "Snippets/x/a.md",
-        )
-        .unwrap();
+        let old_ctx = Ctx::new(Some(root)).with_config_dir(cfg);
+        let old =
+            crate::command::with_ctx(&old_ctx, |cx| super::super::physical(cx, "Snippets/x/a.md"))
+                .unwrap();
         assert_eq!(new.rel, "Mine/x/a.md");
         assert_eq!((new.rel, new.place.base), (old.rel, old.place.base));
         let _ = std::fs::remove_dir_all(&base);
@@ -320,7 +320,7 @@ mod tests {
         *ctx.default_error.borrow_mut() = Some(err.clone());
         let store = FsConfigStore::machine(cfg.clone());
         let new = LocationResolver::new(Some(&store), Some(&cfg)).physical(virt, Err(&err));
-        let old = super::super::physical(&ctx, virt);
+        let old = crate::command::with_ctx(&ctx, |cx| super::super::physical(cx, virt));
         match (&new, &old) {
             (Ok(n), Ok(o)) => assert_eq!((&n.rel, &n.place.base), (&o.rel, &o.place.base)),
             (Err(n), Err(o)) => assert_eq!((n.code, &n.params), (o.code, &o.params)),

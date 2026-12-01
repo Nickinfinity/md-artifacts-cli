@@ -13,7 +13,7 @@ use crate::artifact::{artifact_path, bad_path, load_at, locate, locate_generic};
 use crate::artifact_write::WriteResponse;
 use crate::render::render_error;
 use crate::vars::{create_variables_file, scan};
-use crate::{Ctx, OpError, error, index_create};
+use crate::{OpError, error, index_create};
 
 /// `varsets.match` params: the artifact and an optional block index.
 ///
@@ -114,10 +114,10 @@ pub struct Match {
 /// ```
 /// use mda_ops::{Ctx, varsets::{match_, MatchRequest}};
 /// let req = MatchRequest { path: "Snippets/a.md".into(), block: None };
-/// assert_eq!(match_(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| match_(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn match_(ctx: &Ctx, req: MatchRequest) -> Result<MatchResponse, OpError> {
-    let art = load_at(&locate_generic(ctx, &req.path)?)?.artifact;
+pub fn match_(cx: &ExecutionContext<'_>, req: MatchRequest) -> Result<MatchResponse, OpError> {
+    let art = load_at(&locate_generic(cx, &req.path)?)?.artifact;
     let (code, vars) = select_block(&art, req.block).map_err(render_error)?;
     let names = variable_names(code, vars);
     // Built once per call: every candidate is scored against these maps, never the artifact's lists.
@@ -127,7 +127,7 @@ pub fn match_(ctx: &Ctx, req: MatchRequest) -> Result<MatchResponse, OpError> {
     );
     let mut paths = Vec::new();
     let mut ranked: Vec<(usize, Match)> = Vec::new();
-    for sc in scan(ctx)? {
+    for sc in scan(cx)? {
         let Ok(p) = sc.file else { continue };
         if p.vars_error.is_some() || p.blocks.iter().any(|b| b.vars_error.is_some()) {
             continue;
@@ -172,14 +172,14 @@ pub fn match_(ctx: &Ctx, req: MatchRequest) -> Result<MatchResponse, OpError> {
 /// ```
 /// use mda_ops::{Ctx, varsets::{apply, ApplyRequest}};
 /// let req = ApplyRequest { path: "Variables/a.md".into(), subset: None, values: Default::default() };
-/// assert_eq!(apply(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| apply(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn apply(ctx: &Ctx, req: ApplyRequest) -> Result<Applied, OpError> {
+pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<Applied, OpError> {
     if artifact_path(&req.path)? != ArtifactType::Variables {
         return Err(bad_path(&req.path));
     }
     check_values(&req.values)?;
-    let p = load_at(&locate(ctx, &req.path)?)?.artifact;
+    let p = load_at(&locate(cx, &req.path)?)?.artifact;
     if p.frontmatter.artifact_type != ArtifactType::Variables {
         return Err(bad_path(&req.path));
     }
@@ -203,9 +203,9 @@ pub fn apply(ctx: &Ctx, req: ApplyRequest) -> Result<Applied, OpError> {
 /// ```
 /// use mda_ops::{Ctx, varsets::{save, SaveRequest}};
 /// let req: SaveRequest = serde_json::from_value(serde_json::json!({"title": "Dev"})).unwrap();
-/// assert_eq!(save(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| save(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn save(ctx: &Ctx, req: SaveRequest) -> Result<WriteResponse, OpError> {
+pub fn save(cx: &ExecutionContext<'_>, req: SaveRequest) -> Result<WriteResponse, OpError> {
     let title = js_trim(&req.title);
     if title.is_empty() {
         return Err(OpError::new(error::VARS_BAD_TITLE));
@@ -226,7 +226,7 @@ pub fn save(ctx: &Ctx, req: SaveRequest) -> Result<WriteResponse, OpError> {
             ..ModelBlock::default()
         });
     }
-    create_variables_file(ctx, req.dir.as_deref(), model)
+    create_variables_file(cx, req.dir.as_deref(), model)
 }
 
 /// TS `subSetLabel`: the heading, else the file's title, else its file name.
@@ -253,7 +253,7 @@ impl OpMeta for MatchRequest {
 /// Pattern: Command (execution): `varsets.match` runs its handler unchanged.
 impl OpRun for MatchRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(match_(cx.ctx, *self))
+        respond(match_(cx, *self))
     }
 }
 
@@ -266,7 +266,7 @@ impl OpMeta for ApplyRequest {
 /// Pattern: Command (execution): `varsets.apply` runs its handler unchanged.
 impl OpRun for ApplyRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(apply(cx.ctx, *self))
+        respond(apply(cx, *self))
     }
 }
 
@@ -279,6 +279,6 @@ impl OpMeta for SaveRequest {
 /// Pattern: Command (execution): `varsets.save` runs its handler unchanged.
 impl OpRun for SaveRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(save(cx.ctx, *self))
+        respond(save(cx, *self))
     }
 }

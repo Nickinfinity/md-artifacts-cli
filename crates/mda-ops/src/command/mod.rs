@@ -159,6 +159,29 @@ pub struct ExecutionContext<'a> {
     pub services: &'a Services,
 }
 
+/// D-36 bridge (deleted at the W4c close) for callers that hold only a `Ctx` (the `dispatch`
+/// facade, tests): runs `f` with a session and services built from `ctx`, then writes a changed
+/// session back.
+///
+/// # Examples
+///
+/// ```
+/// let ctx = mda_ops::Ctx::new(None);
+/// let none = mda_ops::command::with_ctx(&ctx, |cx| cx.session.active_root().is_none());
+/// assert!(none);
+/// ```
+pub fn with_ctx<R>(ctx: &Ctx, f: impl FnOnce(&ExecutionContext<'_>) -> R) -> R {
+    let session = Session::from_ctx(ctx);
+    let services = Services::for_ctx(ctx);
+    let out = f(&ExecutionContext {
+        ctx,
+        session: &session,
+        services: &services,
+    });
+    session.write_back(ctx);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -14,7 +14,7 @@ use crate::artifact::{bad_path, check_dirs_at, leetcode_path, locate, mid_dirs, 
 use crate::artifact_write::{WriteResponse, too_large, written};
 use crate::location::Resolved;
 use crate::write_file::exists_actual;
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 
@@ -25,7 +25,7 @@ impl OpMeta for CreateRequest {
 
 impl OpRun for CreateRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(create(cx.ctx, *self))
+        respond(create(cx, *self))
     }
 }
 
@@ -85,9 +85,9 @@ pub(crate) fn check_new_path(r: &Resolved, path: &str) -> Result<(), OpError> {
 /// let req: leetcode_create::CreateRequest = serde_json::from_value(serde_json::json!({
 ///     "path": "LeetCode/x.md", "title": "X", "leetcodeType": "function", "difficulty": "easy"
 /// })).unwrap();
-/// assert_eq!(leetcode_create::create(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| leetcode_create::create(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn create(ctx: &Ctx, req: CreateRequest) -> Result<WriteResponse, OpError> {
+pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResponse, OpError> {
     let bad = |f: BadField| OpError::new(error::OP_BAD_REQUEST).with("reason", f.as_str());
     for t in std::iter::once(&req.title).chain(&req.algorithm) {
         validate_title(t).map_err(bad)?;
@@ -96,7 +96,7 @@ pub fn create(ctx: &Ctx, req: CreateRequest) -> Result<WriteResponse, OpError> {
         validate_tag(t).map_err(bad)?;
     }
     leetcode_path(&req.path)?;
-    let r = locate(ctx, &req.path)?;
+    let r = locate(cx, &req.path)?;
     check_new_path(&r, &req.path)?;
     let path = req.path.clone();
     let text = skeleton(&req.into());
@@ -110,6 +110,7 @@ pub fn create(ctx: &Ctx, req: CreateRequest) -> Result<WriteResponse, OpError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Ctx;
     use crate::artifact::MAX_ARTIFACT_BYTES;
 
     /// Q-49: title/tags are unbounded, so the skeleton size is the only bound; refused before any I/O.
@@ -128,7 +129,7 @@ mod tests {
             algorithm: None,
             tags: None,
         };
-        let err = create(&ctx, req).unwrap_err();
+        let err = crate::command::with_ctx(&ctx, |cx| create(cx, req)).unwrap_err();
         let (file, dir_made) = (
             dir.join("LeetCode/big/x.md").exists(),
             dir.join("LeetCode/big").exists(),

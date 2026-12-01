@@ -184,7 +184,8 @@ mod tests {
             let new = Session::from_ctx(ctx)
                 .root()
                 .map(|r| r.path().to_path_buf());
-            let old = crate::artifact::root_of(ctx).map(|r| r.path().to_path_buf());
+            let old = crate::command::with_ctx(ctx, crate::artifact::root_of)
+                .map(|r| r.path().to_path_buf());
             assert_eq!(new, old);
         }
     }

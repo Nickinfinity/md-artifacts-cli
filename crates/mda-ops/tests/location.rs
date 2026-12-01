@@ -54,7 +54,7 @@ fn setup(name: &str, cfg: &str) -> (PathBuf, PathBuf, Ctx) {
 #[test]
 fn snippet_in_dir_lib() {
     let (_a, b, ctx) = setup("lib", "[types.Snippet]\nvault = '{B}'\ndir = \"Lib\"\n");
-    let r = physical(&ctx, "Snippets/s.md").unwrap();
+    let r = mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Snippets/s.md")).unwrap();
     assert_eq!(r.rel, "Lib/s.md");
     assert_eq!(r.place.root.path(), b.as_path());
     assert_eq!(r.virt, "Snippets/s.md");
@@ -65,21 +65,21 @@ fn snippet_in_dir_lib() {
 fn resolution_table() {
     // default: session vault, registry dir
     let (a, _b, ctx) = setup("tbl", "");
-    let r = physical(&ctx, "Snippets/a.md").unwrap();
+    let r = mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Snippets/a.md")).unwrap();
     assert_eq!(
         (r.rel.as_str(), r.place.root.path()),
         ("Snippets/a.md", a.as_path())
     );
     // dir (own vault)
     let (_a, b, ctx) = setup("tbl2", "[types.Template]\nvault = '{B}'\ndir = \"deep\"\n");
-    let r = physical(&ctx, "Templates/t.md").unwrap();
+    let r = mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Templates/t.md")).unwrap();
     assert_eq!(
         (r.rel.as_str(), r.place.root.path()),
         ("deep/t.md", b.as_path())
     );
     // root (own vault): base None, rel without the type dir
     let (_a, b, ctx) = setup("tbl3", "[types.Template]\nvault = '{B}'\nroot = true\n");
-    let r = physical(&ctx, "Templates/deep/t.md").unwrap();
+    let r = mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Templates/deep/t.md")).unwrap();
     assert_eq!(
         (r.rel.as_str(), r.place.root.path()),
         ("deep/t.md", b.as_path())
@@ -87,7 +87,7 @@ fn resolution_table() {
     assert!(r.place.base.is_none());
     // session vault only: dir on the session vault
     let (a, _b, ctx) = setup("tbl4", "[types.Template]\ndir = \"deep\"\n");
-    let p = resolve(&ctx, ArtifactType::Template).unwrap();
+    let p = mda_ops::command::with_ctx(&ctx, |cx| resolve(cx, ArtifactType::Template)).unwrap();
     assert_eq!(
         (p.root.path(), p.base.as_deref()),
         (a.as_path(), Some("deep"))
@@ -99,7 +99,7 @@ fn no_config_dir_is_identity_and_echo_as_sent() {
     let t = tmp("ident");
     let a = fixture("vault_loc_a", &t);
     let ctx = Ctx::new(Some(Root::new(&a).unwrap()));
-    let r = physical(&ctx, "snippets/a.md").unwrap();
+    let r = mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "snippets/a.md")).unwrap();
     assert_eq!(
         (r.rel.as_str(), r.virt.as_str()),
         ("snippets/a.md", "snippets/a.md")
@@ -109,21 +109,21 @@ fn no_config_dir_is_identity_and_echo_as_sent() {
 #[test]
 fn root_type_in_session_vault_conflicts_with_others() {
     let (_a, _b, ctx) = setup("rootconf", "[types.Template]\nroot = true\n");
-    let e = physical(&ctx, "Snippets/a.md").unwrap_err();
+    let e = mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Snippets/a.md")).unwrap_err();
     assert_eq!(e.code, "config.location_conflict");
     assert_eq!(e.params["type"], "Snippet");
     assert_eq!(e.params["other"], "Template");
-    let e = physical(&ctx, "Templates/t.md").unwrap_err();
+    let e = mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Templates/t.md")).unwrap_err();
     assert_eq!(e.code, "config.location_conflict");
     // a type in the other vault is untouched by it
     assert!(
-        physical(
+        mda_ops::command::with_ctx(
             &setup(
                 "rootconf2",
                 "[types.Template]\nroot = true\nvault = '{B}'\n"
             )
             .2,
-            "Snippets/a.md"
+            |cx| physical(cx, "Snippets/a.md")
         )
         .is_ok()
     );
@@ -132,7 +132,7 @@ fn root_type_in_session_vault_conflicts_with_others() {
 #[test]
 fn shared_dir_conflicts_case_insensitively() {
     let (_a, _b, ctx) = setup("dirconf", "[types.Snippet]\ndir = \"commands\"\n");
-    let e = physical(&ctx, "Snippets/a.md").unwrap_err();
+    let e = mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Snippets/a.md")).unwrap_err();
     assert_eq!(
         (e.code, e.params["other"].as_str()),
         ("config.location_conflict", "Command")
@@ -143,7 +143,9 @@ fn shared_dir_conflicts_case_insensitively() {
 fn corrupt_machine_file_is_config_invalid() {
     let (_a, _b, ctx) = setup("corrupt", "[[[ not toml");
     assert_eq!(
-        physical(&ctx, "Snippets/a.md").unwrap_err().code,
+        mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Snippets/a.md"))
+            .unwrap_err()
+            .code,
         "config.invalid"
     );
 }
@@ -156,7 +158,7 @@ fn bad_type_vault_is_location_invalid() {
             "badv2",
             &format!("[types.Snippet]\nvault = '{v}'\ndir = \"Lib\"\n"),
         );
-        let e = physical(&ctx, "Snippets/s.md").unwrap_err();
+        let e = mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Snippets/s.md")).unwrap_err();
         assert_eq!(
             (e.code, e.params["reason"].as_str()),
             ("config.location_invalid", "vault")
@@ -173,13 +175,15 @@ fn root_location_refuses_dot_segments() {
         "Snippets/.obsidian/x.md",
     ] {
         assert_eq!(
-            physical(&ctx, p).unwrap_err().code,
+            mda_ops::command::with_ctx(&ctx, |cx| physical(cx, p))
+                .unwrap_err()
+                .code,
             "artifact.bad_path",
             "{p}"
         );
     }
     assert!(b.join(".obsidian/app.json").exists());
-    assert!(physical(&ctx, "Snippets/Lib/s.md").is_ok());
+    assert!(mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Snippets/Lib/s.md")).is_ok());
 }
 
 #[cfg(unix)]
@@ -192,10 +196,12 @@ fn pinned_dir_symlinks_are_refused() {
     fs::remove_dir_all(b.join("Lib")).unwrap();
     symlink(&outside, b.join("Lib")).unwrap();
     assert_eq!(
-        physical(&ctx, "Snippets/s.md").unwrap_err().code,
+        mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Snippets/s.md"))
+            .unwrap_err()
+            .code,
         "artifact.bad_path"
     );
-    let e = resolve(&ctx, ArtifactType::Snippet).unwrap_err();
+    let e = mda_ops::command::with_ctx(&ctx, |cx| resolve(cx, ArtifactType::Snippet)).unwrap_err();
     assert_eq!(
         (e.code, e.params["path"].as_str()),
         ("artifact.bad_path", "Snippets")
@@ -207,7 +213,9 @@ fn pinned_dir_symlinks_are_refused() {
     fs::write(b.join("Commands/c.md"), "cmd").unwrap();
     symlink(b.join("Commands"), b.join("Lib")).unwrap();
     assert_eq!(
-        physical(&ctx, "Snippets/c.md").unwrap_err().code,
+        mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Snippets/c.md"))
+            .unwrap_err()
+            .code,
         "artifact.bad_path"
     );
     assert_eq!(fs::read_to_string(b.join("Commands/c.md")).unwrap(), "cmd");
@@ -223,7 +231,7 @@ fn default_dir_symlink_stays_allowed() {
     fs::rename(a.join("Snippets"), &elsewhere).unwrap();
     symlink(&elsewhere, a.join("Snippets")).unwrap();
     let ctx = Ctx::new(Some(Root::new(&a).unwrap())).with_config_dir(t.join("cfg"));
-    assert!(physical(&ctx, "Snippets/a.md").is_ok());
+    assert!(mda_ops::command::with_ctx(&ctx, |cx| physical(cx, "Snippets/a.md")).is_ok());
 }
 
 #[cfg(windows)]

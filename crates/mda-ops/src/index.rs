@@ -13,7 +13,7 @@ use mda_vault::{Root, contain, read_bounded};
 use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic, refuse_no_payload};
 use crate::error::vault_error_at;
 use crate::write_file::{WriteFileResponse, check_whole_file, emit_whole_file};
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 /// Most links one index may hold (`index.plan`), checked before any linked read.
 pub const MAX_LINKS: usize = 1_000;
@@ -240,10 +240,10 @@ pub fn limit_error(limit: &str, max: usize) -> OpError {
 /// ```
 /// use mda_ops::{Ctx, index};
 /// let req = index::PlanRequest { path: "Templates/i.md".into(), mirror_from: String::new() };
-/// assert_eq!(index::plan(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| index::plan(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn plan(ctx: &Ctx, req: PlanRequest) -> Result<PlanResponse, OpError> {
-    let r = locate_generic(ctx, &req.path)?;
+pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse, OpError> {
+    let r = locate_generic(cx, &req.path)?;
     let root = &r.place.root;
     // The mirrored folder is client text: reject, never sanitise.
     let mirror = if req.mirror_from.is_empty() {
@@ -346,10 +346,10 @@ fn read_linked(
 /// use mda_ops::{Ctx, index};
 /// let req: index::RunRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/i.md", "workspaceRoot": "/w", "steps": []})).unwrap();
-/// assert_eq!(index::run(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| index::run(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn run(ctx: &Ctx, req: RunRequest) -> Result<BatchResponse, OpError> {
-    let r = locate_generic(ctx, &req.path)?;
+pub fn run(cx: &ExecutionContext<'_>, req: RunRequest) -> Result<BatchResponse, OpError> {
+    let r = locate_generic(cx, &req.path)?;
     let root = &r.place.root;
     if !Path::new(&req.workspace_root).is_absolute() {
         return Err(
@@ -418,7 +418,7 @@ impl OpMeta for PlanRequest {
 /// Pattern: Command (execution): `index.plan` runs its handler unchanged.
 impl OpRun for PlanRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(plan(cx.ctx, *self))
+        respond(plan(cx, *self))
     }
 }
 
@@ -431,7 +431,7 @@ impl OpMeta for RunRequest {
 /// Pattern: Command (execution): `index.run` runs its handler unchanged.
 impl OpRun for RunRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(run(cx.ctx, *self))
+        respond(run(cx, *self))
     }
 }
 

@@ -24,7 +24,7 @@ fn vault(name: &str) -> (PathBuf, Ctx) {
 }
 
 fn run(ctx: &Ctx) -> ValidateResponse {
-    validate(ctx, ValidateRequest {}).unwrap()
+    mda_ops::command::with_ctx(ctx, |cx| validate(cx, ValidateRequest {})).unwrap()
 }
 
 fn assert_no_abs(r: &ValidateResponse, base: &Path) {
@@ -99,7 +99,8 @@ fn deep_chain_refuses_the_call() {
     }
     fs::create_dir_all(&p).unwrap();
     fs::write(p.join("x.md"), "x").unwrap();
-    let e: OpError = validate(&ctx, ValidateRequest {}).unwrap_err();
+    let e: OpError =
+        mda_ops::command::with_ctx(&ctx, |cx| validate(cx, ValidateRequest {})).unwrap_err();
     assert_eq!(e.code, "walk.limit");
     assert_eq!(e.params["limit"], "depth");
 }

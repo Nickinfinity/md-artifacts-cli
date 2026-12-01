@@ -8,9 +8,9 @@ use mda_core::parse::{decode, file_fence_block, is_flagged, parse_from_content};
 use mda_core::registry::{ArtifactType, Format};
 use mda_core::variables::{EditError, model_of};
 
+use crate::OpError;
 use crate::artifact::artifact_path;
 use crate::error::{LEETCODE_NOT_EXERCISE, VARS_MIXED_FILE};
-use crate::{Ctx, OpError};
 
 /// Most issues returned; counts stay exact past it.
 pub const MAX_ISSUES: usize = 10_000;
@@ -80,9 +80,12 @@ pub struct ValidateResponse {
 ///
 /// ```
 /// let ctx = mda_ops::Ctx::new(None);
-/// assert!(mda_ops::validate::validate(&ctx, Default::default()).is_err());
+/// assert!(mda_ops::command::with_ctx(&ctx, |cx| mda_ops::validate::validate(cx, Default::default())).is_err());
 /// ```
-pub fn validate(ctx: &Ctx, req: ValidateRequest) -> Result<ValidateResponse, OpError> {
+pub fn validate(
+    cx: &ExecutionContext<'_>,
+    req: ValidateRequest,
+) -> Result<ValidateResponse, OpError> {
     let ValidateRequest {} = req;
     let mut out = ValidateResponse {
         files: 0,
@@ -91,7 +94,7 @@ pub fn validate(ctx: &Ctx, req: ValidateRequest) -> Result<ValidateResponse, OpE
         truncated: false,
         issues: Vec::new(),
     };
-    crate::scope::scope(ctx, |path, bytes| {
+    crate::scope::scope(cx, |path, bytes| {
         out.files += 1;
         let found = match bytes {
             Ok(b) => issues_of(path, &b),
@@ -206,6 +209,6 @@ impl OpMeta for ValidateRequest {
 /// Pattern: Command (execution): `vault.validate` runs its handler unchanged.
 impl OpRun for ValidateRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(validate(cx.ctx, *self))
+        respond(validate(cx, *self))
     }
 }

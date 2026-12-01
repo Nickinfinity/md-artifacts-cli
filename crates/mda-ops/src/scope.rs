@@ -1,9 +1,10 @@
 //! The shared vault walk over every type directory (`scope`), the file reference and the apply cap.
 
+use crate::command::ExecutionContext;
 use mda_core::registry::TYPES;
 
+use crate::OpError;
 use crate::vars::walk_types;
-use crate::{Ctx, OpError};
 
 /// Most entries one apply takes.
 pub const MAX_APPLY_FILES: usize = 10_000;
@@ -28,15 +29,16 @@ pub struct FileRef {
 /// Walk every type's location (spec §11, D-10) with one shared budget; visits carry virtual paths,
 /// per-file failures reach `visit`, caps refuse the call (`walk.limit`).
 pub(crate) fn scope(
-    ctx: &Ctx,
+    cx: &ExecutionContext<'_>,
     visit: impl FnMut(&str, Result<Vec<u8>, OpError>),
 ) -> Result<(), OpError> {
-    walk_types(ctx, &TYPES.each_ref().map(|t| t.artifact_type), visit)
+    walk_types(cx, &TYPES.each_ref().map(|t| t.artifact_type), visit)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Ctx;
 
     #[test]
     fn scope_visits_every_fixture_file() {
@@ -45,7 +47,7 @@ mod tests {
             mda_vault::Root::new(std::path::Path::new(root)).unwrap(),
         ));
         let mut n = 0;
-        scope(&ctx, |_, _| n += 1).unwrap();
+        crate::command::with_ctx(&ctx, |cx| scope(cx, |_, _| n += 1)).unwrap();
         assert_eq!(n, 26);
     }
 }

@@ -75,14 +75,16 @@ fn upd(
     h: String,
     code: &str,
 ) -> Result<mda_ops::artifact_write::WriteResponse, OpError> {
-    update(
-        &v.ctx,
-        UpdateRequest {
-            path: path.into(),
-            expected_hash: h,
-            model: model(code),
-        },
-    )
+    mda_ops::command::with_ctx(&v.ctx, |cx| {
+        update(
+            cx,
+            UpdateRequest {
+                path: path.into(),
+                expected_hash: h,
+                model: model(code),
+            },
+        )
+    })
     .map_err(|e| v.no_abs(e))
 }
 
@@ -92,14 +94,16 @@ fn pat(
     h: String,
 ) -> Result<mda_ops::artifact_write::WriteResponse, OpError> {
     let edit = PatchEdit::Title { value: "X".into() };
-    patch(
-        &v.ctx,
-        PatchRequest {
-            path: path.into(),
-            expected_hash: h,
-            edit,
-        },
-    )
+    mda_ops::command::with_ctx(&v.ctx, |cx| {
+        patch(
+            cx,
+            PatchRequest {
+                path: path.into(),
+                expected_hash: h,
+                edit,
+            },
+        )
+    })
     .map_err(|e| v.no_abs(e))
 }
 
@@ -116,13 +120,15 @@ fn symlink_target_is_never_written_or_deleted() {
     for e in [
         upd(&v, "Templates/out.md", h.clone(), "pwn").unwrap_err(),
         pat(&v, "Templates/out.md", h.clone()).unwrap_err(),
-        delete(
-            &v.ctx,
-            DeleteRequest {
-                path: "Templates/out.md".into(),
-                expected_hash: h,
-            },
-        )
+        mda_ops::command::with_ctx(&v.ctx, |cx| {
+            delete(
+                cx,
+                DeleteRequest {
+                    path: "Templates/out.md".into(),
+                    expected_hash: h,
+                },
+            )
+        })
         .map_err(|e| v.no_abs(e))
         .unwrap_err(),
     ] {
@@ -144,13 +150,15 @@ fn error_params_hold_no_machine_path() {
     assert_eq!(e.params["path"], "Templates/a.md");
     let e = upd(&v, "Templates/gone.md", "0".repeat(64), "x").unwrap_err();
     assert_eq!(e.code, "path.not_found");
-    let e = create(
-        &v.ctx,
-        CreateRequest {
-            path: "Templates/a.md".into(),
-            model: model("x"),
-        },
-    )
+    let e = mda_ops::command::with_ctx(&v.ctx, |cx| {
+        create(
+            cx,
+            CreateRequest {
+                path: "Templates/a.md".into(),
+                model: model("x"),
+            },
+        )
+    })
     .unwrap_err();
     assert_eq!(v.no_abs(e).code, "file.exists");
     assert_eq!(v.get("Templates/a.md"), BODY);
@@ -160,13 +168,15 @@ fn error_params_hold_no_machine_path() {
 fn oversize_output_is_refused_and_nothing_written() {
     let v = vault("big");
     let big = "x".repeat(1 << 20);
-    let e = create(
-        &v.ctx,
-        CreateRequest {
-            path: "Templates/big.md".into(),
-            model: model(&big),
-        },
-    )
+    let e = mda_ops::command::with_ctx(&v.ctx, |cx| {
+        create(
+            cx,
+            CreateRequest {
+                path: "Templates/big.md".into(),
+                model: model(&big),
+            },
+        )
+    })
     .unwrap_err();
     assert_eq!(v.no_abs(e.clone()).code, "file.too_large");
     assert_eq!(e.params["path"], "Templates/big.md");
@@ -181,20 +191,24 @@ fn oversize_output_is_refused_and_nothing_written() {
 fn read_update_read_hashes_agree() {
     let v = vault("rur");
     v.put("Templates/a.md", BODY);
-    let r1 = read(
-        &v.ctx,
-        ReadRequest {
-            path: "Templates/a.md".into(),
-        },
-    )
+    let r1 = mda_ops::command::with_ctx(&v.ctx, |cx| {
+        read(
+            cx,
+            ReadRequest {
+                path: "Templates/a.md".into(),
+            },
+        )
+    })
     .unwrap();
     let w = upd(&v, "Templates/a.md", r1.hash, "new").unwrap();
-    let r2 = read(
-        &v.ctx,
-        ReadRequest {
-            path: "Templates/a.md".into(),
-        },
-    )
+    let r2 = mda_ops::command::with_ctx(&v.ctx, |cx| {
+        read(
+            cx,
+            ReadRequest {
+                path: "Templates/a.md".into(),
+            },
+        )
+    })
     .unwrap();
     assert_eq!(r2.hash, w.hash);
 }
@@ -217,14 +231,16 @@ fn patch_edit(
     h: String,
     edit: PatchEdit,
 ) -> Result<mda_ops::artifact_write::WriteResponse, OpError> {
-    patch(
-        &v.ctx,
-        PatchRequest {
-            path: path.into(),
-            expected_hash: h,
-            edit,
-        },
-    )
+    mda_ops::command::with_ctx(&v.ctx, |cx| {
+        patch(
+            cx,
+            PatchRequest {
+                path: path.into(),
+                expected_hash: h,
+                edit,
+            },
+        )
+    })
     .map_err(|e| v.no_abs(e))
 }
 
@@ -310,12 +326,14 @@ fn create_into_existing_nfd_dir() {
     let v = vault("nfd");
     fs::create_dir_all(v.dir.join("Templates/Cafe\u{301}")).unwrap();
     let mk = |path: &str| {
-        create(
-            &v.ctx,
-            serde_json::from_value(json!({"path": path, "model":
+        mda_ops::command::with_ctx(&v.ctx, |cx| {
+            create(
+                cx,
+                serde_json::from_value(json!({"path": path, "model":
                 {"artifactType":"Template","title":"T","blocks":[{"code":"c"}]}}))
-            .unwrap(),
-        )
+                .unwrap(),
+            )
+        })
     };
     mk("Templates/Cafe\u{301}/x.md").unwrap();
     let e = mk("Templates/Cafe\u{301}/new\u{301}/y.md").unwrap_err();

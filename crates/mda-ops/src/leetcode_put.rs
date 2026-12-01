@@ -20,7 +20,7 @@ use crate::error::vault_error_at;
 use crate::leetcode_create::check_new_path;
 use crate::leetcode_write::refuse_at;
 use crate::write_file::exists_actual;
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 
@@ -31,7 +31,7 @@ impl OpMeta for WriteRequest {
 
 impl OpRun for WriteRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(write(cx.ctx, *self))
+        respond(write(cx, *self))
     }
 }
 
@@ -87,14 +87,14 @@ fn check_supplied(l: &[Block]) -> Result<(), OpError> {
 /// use mda_ops::{Ctx, leetcode_put};
 /// let e = mda_core::leetcode::LeetCodeExercise::default();
 /// let req = leetcode_put::WriteRequest { path: "LeetCode/a.md".into(), exercise: e, layout: None, expected_hash: None };
-/// assert_eq!(leetcode_put::write(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| leetcode_put::write(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn write(ctx: &Ctx, req: WriteRequest) -> Result<WriteResponse, OpError> {
+pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteResponse, OpError> {
     if let Some(l) = &req.layout {
         check_supplied(l)?;
     }
     leetcode_path(&req.path)?;
-    let r = locate(ctx, &req.path)?;
+    let r = locate(cx, &req.path)?;
     let rel = Path::new(&r.rel);
     let (out, disk) = match &req.expected_hash {
         None => {

@@ -2,6 +2,7 @@
 //! write except create carries the content hash the client last read (`file.conflict` on a
 //! mismatch); every write is contained, atomic and re-parsed before it lands (W-8…W-13).
 
+use crate::command::ExecutionContext;
 use std::path::Path;
 
 use mda_core::error::Refusal;
@@ -18,7 +19,7 @@ use crate::artifact::{
 use crate::artifact_rewrite::{read_checked_at, rewrite_at};
 use crate::error::vault_error_at;
 use crate::write_file::exists_actual;
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 /// `artifact.create` params: the new file's vault-relative path and its model.
 ///
@@ -46,7 +47,7 @@ impl crate::command::OpRun for CreateRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(create(cx.ctx, *self))
+        crate::command::respond(create(cx, *self))
     }
 }
 
@@ -77,7 +78,7 @@ impl crate::command::OpRun for UpdateRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(update(cx.ctx, *self))
+        crate::command::respond(update(cx, *self))
     }
 }
 
@@ -108,7 +109,7 @@ impl crate::command::OpRun for PatchRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(patch(cx.ctx, *self))
+        crate::command::respond(patch(cx, *self))
     }
 }
 
@@ -167,7 +168,7 @@ impl crate::command::OpRun for DeleteRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(delete(cx.ctx, *self))
+        crate::command::respond(delete(cx, *self))
     }
 }
 
@@ -263,10 +264,10 @@ pub(crate) fn written(path: String, text: &str) -> WriteResponse {
 /// use mda_ops::{Ctx, artifact_write::{create, CreateRequest}};
 /// let req: CreateRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/a.md", "model": {"artifactType": "Template"}})).unwrap();
-/// assert_eq!(create(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| create(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn create(ctx: &Ctx, req: CreateRequest) -> Result<WriteResponse, OpError> {
-    let r = locate_generic(ctx, &req.path)?;
+pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResponse, OpError> {
+    let r = locate_generic(cx, &req.path)?;
     let root = &r.place.root;
     if r.ty != req.model.artifact_type {
         return Err(bad_path(&req.path));
@@ -291,10 +292,10 @@ pub fn create(ctx: &Ctx, req: CreateRequest) -> Result<WriteResponse, OpError> {
 /// use mda_ops::{Ctx, artifact_write::{update, UpdateRequest}};
 /// let req: UpdateRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/a.md", "expectedHash": "h", "model": {"artifactType": "Template"}})).unwrap();
-/// assert_eq!(update(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| update(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn update(ctx: &Ctx, req: UpdateRequest) -> Result<WriteResponse, OpError> {
-    let r = locate_generic(ctx, &req.path)?;
+pub fn update(cx: &ExecutionContext<'_>, req: UpdateRequest) -> Result<WriteResponse, OpError> {
+    let r = locate_generic(cx, &req.path)?;
     let t = r.ty;
     let UpdateRequest {
         path,
@@ -318,10 +319,10 @@ pub fn update(ctx: &Ctx, req: UpdateRequest) -> Result<WriteResponse, OpError> {
 /// use mda_ops::{Ctx, artifact_write::{patch, PatchRequest}};
 /// let req: PatchRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/a.md", "expectedHash": "h", "edit": {"field": "title", "value": "T"}})).unwrap();
-/// assert_eq!(patch(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| patch(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn patch(ctx: &Ctx, req: PatchRequest) -> Result<WriteResponse, OpError> {
-    let r = locate_generic(ctx, &req.path)?;
+pub fn patch(cx: &ExecutionContext<'_>, req: PatchRequest) -> Result<WriteResponse, OpError> {
+    let r = locate_generic(cx, &req.path)?;
     let root = &r.place.root;
     let edit = req.edit;
     let bad = |r: &str| OpError::new(error::OP_BAD_REQUEST).with("reason", r);
@@ -399,10 +400,10 @@ pub fn patch(ctx: &Ctx, req: PatchRequest) -> Result<WriteResponse, OpError> {
 /// use mda_ops::{Ctx, artifact_write::{delete, DeleteRequest}};
 /// let req: DeleteRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/a.md", "expectedHash": "h"})).unwrap();
-/// assert_eq!(delete(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| delete(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn delete(ctx: &Ctx, req: DeleteRequest) -> Result<DeleteResponse, OpError> {
-    let r = locate(ctx, &req.path)?;
+pub fn delete(cx: &ExecutionContext<'_>, req: DeleteRequest) -> Result<DeleteResponse, OpError> {
+    let r = locate(cx, &req.path)?;
     let root = &r.place.root;
     vault_delete(
         root,

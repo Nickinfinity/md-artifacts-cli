@@ -6,6 +6,7 @@
 //! session vault), refuse a clash with any other type's effective location, pin an explicit `dir`.
 //! A root place has `base: None`; a walk start built from it is exactly `""`, never `"."`.
 
+use crate::command::ExecutionContext;
 use std::path::Path;
 
 use mda_core::registry::{ArtifactType, TYPES, type_for_dir};
@@ -13,7 +14,7 @@ use mda_vault::{Location, Root, Where, contain, location, plain_path, validate_v
 
 use crate::artifact::{bad_path, root_of, segments};
 use crate::vault::read_plain;
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 pub mod resolver;
 mod set;
@@ -63,12 +64,12 @@ impl Eff {
 
 /// `t`'s effective location from the already-read `cfg` (its table, else the default).
 fn effective(
-    ctx: &Ctx,
+    cx: &ExecutionContext<'_>,
     cfg: &mda_vault::config::MachineConfig,
     t: ArtifactType,
 ) -> Result<Eff, OpError> {
     let loc = location(cfg, t)?.unwrap_or(DEFAULT);
-    eff_of(ctx, t, &loc)
+    eff_of(cx, t, &loc)
 }
 
 /// The default location: the session vault, the registry dir (unpinned).
@@ -79,14 +80,14 @@ const DEFAULT: Location = Location {
 
 /// `t`'s effective location from a (stored or hypothetical) `loc`. An explicit vault must pass
 /// `validate_vault` (canonical: the stored string is untrusted, D-5); else the session vault.
-fn eff_of(ctx: &Ctx, t: ArtifactType, loc: &Location) -> Result<Eff, OpError> {
+fn eff_of(cx: &ExecutionContext<'_>, t: ArtifactType, loc: &Location) -> Result<Eff, OpError> {
     let root = match &loc.vault {
         Some(v) => validate_vault(&plain_path(Path::new(v))).map_err(|_| {
             OpError::new(error::CONFIG_LOCATION_INVALID)
                 .with("type", t.as_str())
                 .with("reason", "vault")
         })?,
-        None => root_of(ctx)?,
+        None => root_of(cx)?,
     };
     Ok(Eff {
         root,
@@ -97,13 +98,13 @@ fn eff_of(ctx: &Ctx, t: ArtifactType, loc: &Location) -> Result<Eff, OpError> {
 /// D-3 for `t` at `mine` against every other type's effective location in `cfg` (defaults
 /// included). An unreadable other type cannot be claimed against; it fails on its own ops.
 fn conflicts(
-    ctx: &Ctx,
+    cx: &ExecutionContext<'_>,
     cfg: &mda_vault::config::MachineConfig,
     t: ArtifactType,
     mine: &Eff,
 ) -> Result<(), OpError> {
     for o in TYPES.iter().map(|i| i.artifact_type).filter(|o| *o != t) {
-        if let Ok(theirs) = effective(ctx, cfg, o)
+        if let Ok(theirs) = effective(cx, cfg, o)
             && clash(mine, t, &theirs, o)
         {
             return Err(OpError::new(error::CONFIG_LOCATION_CONFLICT)
@@ -163,15 +164,16 @@ fn pinned(root: &Root, dir: &str) -> bool {
 ///
 /// ```
 /// use mda_ops::{Ctx, ArtifactType, location::resolve};
-/// assert_eq!(resolve(&Ctx::new(None), ArtifactType::Snippet).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| resolve(cx, ArtifactType::Snippet)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn resolve(ctx: &Ctx, t: ArtifactType) -> Result<Place, OpError> {
+pub fn resolve(cx: &ExecutionContext<'_>, t: ArtifactType) -> Result<Place, OpError> {
+    let ctx = cx.ctx;
     let cfg = match &ctx.config_dir {
         Some(d) => read_plain(d)?,
         None => Default::default(),
     };
-    let mine = effective(ctx, &cfg, t)?;
-    conflicts(ctx, &cfg, t, &mine)?;
+    let mine = effective(cx, &cfg, t)?;
+    conflicts(cx, &cfg, t, &mine)?;
     finish(t, mine)
 }
 
@@ -183,15 +185,15 @@ pub fn resolve(ctx: &Ctx, t: ArtifactType) -> Result<Place, OpError> {
 ///
 /// ```
 /// use mda_ops::{Ctx, location::physical};
-/// assert_eq!(physical(&Ctx::new(None), "Snippets/a.md").unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| physical(cx, "Snippets/a.md")).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn physical(ctx: &Ctx, virt: &str) -> Result<Resolved, OpError> {
+pub fn physical(cx: &ExecutionContext<'_>, virt: &str) -> Result<Resolved, OpError> {
     let segs = segments(virt).map_err(|()| bad_path(virt))?;
     let ty = segs
         .first()
         .and_then(|d| type_for_dir(d))
         .ok_or_else(|| bad_path(virt))?;
-    let place = resolve(ctx, ty).map_err(|e| {
+    let place = resolve(cx, ty).map_err(|e| {
         if e.code == error::ARTIFACT_BAD_PATH {
             bad_path(virt)
         } else {

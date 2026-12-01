@@ -207,7 +207,7 @@ impl OpMeta for NewFileRequest {
 /// Pattern: Command (execution): `vars.file.new` runs its handler unchanged.
 impl OpRun for NewFileRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(super::file_new(cx.ctx, *self))
+        respond(super::file_new(cx, *self))
     }
 }
 
@@ -220,7 +220,7 @@ impl OpMeta for TagsRequest {
 /// Pattern: Command (execution): `vars.meta.tags` runs its handler unchanged.
 impl OpRun for TagsRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(super::meta_tags(cx.ctx, *self))
+        respond(super::meta_tags(cx, *self))
     }
 }
 
@@ -233,7 +233,7 @@ impl OpMeta for SubsetAddRequest {
 /// Pattern: Command (execution): `vars.subset.add` runs its handler unchanged.
 impl OpRun for SubsetAddRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(super::subset_add(cx.ctx, *self))
+        respond(super::subset_add(cx, *self))
     }
 }
 
@@ -246,7 +246,7 @@ impl OpMeta for SubsetRenameRequest {
 /// Pattern: Command (execution): `vars.subset.rename` runs its handler unchanged.
 impl OpRun for SubsetRenameRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(super::subset_rename(cx.ctx, *self))
+        respond(super::subset_rename(cx, *self))
     }
 }
 
@@ -259,7 +259,7 @@ impl OpMeta for SubsetDescribeRequest {
 /// Pattern: Command (execution): `vars.subset.describe` runs its handler unchanged.
 impl OpRun for SubsetDescribeRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(super::subset_describe(cx.ctx, *self))
+        respond(super::subset_describe(cx, *self))
     }
 }
 
@@ -272,7 +272,7 @@ impl OpMeta for SubsetDeleteRequest {
 /// Pattern: Command (execution): `vars.subset.delete` runs its handler unchanged.
 impl OpRun for SubsetDeleteRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(super::subset_delete(cx.ctx, *self))
+        respond(super::subset_delete(cx, *self))
     }
 }
 
@@ -285,7 +285,7 @@ impl OpMeta for VarAddRequest {
 /// Pattern: Command (execution): `vars.var.add` runs its handler unchanged.
 impl OpRun for VarAddRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(super::var_add(cx.ctx, *self))
+        respond(super::var_add(cx, *self))
     }
 }
 
@@ -298,7 +298,7 @@ impl OpMeta for VarRenameRequest {
 /// Pattern: Command (execution): `vars.var.rename` runs its handler unchanged.
 impl OpRun for VarRenameRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(super::var_rename(cx.ctx, *self))
+        respond(super::var_rename(cx, *self))
     }
 }
 
@@ -311,7 +311,7 @@ impl OpMeta for VarSetRequest {
 /// Pattern: Command (execution): `vars.var.set` runs its handler unchanged.
 impl OpRun for VarSetRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(super::var_set(cx.ctx, *self))
+        respond(super::var_set(cx, *self))
     }
 }
 
@@ -324,7 +324,7 @@ impl OpMeta for VarDeleteRequest {
 /// Pattern: Command (execution): `vars.var.delete` runs its handler unchanged.
 impl OpRun for VarDeleteRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(super::var_delete(cx.ctx, *self))
+        respond(super::var_delete(cx, *self))
     }
 }
 

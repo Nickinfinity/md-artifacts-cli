@@ -15,7 +15,7 @@ use crate::artifact::{MAX_ARTIFACT_BYTES, leetcode_path, locate};
 use crate::artifact_rewrite::read_checked_at;
 use crate::artifact_write::{WriteResponse, too_large, written};
 use crate::error::vault_error_at;
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 
@@ -26,7 +26,7 @@ impl OpMeta for RecordOutcomeRequest {
 
 impl OpRun for RecordOutcomeRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(record_outcome(cx.ctx, *self))
+        respond(record_outcome(cx, *self))
     }
 }
 
@@ -137,9 +137,12 @@ pub(crate) fn refuse_at(r: Refused) -> OpError {
 /// let req: leetcode_write::RecordOutcomeRequest = serde_json::from_value(serde_json::json!({
 ///     "path": "LeetCode/ex.md", "expectedHash": "h", "status": "solved", "language": "python"
 /// })).unwrap();
-/// assert_eq!(leetcode_write::record_outcome(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| leetcode_write::record_outcome(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn record_outcome(ctx: &Ctx, req: RecordOutcomeRequest) -> Result<WriteResponse, OpError> {
+pub fn record_outcome(
+    cx: &ExecutionContext<'_>,
+    req: RecordOutcomeRequest,
+) -> Result<WriteResponse, OpError> {
     let lang = validate_language(&req.language).map_err(|e| bad(e.as_str()))?;
     if req
         .attempt
@@ -152,7 +155,7 @@ pub fn record_outcome(ctx: &Ctx, req: RecordOutcomeRequest) -> Result<WriteRespo
         return Err(bad("solved_requires_status"));
     }
     leetcode_path(&req.path)?;
-    let r = locate(ctx, &req.path)?;
+    let r = locate(cx, &req.path)?;
     let bytes = read_checked_at(&r, &req.expected_hash)?;
     let text = decode(&bytes);
     if discriminator(&text) != Discriminator::Exact {

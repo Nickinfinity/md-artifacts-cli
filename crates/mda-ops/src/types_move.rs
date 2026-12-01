@@ -6,12 +6,12 @@
 use mda_core::registry::ArtifactType;
 use mda_vault::content_hash;
 
+use crate::OpError;
 use crate::location::{
     LocationSpec, LocationView, check_location, persist_location, place_for, resolve,
 };
 use crate::scope::FileRef;
 use crate::vault::machine;
-use crate::{Ctx, OpError};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 
@@ -22,7 +22,7 @@ impl OpMeta for PlanRequest {
 
 impl OpRun for PlanRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(plan(cx.ctx, *self))
+        respond(plan(cx, *self))
     }
 }
 
@@ -33,7 +33,7 @@ impl OpMeta for ApplyRequest {
 
 impl OpRun for ApplyRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(apply(cx.ctx, *self))
+        respond(apply(cx, *self))
     }
 }
 
@@ -116,15 +116,15 @@ pub struct ApplyResponse {
 /// ```
 /// use mda_ops::{Ctx, types_move::{plan, PlanRequest}};
 /// let req: PlanRequest = serde_json::from_value(serde_json::json!({"type": "Snippet", "to": {}})).unwrap();
-/// assert_eq!(plan(&Ctx::new(None), req).unwrap_err().code, "config.invalid");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| plan(cx, req)).unwrap_err().code, "config.invalid");
 /// ```
-pub fn plan(ctx: &Ctx, req: PlanRequest) -> Result<PlanResponse, OpError> {
+pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse, OpError> {
     let t = req.artifact_type;
-    let (_, cfg) = machine(ctx)?;
+    let (_, cfg) = machine(cx)?;
     let loc = req.to.to_location(t)?;
-    check_location(ctx, &cfg, t, loc.as_ref())?;
-    let target = place_for(ctx, t, loc.as_ref())?;
-    let (files, left) = shared::walk_source(t, &resolve(ctx, t)?)?;
+    check_location(cx, &cfg, t, loc.as_ref())?;
+    let target = place_for(cx, t, loc.as_ref())?;
+    let (files, left) = shared::walk_source(t, &resolve(cx, t)?)?;
     let mut conflicts = Vec::new();
     for s in &files {
         let clash = match shared::target_rel(t, &target, &s.virt) {
@@ -158,15 +158,15 @@ pub fn plan(ctx: &Ctx, req: PlanRequest) -> Result<PlanResponse, OpError> {
 /// ```
 /// use mda_ops::{Ctx, types_move::{apply, ApplyRequest}};
 /// let req: ApplyRequest = serde_json::from_value(serde_json::json!({"type": "Snippet", "to": {}, "files": []})).unwrap();
-/// assert_eq!(apply(&Ctx::new(None), req).unwrap_err().code, "config.invalid");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| apply(cx, req)).unwrap_err().code, "config.invalid");
 /// ```
-pub fn apply(ctx: &Ctx, req: ApplyRequest) -> Result<ApplyResponse, OpError> {
+pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<ApplyResponse, OpError> {
     let t = req.artifact_type;
-    let (dir, cfg) = machine(ctx)?; // read once: its hash guards the switch
+    let (dir, cfg) = machine(cx)?; // read once: its hash guards the switch
     let loc = req.to.to_location(t)?;
-    check_location(ctx, &cfg, t, loc.as_ref())?;
-    let target = place_for(ctx, t, loc.as_ref())?;
-    let src = resolve(ctx, t)?; // kept: after the switch `resolve` points at the target
+    check_location(cx, &cfg, t, loc.as_ref())?;
+    let target = place_for(cx, t, loc.as_ref())?;
+    let src = resolve(cx, t)?; // kept: after the switch `resolve` points at the target
     apply::overlap(&src, &target)?;
     apply::bounds(t, &req.files)?;
     let (files, left) = shared::walk_source(t, &src)?;

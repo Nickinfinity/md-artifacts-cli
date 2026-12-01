@@ -2,6 +2,7 @@
 //! other `.md`, keep read failures as entries. Shared by `vars.list`, `vars.search` and
 //! `varsets.match`. Also the location-aware walk and path mapping every walking op shares (D-10).
 
+use crate::command::ExecutionContext;
 use mda_core::model::ParsedArtifact;
 use mda_core::parse::{decode, parse_from_content};
 use mda_core::registry::ArtifactType;
@@ -9,10 +10,10 @@ use std::path::Path;
 
 use mda_vault::{Root, contain, walk_md_multi};
 
+use crate::OpError;
 use crate::artifact::MAX_ARTIFACT_BYTES;
 use crate::error::{vault_error, vault_error_at};
 use crate::location::{Place, resolve};
-use crate::{Ctx, OpError};
 
 /// One `.md` under `Variables/`: its virtual path and its parse, or the read error (virtual params).
 pub(crate) struct Scanned {
@@ -60,13 +61,13 @@ pub(crate) fn walk_places(
 
 /// Resolve each type once, then [`walk_places`].
 pub(crate) fn walk_types(
-    ctx: &Ctx,
+    cx: &ExecutionContext<'_>,
     types: &[ArtifactType],
     visit: impl FnMut(&str, Result<Vec<u8>, OpError>),
 ) -> Result<(), OpError> {
     let places = types
         .iter()
-        .map(|t| Ok((*t, resolve(ctx, *t)?)))
+        .map(|t| Ok((*t, resolve(cx, *t)?)))
         .collect::<Result<Vec<_>, OpError>>()?;
     walk_places(&places, visit)
 }
@@ -74,8 +75,8 @@ pub(crate) fn walk_types(
 /// Walk the Variables place: Variables files parsed, other `.md` dropped, read failures kept as
 /// entries. The virtual path is known **before** parsing (else a root-located file gets the wrong
 /// type).
-pub(crate) fn scan(ctx: &Ctx) -> Result<Vec<Scanned>, OpError> {
-    let place = resolve(ctx, ArtifactType::Variables)?;
+pub(crate) fn scan(cx: &ExecutionContext<'_>) -> Result<Vec<Scanned>, OpError> {
+    let place = resolve(cx, ArtifactType::Variables)?;
     scan_place(place)
 }
 

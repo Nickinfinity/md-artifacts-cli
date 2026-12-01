@@ -2,6 +2,7 @@
 //! hypothetical location must pass before anything is written, and the one machine-file write.
 //! Shared by `types.set_location`, `types.list` and `types.move.*`.
 
+use crate::command::ExecutionContext;
 use std::path::Path;
 
 use mda_core::registry::ArtifactType;
@@ -9,8 +10,8 @@ use mda_vault::config::{MachineConfig, write_machine};
 use mda_vault::{Location, Where, set_location};
 
 use super::{DEFAULT, Place, conflicts, eff_of, finish};
+use crate::OpError;
 use crate::error::{self, shown};
-use crate::{Ctx, OpError};
 
 /// A location as clients see it (D-7): the absolute vault, then `dir` or `root: true`.
 ///
@@ -109,26 +110,26 @@ impl LocationSpec {
 /// `set_location` on a clone), the vault (`validate_vault`), then D-3 against every other type's
 /// effective location in `cfg`. Nothing is written.
 pub(crate) fn check_location(
-    ctx: &Ctx,
+    cx: &ExecutionContext<'_>,
     cfg: &MachineConfig,
     t: ArtifactType,
     loc: Option<&Location>,
 ) -> Result<(), OpError> {
     let mut shaped = cfg.clone();
     set_location(&mut shaped, t, loc.cloned())?;
-    let mine = eff_of(ctx, t, loc.unwrap_or(&DEFAULT))?;
-    conflicts(ctx, &shaped, t, &mine)
+    let mine = eff_of(cx, t, loc.unwrap_or(&DEFAULT))?;
+    conflicts(cx, &shaped, t, &mine)
 }
 
 /// The place `t` would have at `loc` (`None` = default): the D-5 guards on a hypothetical
 /// location (vault validated, an explicit `dir` pinned: a symlink out or to another type's dir is
 /// `artifact.bad_path`). A not-yet-created dir passes (`contain` anchors on an ancestor).
 pub(crate) fn place_for(
-    ctx: &Ctx,
+    cx: &ExecutionContext<'_>,
     t: ArtifactType,
     loc: Option<&Location>,
 ) -> Result<Place, OpError> {
-    finish(t, eff_of(ctx, t, loc.unwrap_or(&DEFAULT))?)
+    finish(t, eff_of(cx, t, loc.unwrap_or(&DEFAULT))?)
 }
 
 /// Store `loc` for `t` in `cfg` (one `read_plain` read, its hash kept) and write the machine file:

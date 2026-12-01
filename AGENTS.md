@@ -310,10 +310,11 @@ panes, QuickPicks → the TUI (later). `src/types/constants.ts` → `registry.rs
 
 ### Ops are the API
 
-- Each op is `fn(ctx: &Ctx, req: XRequest) -> Result<XResponse, OpError>`, registered once under a
+- Each op is `fn(cx: &ExecutionContext, req: XRequest) -> Result<XResponse, OpError>` (W4c; `cx` carries the
+  session, the injected services and, until the W4c close, `ctx`), registered once under a
   dotted name (`artifact.render`, `vars.var.add`). The request struct is the command: it implements
   `OpMeta` (`NAME`, `CLASS`: `read` / `vault_write` / `workspace_write` / `config`) and `OpRun`
-  (`execute` = `respond(op_fn(cx.ctx, *self))`), and `ops_list.rs` registers it with
+  (`execute` = `respond(op_fn(cx, *self))`), and `ops_list.rs` registers it with
   `entry::<XRequest>(summary)`. Every front-end reaches it through one stack:
   `LoggingClient(InProcessClient)` → `CommandFactory::build` → `GuardedExecutor(Policy)` → `CoreExecutor`.
   A new op needs its `OpMeta + OpRun`, an `ops_list.rs` entry, a §7.1-style class row in

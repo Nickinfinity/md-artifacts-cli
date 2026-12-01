@@ -20,7 +20,7 @@ impl OpMeta for ConfigGetRequest {
 
 impl OpRun for ConfigGetRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(get(cx.ctx, *self))
+        respond(get(cx, *self))
     }
 }
 
@@ -42,7 +42,7 @@ impl OpMeta for ListRequest {
 
 impl OpRun for ListRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(list(cx.ctx, *self))
+        respond(list(cx, *self))
     }
 }
 
@@ -53,7 +53,7 @@ impl OpMeta for SelectRequest {
 
 impl OpRun for SelectRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(select(cx.ctx, *self))
+        respond(select(cx, *self))
     }
 }
 
@@ -64,7 +64,7 @@ impl OpMeta for UseRequest {
 
 impl OpRun for UseRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(use_vault(cx.ctx, *self))
+        respond(use_vault(cx, *self))
     }
 }
 
@@ -247,7 +247,8 @@ fn plainify(mut cfg: MachineConfig) -> MachineConfig {
 }
 
 /// The machine config dir and its parsed file; no dir at all is `config.invalid` with `path: ""`.
-pub(crate) fn machine(ctx: &Ctx) -> Result<(PathBuf, MachineConfig), OpError> {
+pub(crate) fn machine(cx: &ExecutionContext<'_>) -> Result<(PathBuf, MachineConfig), OpError> {
+    let ctx = cx.ctx;
     let dir = ctx
         .config_dir
         .clone()
@@ -351,12 +352,13 @@ pub fn inspect(_ctx: &Ctx, req: InspectRequest) -> Result<InspectResponse, OpErr
 ///
 /// ```
 /// use mda_ops::{Ctx, vault::{select, SelectRequest}};
-/// let r = select(&Ctx::new(None), SelectRequest { path: "/nonexistent-mda-doc".into(), create_defaults: true });
+/// let r = mda_ops::command::with_ctx(&Ctx::new(None), |cx| select(cx, SelectRequest { path: "/nonexistent-mda-doc".into(), create_defaults: true }));
 /// assert!(r.is_err());
 /// ```
-pub fn select(ctx: &Ctx, req: SelectRequest) -> Result<SelectResponse, OpError> {
+pub fn select(cx: &ExecutionContext<'_>, req: SelectRequest) -> Result<SelectResponse, OpError> {
+    let ctx = cx.ctx;
     let root = open_vault(Path::new(&req.path))?;
-    let (dir, cfg) = machine(ctx)?;
+    let (dir, cfg) = machine(cx)?;
     let path = canon(&root);
     // Refuse before any dir is created: a full or corrupt machine file must leave the vault alone.
     if cfg.vaults.len() >= MAX_VAULTS && !cfg.vaults.contains(&path) {
@@ -380,11 +382,11 @@ pub fn select(ctx: &Ctx, req: SelectRequest) -> Result<SelectResponse, OpError> 
 ///
 /// ```
 /// use mda_ops::{Ctx, vault::{list, ListRequest}};
-/// let r = list(&Ctx::new(None), ListRequest {});
+/// let r = mda_ops::command::with_ctx(&Ctx::new(None), |cx| list(cx, ListRequest {}));
 /// assert!(r.is_err());
 /// ```
-pub fn list(ctx: &Ctx, _req: ListRequest) -> Result<ListResponse, OpError> {
-    let (_, cfg) = machine(ctx)?;
+pub fn list(cx: &ExecutionContext<'_>, _req: ListRequest) -> Result<ListResponse, OpError> {
+    let (_, cfg) = machine(cx)?;
     let vaults = cfg
         .vaults
         .into_iter()
@@ -405,12 +407,13 @@ pub fn list(ctx: &Ctx, _req: ListRequest) -> Result<ListResponse, OpError> {
 ///
 /// ```
 /// use mda_ops::{Ctx, vault::{use_vault, UseRequest}};
-/// let r = use_vault(&Ctx::new(None), UseRequest { path: "/nonexistent-mda-doc".into() });
+/// let r = mda_ops::command::with_ctx(&Ctx::new(None), |cx| use_vault(cx, UseRequest { path: "/nonexistent-mda-doc".into() }));
 /// assert!(r.is_err());
 /// ```
-pub fn use_vault(ctx: &Ctx, req: UseRequest) -> Result<UseResponse, OpError> {
+pub fn use_vault(cx: &ExecutionContext<'_>, req: UseRequest) -> Result<UseResponse, OpError> {
+    let ctx = cx.ctx;
     let root = open_vault(Path::new(&req.path))?;
-    let (dir, cfg) = machine(ctx)?;
+    let (dir, cfg) = machine(cx)?;
     let path = canon(&root);
     if !cfg.vaults.contains(&path) {
         return Err(OpError::new(error::VAULT_UNKNOWN).with("path", req.path));
@@ -426,9 +429,10 @@ pub fn use_vault(ctx: &Ctx, req: UseRequest) -> Result<UseResponse, OpError> {
 ///
 /// ```
 /// use mda_ops::{Ctx, vault::{get, ConfigGetRequest}};
-/// let _ = get(&Ctx::new(None), ConfigGetRequest {});
+/// let _ = mda_ops::command::with_ctx(&Ctx::new(None), |cx| get(cx, ConfigGetRequest {}));
 /// ```
-pub fn get(ctx: &Ctx, req: ConfigGetRequest) -> Result<ConfigGetResponse, OpError> {
+pub fn get(cx: &ExecutionContext<'_>, req: ConfigGetRequest) -> Result<ConfigGetResponse, OpError> {
+    let ctx = cx.ctx;
     let _ = req;
     Ok(ConfigGetResponse {
         vault: ctx.root.borrow().as_ref().map(canon),

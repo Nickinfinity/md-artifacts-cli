@@ -2,6 +2,7 @@
 //! default name and the refusal a write would return before anything is written (spec §14.1).
 //! `naming.output` (ER-5): the output file name `artifact.write_file` would use (spec §5.1, §5.2).
 
+use crate::command::ExecutionContext;
 use mda_core::registry::ArtifactType;
 
 use mda_core::naming::output_name;
@@ -114,7 +115,7 @@ impl crate::command::OpRun for OutputRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(output(cx.ctx, *self))
+        crate::command::respond(output(cx, *self))
     }
 }
 
@@ -140,10 +141,10 @@ pub struct OutputResponse {
 /// ```
 /// use mda_ops::{Ctx, naming::{output, OutputRequest}};
 /// let req: OutputRequest = serde_json::from_value(serde_json::json!({"path": "Templates/a.md"})).unwrap();
-/// assert!(output(&Ctx::new(None), req).is_err());
+/// assert!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| output(cx, req)).is_err());
 /// ```
-pub fn output(ctx: &Ctx, req: OutputRequest) -> Result<OutputResponse, OpError> {
-    let p = load_at(&locate_generic(ctx, &req.path)?)?.artifact;
+pub fn output(cx: &ExecutionContext<'_>, req: OutputRequest) -> Result<OutputResponse, OpError> {
+    let p = load_at(&locate_generic(cx, &req.path)?)?.artifact;
     check_whole_file(&p)?;
     let file_name = output_name(&p, req.file_name.as_deref())?;
     Ok(OutputResponse { file_name })

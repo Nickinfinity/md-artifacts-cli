@@ -53,18 +53,22 @@ impl Vault {
         }
     }
     fn read_err(&self, path: &str) -> OpError {
-        let e = read(&self.ctx, ReadRequest { path: path.into() }).unwrap_err();
+        let e =
+            mda_ops::command::with_ctx(&self.ctx, |cx| read(cx, ReadRequest { path: path.into() }))
+                .unwrap_err();
         self.assert_no_abs(&e);
         e
     }
     fn tree(&self, dir: Option<&str>) -> Result<mda_ops::artifact::TreeResponse, OpError> {
-        tree(
-            &self.ctx,
-            TreeRequest {
-                artifact_type: ArtifactType::Snippet,
-                dir: dir.map(Into::into),
-            },
-        )
+        mda_ops::command::with_ctx(&self.ctx, |cx| {
+            tree(
+                cx,
+                TreeRequest {
+                    artifact_type: ArtifactType::Snippet,
+                    dir: dir.map(Into::into),
+                },
+            )
+        })
     }
 }
 
@@ -189,5 +193,11 @@ fn nested_path_reads() {
     let req = ReadRequest {
         path: "Snippets/sub/n.md".into(),
     };
-    assert_eq!(read(&v.ctx, req).unwrap().artifact.file_name, "n");
+    assert_eq!(
+        mda_ops::command::with_ctx(&v.ctx, |cx| read(cx, req))
+            .unwrap()
+            .artifact
+            .file_name,
+        "n"
+    );
 }

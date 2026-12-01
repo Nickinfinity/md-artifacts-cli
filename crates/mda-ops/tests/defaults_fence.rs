@@ -40,7 +40,8 @@ fn only_yaml_vks_supplies_defaults() {
         ("Snippets/compose.md", COMPOSE),
     ]);
     let vars = |p: &str| {
-        let r = read(&ctx, ReadRequest { path: p.into() }).unwrap();
+        let r = mda_ops::command::with_ctx(&ctx, |cx| read(cx, ReadRequest { path: p.into() }))
+            .unwrap();
         serde_json::to_value(&r.artifact.vars).unwrap()
     };
     let x = serde_json::json!([{"name": "VK-a", "defaultValue": "x"}]);
@@ -49,12 +50,14 @@ fn only_yaml_vks_supplies_defaults() {
     assert_eq!(vars("Snippets/tagged.md"), x);
     assert_eq!(vars("Snippets/old.md"), empty);
     assert_eq!(vars("Snippets/untagged.md"), empty);
-    let compose = read(
-        &ctx,
-        ReadRequest {
-            path: "Snippets/compose.md".into(),
-        },
-    )
+    let compose = mda_ops::command::with_ctx(&ctx, |cx| {
+        read(
+            cx,
+            ReadRequest {
+                path: "Snippets/compose.md".into(),
+            },
+        )
+    })
     .unwrap();
     assert!(compose.artifact.code.starts_with("services:"));
 

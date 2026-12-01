@@ -6,7 +6,7 @@ use mda_core::parse::decode;
 use mda_vault::content_hash;
 
 use crate::artifact::{leetcode_path, locate, read_at};
-use crate::{Ctx, OpError, error};
+use crate::{OpError, error};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 
@@ -17,7 +17,7 @@ impl OpMeta for ReadRequest {
 
 impl OpRun for ReadRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(read(cx.ctx, *self))
+        respond(read(cx, *self))
     }
 }
 
@@ -66,11 +66,11 @@ pub struct ReadResponse {
 /// ```
 /// use mda_ops::{Ctx, leetcode};
 /// let req = leetcode::ReadRequest { path: "Snippets/a.md".into(), layout: false };
-/// assert_eq!(leetcode::read(&Ctx::new(None), req).unwrap_err().code, "artifact.bad_path");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| leetcode::read(cx, req)).unwrap_err().code, "artifact.bad_path");
 /// ```
-pub fn read(ctx: &Ctx, req: ReadRequest) -> Result<ReadResponse, OpError> {
+pub fn read(cx: &ExecutionContext<'_>, req: ReadRequest) -> Result<ReadResponse, OpError> {
     leetcode_path(&req.path)?;
-    let r = locate(ctx, &req.path)?;
+    let r = locate(cx, &req.path)?;
     let bytes = read_at(&r)?;
     let hash = content_hash(&bytes);
     let text = decode(&bytes);

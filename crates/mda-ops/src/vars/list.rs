@@ -5,8 +5,8 @@ use mda_core::error::VarsError;
 use mda_core::varset::{Query, Shape, Subset, file_text, filter_subsets, shape, subsets};
 
 use super::{Scanned, scan};
+use crate::OpError;
 use crate::artifact::TreeError;
-use crate::{Ctx, OpError};
 
 /// `vars.list` params: none.
 ///
@@ -83,11 +83,11 @@ pub struct VarsFile {
 ///
 /// ```
 /// use mda_ops::{Ctx, vars::{list, ListRequest}};
-/// assert_eq!(list(&Ctx::new(None), ListRequest {}).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| list(cx, ListRequest {})).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn list(ctx: &Ctx, req: ListRequest) -> Result<ListResponse, OpError> {
+pub fn list(cx: &ExecutionContext<'_>, req: ListRequest) -> Result<ListResponse, OpError> {
     let ListRequest {} = req;
-    let files = scan(ctx)?.into_iter().map(entry).collect();
+    let files = scan(cx)?.into_iter().map(entry).collect();
     Ok(ListResponse { files })
 }
 
@@ -98,13 +98,13 @@ pub fn list(ctx: &Ctx, req: ListRequest) -> Result<ListResponse, OpError> {
 /// ```
 /// use mda_ops::{Ctx, vars::{search, SearchRequest}};
 /// let req = SearchRequest { query: "host".into() };
-/// assert_eq!(search(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| search(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn search(ctx: &Ctx, req: SearchRequest) -> Result<ListResponse, OpError> {
+pub fn search(cx: &ExecutionContext<'_>, req: SearchRequest) -> Result<ListResponse, OpError> {
     let Some(q) = Query::new(&req.query) else {
-        return list(ctx, ListRequest {});
+        return list(cx, ListRequest {});
     };
-    let files = scan(ctx)?
+    let files = scan(cx)?
         .into_iter()
         .filter_map(|s| keep(entry(s), &q))
         .collect();
@@ -172,7 +172,7 @@ impl OpMeta for ListRequest {
 /// Pattern: Command (execution): `vars.list` runs its handler unchanged.
 impl OpRun for ListRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(list(cx.ctx, *self))
+        respond(list(cx, *self))
     }
 }
 
@@ -185,6 +185,6 @@ impl OpMeta for SearchRequest {
 /// Pattern: Command (execution): `vars.search` runs its handler unchanged.
 impl OpRun for SearchRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
-        respond(search(cx.ctx, *self))
+        respond(search(cx, *self))
     }
 }
