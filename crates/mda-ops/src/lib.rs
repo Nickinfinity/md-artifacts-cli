@@ -39,7 +39,8 @@ pub use client::EngineClient;
 pub use command::catalog::OpCatalog;
 pub use command::factory::CommandFactory;
 pub use error::OpError;
-pub use mda_core::registry::{ArtifactType, Format, TYPES};
+pub use mda_core::kinds::{ArtifactKind, DeliveryKind, KindDescriptor, KindRegistry};
+pub use mda_core::registry::{ArtifactType, Format};
 pub use mda_vault::{Root, adapters::Containment};
 pub use registry::{Source, ops};
 

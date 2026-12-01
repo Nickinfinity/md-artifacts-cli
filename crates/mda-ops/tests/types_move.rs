@@ -251,7 +251,10 @@ fn root_source_into_a_dir_of_the_same_vault_overlaps() {
     let e = env("overlap");
     // Snippet owns the session vault's root; every other type lives in B.
     let mut cfg = String::from("[types.Snippet]\nroot = true\n");
-    for t in mda_ops::TYPES.iter().map(|i| i.artifact_type) {
+    for t in mda_ops::KindRegistry::all()
+        .iter()
+        .map(|k| k.descriptor().artifact_type)
+    {
         if t != mda_ops::ArtifactType::Snippet {
             cfg.push_str(&format!(
                 "[types.{}]\nvault = '{}'\n",

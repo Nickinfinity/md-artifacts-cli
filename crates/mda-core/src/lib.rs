@@ -5,6 +5,7 @@
 
 pub mod error;
 pub mod hash;
+pub mod kinds;
 pub mod language;
 pub mod leetcode;
 pub mod model;

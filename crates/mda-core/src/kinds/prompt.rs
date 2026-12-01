@@ -1,0 +1,40 @@
+//! The `AIPrompt` kind.
+
+use crate::kinds::{ArtifactKind, DeliveryKind, KindDescriptor};
+use crate::names;
+use crate::registry::{ArtifactType, Context, Format, Language, LanguageMode};
+
+/// The `AIPrompt` artifact type's kind. Pattern: Flyweight (unit struct handed out as `&'static dyn
+/// ArtifactKind`).
+///
+/// # Examples
+///
+/// ```
+/// use mda_core::kinds::{prompt::AIPromptKind, ArtifactKind};
+/// assert_eq!(AIPromptKind.descriptor().dir, mda_core::names::DIR_AI_PROMPTS);
+/// ```
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AIPromptKind;
+
+static DESCRIPTOR: KindDescriptor = KindDescriptor {
+    artifact_type: ArtifactType::AIPrompt,
+    dir: names::DIR_AI_PROMPTS,
+    contexts: &[Context::Editor, Context::Terminal],
+    default_enabled: true,
+    writes_file: false,
+    output_name_key: None,
+    multi_block: true,
+    language: Some(Language {
+        mode: LanguageMode::Hidden,
+        default: "markdown",
+    }),
+    format: Format::Artifact,
+    kind: DeliveryKind::Fragment,
+    prefix: names::AI_PROMPT_PREFIX,
+};
+
+impl ArtifactKind for AIPromptKind {
+    fn descriptor(&self) -> &'static KindDescriptor {
+        &DESCRIPTOR
+    }
+}

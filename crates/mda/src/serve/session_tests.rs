@@ -134,3 +134,12 @@ fn hostile_ids_never_echoed_one_reply() {
     assert!(r.to_string().len() < 400);
     assert_eq!(f.calls.get(), 0);
 }
+
+#[test]
+fn initialize_types_rows_are_wire_stable() {
+    let f = Fake::default();
+    let mut s = RpcSession::new(&f);
+    let r = init(&mut s);
+    let want = r#"[{"type":"Snippet","dir":"Snippets","contexts":["editor"],"defaultEnabled":true,"writesFile":false,"multiBlock":true,"language":{"mode":"free","default":""}},{"type":"AIAgentsConfig","dir":"AIAgentsConf","contexts":["explorer"],"defaultEnabled":true,"writesFile":true,"outputNameKey":"target","multiBlock":true,"language":{"mode":"free","default":""}},{"type":"Command","dir":"Commands","contexts":["terminal"],"defaultEnabled":false,"writesFile":false,"multiBlock":true,"language":{"mode":"locked","default":"bash"}},{"type":"Template","dir":"Templates","contexts":["explorer"],"defaultEnabled":false,"writesFile":true,"outputNameKey":"extension","multiBlock":false,"language":{"mode":"free","default":""}},{"type":"Variables","dir":"Variables","contexts":["all"],"defaultEnabled":false,"writesFile":false,"multiBlock":true},{"type":"AIPrompt","dir":"AIPrompts","contexts":["editor","terminal"],"defaultEnabled":true,"writesFile":false,"multiBlock":true,"language":{"mode":"hidden","default":"markdown"}},{"type":"LeetCode","dir":"LeetCode","contexts":[],"defaultEnabled":false,"writesFile":false,"multiBlock":false,"format":"leetcode"}]"#;
+    assert_eq!(serde_json::to_string(&r["result"]["types"]).unwrap(), want);
+}

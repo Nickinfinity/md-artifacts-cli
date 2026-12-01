@@ -7,6 +7,7 @@ use mda_ops::error::{
     PROTOCOL_INVALID_REQUEST, PROTOCOL_LINE_TOO_LONG, PROTOCOL_NOT_INITIALIZED,
     PROTOCOL_PARSE_ERROR, PROTOCOL_VERSION_MISMATCH,
 };
+use mda_ops::system::catalog::TypeCatalog;
 use mda_ops::{OpError, PROTOCOL};
 use serde_json::{Value, json};
 
@@ -225,7 +226,8 @@ fn initialize(params: &Value) -> Result<Value, OpError> {
             .with("client", client)
             .with("server", PROTOCOL));
     }
-    let types = serde_json::to_value(&mda_ops::TYPES).map_err(|_| OpError::new(OP_INTERNAL))?;
+    let types = serde_json::to_value(TypeCatalog::new(mda_ops::KindRegistry::all()))
+        .map_err(|_| OpError::new(OP_INTERNAL))?;
     Ok(json!({ "protocol": PROTOCOL, "engine": env!("CARGO_PKG_VERSION"), "types": types }))
 }
 

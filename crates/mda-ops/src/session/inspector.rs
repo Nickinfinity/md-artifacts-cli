@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
+use mda_core::kinds::KindRegistry;
 use mda_core::ports::ArtifactReader;
-use mda_core::registry::TYPES;
 use mda_vault::adapters::VaultCheck;
 use mda_vault::adapters::{Containment, FsArtifactStore};
 use mda_vault::{DirState, VaultError};
@@ -42,7 +42,8 @@ impl VaultInspector {
         };
         // The folder is arbitrary (not yet a session vault), so the filesystem store is the reader.
         let store = FsArtifactStore::new(Containment::new(root.clone()));
-        let dirs: Vec<DirRow> = TYPES
+        let descriptors: Vec<_> = KindRegistry::descriptors().collect();
+        let dirs: Vec<DirRow> = descriptors
             .iter()
             .map(|t| DirRow {
                 artifact_type: t.artifact_type,
@@ -50,7 +51,7 @@ impl VaultInspector {
                 state: store.dir_state(Path::new(t.dir)),
             })
             .collect();
-        let missing_defaults = TYPES
+        let missing_defaults = descriptors
             .iter()
             .zip(&dirs)
             .filter(|(t, d)| t.default_enabled && d.state == DirState::Missing)

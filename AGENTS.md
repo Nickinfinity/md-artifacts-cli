@@ -3,6 +3,11 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-01): W5 seam of plan `refactoring-reformat` (MAC-37) — behaviour-neutral**: `mda-core/src/kinds/`
+> (`ArtifactKind` trait (W5: `descriptor()`), `KindDescriptor` = the old `TypeInfo` row + `kind: DeliveryKind` + `prefix`
+> (both off the wire until the W5 format commit), seven unit-struct kinds, `KindRegistry` (`all`, `descriptors`, `of`: the
+> one table)); `registry.rs` keeps `ArtifactType` + `info()` / `type_for_dir` over the registry (`TYPES` / `TypeInfo`
+> deleted; guard `crates/mda/tests/no_types_table.rs`); `initialize.types` built by `mda_ops::system::catalog::TypeCatalog`.
 > **Status (2026-12-01): W4 of plan `refactoring-reformat` closed (MAC-36) — seam, behaviour-neutral**: W4c moved every op onto
 > `cx.session` / `cx.services` / `ErrorTranslator` (O4c.0 sweep, W4c0 hubs, W4c1 four op groups, W4c2 close): `Ctx`, the
 > `dispatch` facade, the D-36 bridge, `serve::run(&Ctx)`, `vault::resolve`, `vault_error*` and every `mda-vault` free fn are gone
@@ -234,7 +239,8 @@ md-artifacts-cli/
 │   │   └── src/
 │   │       ├── lib.rs
 │   │       ├── model/         # ParsedArtifact, Block, Var, Frontmatter, ArtifactType … (serde)
-│   │       ├── registry.rs    # THE artifact-type table (dir, contexts, writes_file, multi_block …)
+│   │       ├── registry.rs    # `ArtifactType` (wire enum), `info()` / `type_for_dir` over `KindRegistry`
+│   │       ├── kinds/         # THE artifact-type table (W5): ArtifactKind, KindDescriptor, DeliveryKind, one file per kind, KindRegistry
 │   │       ├── language.rs    # language alias / fence / extension tables
 │   │       ├── parse/         # frontmatter · code fence · ## blocks · vars · tokens · flags · fm_lines.rs (`lines`, `unquote`; W3a)
 │   │       │   └── text.rs    # JS string semantics (trim, line split) + decode
@@ -263,6 +269,7 @@ md-artifacts-cli/
 │   │   └── src/
 │   │       ├── lib.rs         # PROTOCOL constant, re-exports (OpError, ops, CommandFactory, OpCatalog, EngineClient, Root, Containment)
 │   │       ├── registry.rs    # `Source`; the facade `ops()` (catalog rows)
+│   │       ├── system.rs · system/catalog.rs  # system.version / system.ops · TypeCatalog (the `initialize.types` rows from KindRegistry; W5)
 │   │       ├── testing.rs     # `Fixture`: a Session + Services by constructor, for tests and doctests (W4c)
 │   │       ├── session/       # Session (State), VaultResolver (FlagStep, DefaultStep), VaultInspector (W4b)
 │   │       ├── services/      # Services, StoreFactory, FileSinkFactory (Fs + memory impls) (W4b)
@@ -306,7 +313,7 @@ every client provably runs the same code path.
 **Mapping from the extension** (for porting): `src/services/*` (the vscode-free ones) →
 `mda-core`; their filesystem parts and `vault.service`, the writers and the scanners →
 `mda-vault`; `src/commands/*` and the panels' message handlers → `mda-ops` operations; webviews,
-panes, QuickPicks → the TUI (later). `src/types/constants.ts` → `registry.rs` + `language.rs`.
+panes, QuickPicks → the TUI (later). `src/types/constants.ts` → `kinds/` + `language.rs`.
 
 ---
 
@@ -390,7 +397,7 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 
 | Fact | Sole owner |
 |---|---|
-| Artifact types and their properties | `mda-core/src/registry.rs` |
+| Artifact types and their properties | `mda-core/src/kinds/` (`KindRegistry`; `registry.rs` the `ArtifactType` enum) |
 | Language tables | `mda-core/src/language.rs` |
 | `.md` parsing | `mda-core/src/parse/` |
 | `.md` emission, frontmatter key order, the single-line rule, payload layout (W7c) | `mda-core/src/serialize/` |

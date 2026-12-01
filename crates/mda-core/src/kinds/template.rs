@@ -1,0 +1,40 @@
+//! The `Template` kind.
+
+use crate::kinds::{ArtifactKind, DeliveryKind, KindDescriptor};
+use crate::names;
+use crate::registry::{ArtifactType, Context, Format, Language, LanguageMode, OutputNameKey};
+
+/// The `Template` artifact type's kind. Pattern: Flyweight (unit struct handed out as `&'static dyn
+/// ArtifactKind`).
+///
+/// # Examples
+///
+/// ```
+/// use mda_core::kinds::{template::TemplateKind, ArtifactKind};
+/// assert_eq!(TemplateKind.descriptor().dir, mda_core::names::DIR_TEMPLATES);
+/// ```
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TemplateKind;
+
+static DESCRIPTOR: KindDescriptor = KindDescriptor {
+    artifact_type: ArtifactType::Template,
+    dir: names::DIR_TEMPLATES,
+    contexts: &[Context::Explorer],
+    default_enabled: false,
+    writes_file: true,
+    output_name_key: Some(OutputNameKey::Extension),
+    multi_block: false,
+    language: Some(Language {
+        mode: LanguageMode::Free,
+        default: "",
+    }),
+    format: Format::Artifact,
+    kind: DeliveryKind::WholeFile,
+    prefix: names::TEMPLATE_PREFIX,
+};
+
+impl ArtifactKind for TemplateKind {
+    fn descriptor(&self) -> &'static KindDescriptor {
+        &DESCRIPTOR
+    }
+}

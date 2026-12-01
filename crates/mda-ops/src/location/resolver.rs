@@ -4,8 +4,9 @@
 
 use std::path::Path;
 
+use mda_core::kinds::KindRegistry;
 use mda_core::ports::{ConfigScope, ConfigStore};
-use mda_core::registry::{ArtifactType, TYPES, type_for_dir};
+use mda_core::registry::{ArtifactType, type_for_dir};
 use mda_vault::adapters::{Containment, VaultCheck};
 use mda_vault::config::{MACHINE_FILE, MachineConfig};
 use mda_vault::{Location, Where, location, set_location};
@@ -185,7 +186,11 @@ impl<'a> LocationResolver<'a> {
         mine: &Eff,
         session: Result<&Root, &OpError>,
     ) -> Result<(), OpError> {
-        for o in TYPES.iter().map(|i| i.artifact_type).filter(|o| *o != t) {
+        for o in KindRegistry::all()
+            .iter()
+            .map(|k| k.descriptor().artifact_type)
+            .filter(|o| *o != t)
+        {
             if let Ok(theirs) = Self::eff(cfg, o, session)
                 && clash(mine, t, &theirs, o)
             {

@@ -2,7 +2,7 @@
 //! `<vault>/.mda/config.toml` else by directory existence (V-12). Enabling creates the directory;
 //! disabling never deletes it (V-11). Ports the settings panel's type toggles minus the delete.
 
-use mda_core::registry::TypeInfo;
+use mda_core::kinds::KindDescriptor;
 use std::path::Path;
 
 use mda_core::hash::ContentHash;
@@ -16,7 +16,7 @@ use crate::location::{
     LocationSpec, LocationView, check_location, persist_location, place_for, resolve,
 };
 use crate::vault::machine;
-use crate::{ArtifactType, Format, OpError, TYPES};
+use crate::{ArtifactType, Format, KindRegistry, OpError};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 
@@ -109,12 +109,15 @@ pub struct SetEnabledResponse {
 /// ```
 pub fn list(cx: &ExecutionContext<'_>, req: ListTypesRequest) -> Result<Vec<TypeRow>, OpError> {
     let ListTypesRequest {} = req;
-    TYPES.iter().map(|t| row(cx, t)).collect()
+    KindRegistry::all()
+        .iter()
+        .map(|k| row(cx, k.descriptor()))
+        .collect()
 }
 
 /// `enabled` is the type's own vault file's say (D-6), else whether its directory exists (V-12);
 /// a root location always exists. One `resolve` per type.
-fn row(cx: &ExecutionContext<'_>, t: &TypeInfo) -> Result<TypeRow, OpError> {
+fn row(cx: &ExecutionContext<'_>, t: &KindDescriptor) -> Result<TypeRow, OpError> {
     // A broken location of one type is that row's error; everything else is op-level.
     let place = match resolve(cx, t.artifact_type) {
         Ok(p) => p,

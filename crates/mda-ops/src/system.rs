@@ -1,5 +1,6 @@
 //! The `system.*` ops. Stubs landed by H0.0; T0.2 implements them.
 
+pub mod catalog;
 use serde::{Deserialize, Serialize};
 
 use crate::OpError;

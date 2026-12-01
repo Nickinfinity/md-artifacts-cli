@@ -1,7 +1,7 @@
 //! The shared vault walk over every type directory (`scope`), the file reference and the apply cap.
 
 use crate::command::ExecutionContext;
-use mda_core::registry::TYPES;
+use mda_core::kinds::KindRegistry;
 
 use crate::OpError;
 use crate::vars::walk_types;
@@ -32,7 +32,14 @@ pub(crate) fn scope(
     cx: &ExecutionContext<'_>,
     visit: impl FnMut(&str, Result<Vec<u8>, OpError>),
 ) -> Result<(), OpError> {
-    walk_types(cx, &TYPES.each_ref().map(|t| t.artifact_type), visit)
+    walk_types(
+        cx,
+        &KindRegistry::all()
+            .iter()
+            .map(|k| k.descriptor().artifact_type)
+            .collect::<Vec<_>>(),
+        visit,
+    )
 }
 
 #[cfg(test)]

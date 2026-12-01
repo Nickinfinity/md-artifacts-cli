@@ -1,0 +1,40 @@
+//! The `Command` kind.
+
+use crate::kinds::{ArtifactKind, DeliveryKind, KindDescriptor};
+use crate::names;
+use crate::registry::{ArtifactType, Context, Format, Language, LanguageMode};
+
+/// The `Command` artifact type's kind. Pattern: Flyweight (unit struct handed out as `&'static dyn
+/// ArtifactKind`).
+///
+/// # Examples
+///
+/// ```
+/// use mda_core::kinds::{command::CommandKind, ArtifactKind};
+/// assert_eq!(CommandKind.descriptor().dir, mda_core::names::DIR_COMMANDS);
+/// ```
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CommandKind;
+
+static DESCRIPTOR: KindDescriptor = KindDescriptor {
+    artifact_type: ArtifactType::Command,
+    dir: names::DIR_COMMANDS,
+    contexts: &[Context::Terminal],
+    default_enabled: false,
+    writes_file: false,
+    output_name_key: None,
+    multi_block: true,
+    language: Some(Language {
+        mode: LanguageMode::Locked,
+        default: "bash",
+    }),
+    format: Format::Artifact,
+    kind: DeliveryKind::Fragment,
+    prefix: names::COMMAND_PREFIX,
+};
+
+impl ArtifactKind for CommandKind {
+    fn descriptor(&self) -> &'static KindDescriptor {
+        &DESCRIPTOR
+    }
+}

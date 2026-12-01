@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use mda_core::hash::ContentHash;
+use mda_core::kinds::KindRegistry;
 use mda_core::ports::{ConfigScope, ConfigStore, DirState};
-use mda_core::registry::TYPES;
 use mda_vault::adapters::VaultCheck;
 use mda_vault::config::{MACHINE_FILE, MAX_VAULTS, MachineConfig};
 
@@ -174,7 +174,7 @@ fn switch_session(cx: &ExecutionContext<'_>, root: Root) {
 fn create_defaults(cx: &ExecutionContext<'_>, root: &Root) -> Result<Vec<String>, OpError> {
     let store = cx.services.stores.store(root);
     let mut created = Vec::new();
-    for t in TYPES.iter().filter(|t| t.default_enabled) {
+    for t in KindRegistry::descriptors().filter(|t| t.default_enabled) {
         if store.dir_state(Path::new(t.dir)) != DirState::Present
             && crate::types::create_type_dir(cx, root, t.dir)?
         {

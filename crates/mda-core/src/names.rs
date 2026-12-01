@@ -405,7 +405,8 @@ pub fn prop_key(prefix: &str, part: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::registry::{ArtifactType, TYPES};
+    use crate::kinds::KindRegistry;
+    use crate::registry::ArtifactType;
     use crate::serialize::FRONTMATTER_KEY_ORDER;
 
     #[test]
@@ -459,7 +460,11 @@ mod tests {
             DIR_AI_PROMPTS,
             DIR_LEETCODE,
         ];
-        for (t, (n, d)) in TYPES.iter().zip(types.iter().zip(dirs.iter())) {
+        for (k, (n, d)) in KindRegistry::all()
+            .iter()
+            .zip(types.iter().zip(dirs.iter()))
+        {
+            let t = k.descriptor();
             assert_eq!(t.artifact_type.as_str(), *n);
             assert_eq!(t.dir, *d);
         }
