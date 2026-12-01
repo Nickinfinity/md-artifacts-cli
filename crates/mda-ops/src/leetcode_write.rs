@@ -17,6 +17,19 @@ use crate::artifact_write::{WriteResponse, too_large, written};
 use crate::error::vault_error_at;
 use crate::{Ctx, OpError, error};
 
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+
+impl OpMeta for RecordOutcomeRequest {
+    const NAME: &'static str = "leetcode.record_outcome";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+impl OpRun for RecordOutcomeRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(record_outcome(cx.ctx, *self))
+    }
+}
+
 /// `leetcode.record_outcome` params.
 ///
 /// # Examples

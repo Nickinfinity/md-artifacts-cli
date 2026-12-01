@@ -23,18 +23,18 @@ use crate::OpError;
 /// let c = LoggingClient::new(Box::new(Echo));
 /// assert_eq!(c.call("t.echo", serde_json::json!(1)).unwrap(), 1);
 /// ```
-pub struct LoggingClient {
-    inner: Box<dyn EngineClient>,
+pub struct LoggingClient<'a> {
+    inner: Box<dyn EngineClient + 'a>,
 }
 
-impl LoggingClient {
+impl<'a> LoggingClient<'a> {
     /// Decorate `inner`.
-    pub fn new(inner: Box<dyn EngineClient>) -> Self {
+    pub fn new(inner: Box<dyn EngineClient + 'a>) -> Self {
         Self { inner }
     }
 }
 
-impl EngineClient for LoggingClient {
+impl EngineClient for LoggingClient<'_> {
     fn call(&self, name: &str, params: Value) -> Result<Value, OpError> {
         log::trace!("op {name:?} params {params}");
         let start = Instant::now();

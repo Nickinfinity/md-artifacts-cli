@@ -31,6 +31,20 @@ pub struct CheckRequest {
     pub file_name: Option<String>,
 }
 
+impl crate::command::OpMeta for CheckRequest {
+    const NAME: &'static str = "naming.check";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for CheckRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(check(cx.ctx, *self))
+    }
+}
+
 /// `naming.check` response: the stem checked, whether a write would accept it, and if not the
 /// `{code, params}` it would return.
 ///
@@ -88,6 +102,20 @@ pub struct OutputRequest {
     pub path: String,
     #[serde(default)]
     pub file_name: Option<String>,
+}
+
+impl crate::command::OpMeta for OutputRequest {
+    const NAME: &'static str = "naming.output";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for OutputRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(output(cx.ctx, *self))
+    }
 }
 
 /// `naming.output` response: the output file name.

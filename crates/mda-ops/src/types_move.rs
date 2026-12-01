@@ -13,6 +13,30 @@ use crate::migrate::FileRef;
 use crate::vault::machine;
 use crate::{Ctx, OpError};
 
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+
+impl OpMeta for PlanRequest {
+    const NAME: &'static str = "types.move.plan";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+impl OpRun for PlanRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(plan(cx.ctx, *self))
+    }
+}
+
+impl OpMeta for ApplyRequest {
+    const NAME: &'static str = "types.move.apply";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+impl OpRun for ApplyRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(apply(cx.ctx, *self))
+    }
+}
+
 mod apply;
 mod shared;
 

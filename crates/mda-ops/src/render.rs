@@ -34,6 +34,20 @@ pub struct RenderRequest {
     pub join: Option<JoinTechnique>,
 }
 
+impl crate::command::OpMeta for RenderRequest {
+    const NAME: &'static str = "artifact.render";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for RenderRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(render(cx.ctx, *self))
+    }
+}
+
 /// Map a core render refusal to its code: `artifact.block_not_found{block}` (`""` when no block was
 /// named) or `render.limit{limit, max}`.
 ///
@@ -139,6 +153,20 @@ pub struct TextRequest {
     /// As on `artifact.render`.
     #[serde(default)]
     pub join: Option<JoinTechnique>,
+}
+
+impl crate::command::OpMeta for TextRequest {
+    const NAME: &'static str = "render.text";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for TextRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(text(cx.ctx, *self))
+    }
 }
 
 /// `render.text`: fill `<VK-…>` tokens in `text` (X-7) — the `artifact.render` response, every render

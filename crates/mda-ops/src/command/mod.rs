@@ -9,6 +9,18 @@ use crate::{Ctx, OpError, error};
 pub mod catalog;
 pub mod factory;
 
+/// THE op registry (`ops_list.rs`), for every front-end and the catalog.
+///
+/// # Examples
+///
+/// ```
+/// assert!(mda_ops::command::factory().check().is_ok());
+/// assert!(mda_ops::command::factory().build("system.version", serde_json::Value::Null).is_ok());
+/// ```
+pub fn factory() -> &'static factory::CommandFactory {
+    &crate::ops_list::FACTORY
+}
+
 /// Pattern: Command (static metadata). Not object safe on purpose: the registry reads it without an
 /// instance.
 ///
@@ -135,4 +147,18 @@ pub fn respond<R: serde::Serialize>(r: Result<R, OpError>) -> Result<Value, OpEr
 pub struct ExecutionContext<'a> {
     /// Today's session context.
     pub ctx: &'a Ctx,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unserializable_response_is_internal_error() {
+        // A map with non-string keys cannot become JSON.
+        let r: Result<std::collections::BTreeMap<(u8, u8), u8>, OpError> = Ok([((1, 2), 3)].into());
+        let e = respond(r).unwrap_err();
+        assert_eq!(e.code, error::OP_INTERNAL);
+        assert!(e.params.is_empty());
+    }
 }

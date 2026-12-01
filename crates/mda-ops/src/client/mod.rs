@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::OpError;
 
+pub mod in_process;
 pub mod logging;
 
 /// Pattern: Port (client side). How every front-end reaches the engine; the logging decorator wraps

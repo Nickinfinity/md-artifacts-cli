@@ -25,7 +25,7 @@ pub enum Step {
 /// process, and applies every planned `{path, hash}` (M-6).
 pub(super) fn migrate_request(
     cmd: MigrateCmd,
-    ctx: &mda_ops::Ctx,
+    client: &dyn mda_ops::EngineClient,
 ) -> (String, Result<Value, OpError>) {
     let (kind, step) = match cmd {
         MigrateCmd::Frontmatter(s) => ("frontmatter", s),
@@ -35,7 +35,7 @@ pub(super) fn migrate_request(
         Step::Plan => (plan, Ok(json!({}))),
         Step::Apply => {
             let apply = format!("migrate.{kind}.apply");
-            match mda_ops::dispatch(ctx, &plan, json!({})) {
+            match client.call(&plan, json!({})) {
                 Err(e) => (apply, Err(e)),
                 Ok(p) => {
                     let files: Vec<Value> = p

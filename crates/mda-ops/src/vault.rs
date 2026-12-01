@@ -11,6 +11,63 @@ use mda_vault::{DirState, VaultError, create_type_dir, dir_state, validate_vault
 use crate::error::{shown, vault_error};
 use crate::{ArtifactType, Ctx, OpError, Root, Source, error};
 
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+
+impl OpMeta for ConfigGetRequest {
+    const NAME: &'static str = "config.get";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+impl OpRun for ConfigGetRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(get(cx.ctx, *self))
+    }
+}
+
+impl OpMeta for InspectRequest {
+    const NAME: &'static str = "vault.inspect";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+impl OpRun for InspectRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(inspect(cx.ctx, *self))
+    }
+}
+
+impl OpMeta for ListRequest {
+    const NAME: &'static str = "vault.list";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+impl OpRun for ListRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(list(cx.ctx, *self))
+    }
+}
+
+impl OpMeta for SelectRequest {
+    const NAME: &'static str = "vault.select";
+    const CLASS: OpClass = OpClass::Config;
+}
+
+impl OpRun for SelectRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(select(cx.ctx, *self))
+    }
+}
+
+impl OpMeta for UseRequest {
+    const NAME: &'static str = "vault.use";
+    const CLASS: OpClass = OpClass::Config;
+}
+
+impl OpRun for UseRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(use_vault(cx.ctx, *self))
+    }
+}
+
 pub use mda_vault::config::config_dir;
 
 /// `vault.inspect` request: an absolute folder path.

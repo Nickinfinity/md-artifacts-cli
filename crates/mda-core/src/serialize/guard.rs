@@ -5,6 +5,7 @@ use super::payload::flag_code;
 use super::{SerializeError, is_empty_str, lang_for, refuse, single_line, variables_subsets};
 use crate::error::FieldReason;
 use crate::model::{ArtifactModel, ModelBlock, ParsedArtifact, PayloadKind};
+use crate::names;
 use crate::parse::flags::trim_blank_lines;
 use crate::parse::text::{js_trim, js_trim_end};
 use crate::parse::{PAYLOAD_LANG, parse_from_content};
@@ -145,18 +146,21 @@ fn payload_language(t: ArtifactType, lang: &str) -> String {
 fn flatten(m: &ArtifactModel) -> Vec<(String, String)> {
     let kv = |k: &str, v: String| (k.to_owned(), v);
     let mut v = vec![
-        kv("artifactType", m.artifact_type.as_str().to_owned()),
-        kv("title", m.title.clone()),
-        kv("description", m.description.clone()),
-        kv("extension", m.extension.clone()),
-        kv("provider", m.provider.clone()),
-        kv("model", m.model.clone()),
-        kv("version", m.version.clone()),
-        kv("env", m.env.clone()),
-        kv("target", m.target.clone()),
-        kv("index", m.index.to_string()),
-        kv("tags", format!("{:?}", m.tags)),
-        kv("paths", format!("{:?}", m.paths)),
+        kv(
+            names::KEY_ARTIFACT_TYPE,
+            m.artifact_type.as_str().to_owned(),
+        ),
+        kv(names::KEY_TITLE, m.title.clone()),
+        kv(names::KEY_DESCRIPTION, m.description.clone()),
+        kv(names::KEY_EXTENSION, m.extension.clone()),
+        kv(names::KEY_PROVIDER, m.provider.clone()),
+        kv(names::KEY_MODEL, m.model.clone()),
+        kv(names::KEY_VERSION, m.version.clone()),
+        kv(names::KEY_ENV, m.env.clone()),
+        kv(names::KEY_TARGET, m.target.clone()),
+        kv(names::KEY_INDEX, m.index.to_string()),
+        kv(names::KEY_TAGS, format!("{:?}", m.tags)),
+        kv(names::KEY_PATHS, format!("{:?}", m.paths)),
         kv("blocks", m.blocks.len().to_string()),
     ];
     for (i, b) in m.blocks.iter().enumerate() {

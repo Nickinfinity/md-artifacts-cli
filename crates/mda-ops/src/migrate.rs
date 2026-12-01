@@ -378,3 +378,32 @@ pub fn frontmatter_apply(ctx: &Ctx, req: ApplyRequest) -> Result<ApplyResponse, 
         Ok(frontmatter::rewrite(c)?.map(|r| r.content))
     })
 }
+
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use serde_json::Value;
+
+/// Pattern: Command (metadata): `migrate.frontmatter.plan`.
+impl OpMeta for PlanRequest {
+    const NAME: &'static str = "migrate.frontmatter.plan";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+/// Pattern: Command (execution): `migrate.frontmatter.plan` runs its handler unchanged.
+impl OpRun for PlanRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(frontmatter_plan(cx.ctx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `migrate.frontmatter.apply`.
+impl OpMeta for ApplyRequest {
+    const NAME: &'static str = "migrate.frontmatter.apply";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `migrate.frontmatter.apply` runs its handler unchanged.
+impl OpRun for ApplyRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(frontmatter_apply(cx.ctx, *self))
+    }
+}

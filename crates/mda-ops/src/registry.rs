@@ -1,13 +1,18 @@
-//! The op registry machinery. Stubs landed by H0.0; T0.2 implements them. The registration list
-//! itself is `ops_list.rs` (orchestrator-owned).
+//! The session context and the op facades (`ops`, `dispatch`). The registration list itself is
+//! `ops_list.rs` (a `CommandFactory`, orchestrator-owned).
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
-use std::time::Instant;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::{OpError, Root, error};
+use crate::client::EngineClient;
+use crate::client::in_process::InProcessClient;
+use crate::client::logging::LoggingClient;
+use crate::command::catalog::{OpCatalog, OpInfo};
+use crate::command::factory;
+use crate::executor::{Caller, FrontEnd};
+use crate::{OpError, Root};
 
 /// Where the session vault came from (`config.get`).
 ///
@@ -77,25 +82,19 @@ impl Ctx {
     }
 }
 
-/// One registered operation: its dotted name, a one-line summary, and its JSON handler.
-pub struct OpSpec {
-    pub name: &'static str,
-    pub summary: &'static str,
-    pub handler: fn(&Ctx, Value) -> Result<Value, OpError>,
-}
-
-/// The single list of registered operations.
+/// The single list of registered operations, as catalog rows (name, summary, class).
 ///
 /// # Examples
 ///
 /// ```
 /// assert!(mda_ops::ops().iter().any(|o| o.name == "system.ops"));
 /// ```
-pub fn ops() -> &'static [OpSpec] {
-    crate::ops_list::OPS
+pub fn ops() -> Vec<OpInfo> {
+    OpCatalog::new(factory()).list()
 }
 
-/// Run the op registered as `name` with JSON `params`.
+/// Run the op registered as `name` with JSON `params`: one facade over
+/// `LoggingClient(InProcessClient)`, the stack every front-end uses.
 ///
 /// # Examples
 ///
@@ -105,75 +104,9 @@ pub fn ops() -> &'static [OpSpec] {
 /// assert_eq!(e.code, "op.unknown");
 /// ```
 pub fn dispatch(ctx: &Ctx, name: &str, params: Value) -> Result<Value, OpError> {
-    dispatch_in(ops(), ctx, name, params)
-}
-
-/// [`dispatch`] over an explicit list (tests use their own). The one place the op layer logs:
-/// `debug` = name, duration (`<n>µs`), `ok` or the error code only (never params: `reason` can echo
-/// values); `trace` adds params and response (the sink warns that values are logged).
-///
-/// # Examples
-///
-/// ```
-/// let ctx = mda_ops::Ctx::new(None);
-/// let r = mda_ops::dispatch_in(mda_ops::ops(), &ctx, "system.version", serde_json::json!(null));
-/// assert!(r.is_ok());
-/// ```
-pub fn dispatch_in(
-    list: &[OpSpec],
-    ctx: &Ctx,
-    name: &str,
-    params: Value,
-) -> Result<Value, OpError> {
-    log::trace!("op {name:?} params {params}");
-    let start = Instant::now();
-    let res = match list.iter().find(|o| o.name == name) {
-        Some(op) => (op.handler)(ctx, params),
-        None => Err(OpError::new(error::OP_UNKNOWN).with("name", name)),
+    let caller = Caller {
+        front: FrontEnd::Cli,
+        allow_write: true,
     };
-    let us = start.elapsed().as_micros();
-    match &res {
-        Ok(v) => {
-            log::debug!("op {name:?} {us}µs ok");
-            log::trace!("op {name:?} response {v}");
-        }
-        Err(e) => log::debug!("op {name:?} {us}µs {}", e.code),
-    }
-    res
-}
-
-/// Adapt a typed op `fn(&Ctx, Req) -> Result<Resp, OpError>` into a JSON handler. `null` params
-/// mean `{}`; any other non-object is `op.bad_request`.
-///
-/// # Examples
-///
-/// ```
-/// use mda_ops::{Ctx, typed, system};
-/// let v = typed(&Ctx::new(None), serde_json::Value::Null, system::version).unwrap();
-/// assert_eq!(v["protocol"], mda_ops::PROTOCOL);
-/// ```
-pub fn typed<Req: serde::de::DeserializeOwned, Resp: serde::Serialize>(
-    ctx: &Ctx,
-    params: Value,
-    f: fn(&Ctx, Req) -> Result<Resp, OpError>,
-) -> Result<Value, OpError> {
-    let params = if params.is_null() { json!({}) } else { params };
-    if !params.is_object() {
-        // Fixed literal: never format the value (could be 16 MiB, or a secret) into the reply.
-        return Err(OpError::new(error::OP_BAD_REQUEST).with("reason", "params must be an object"));
-    }
-    let req = serde_json::from_value(params)
-        .map_err(|e| OpError::new(error::OP_BAD_REQUEST).with("reason", e.to_string()))?;
-    crate::command::respond(f(ctx, req))
-}
-
-/// Check that op names are unique and sorted (so the list is binary-searchable and diffable).
-///
-/// # Examples
-///
-/// ```
-/// assert!(mda_ops::check_names(mda_ops::ops()).is_ok());
-/// ```
-pub fn check_names(list: &[OpSpec]) -> Result<(), String> {
-    crate::command::factory::check_names(list.iter().map(|o| o.name))
+    LoggingClient::new(Box::new(InProcessClient::new(ctx, caller))).call(name, params)
 }

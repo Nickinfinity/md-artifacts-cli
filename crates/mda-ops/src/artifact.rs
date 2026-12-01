@@ -33,6 +33,20 @@ pub struct ReadRequest {
     pub path: String,
 }
 
+impl crate::command::OpMeta for ReadRequest {
+    const NAME: &'static str = "artifact.read";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for ReadRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(read(cx.ctx, *self))
+    }
+}
+
 /// `artifact.tree` params: a type and an optional sub-directory of its type directory.
 ///
 /// # Examples
@@ -49,6 +63,20 @@ pub struct TreeRequest {
     pub artifact_type: ArtifactType,
     #[serde(default)]
     pub dir: Option<String>,
+}
+
+impl crate::command::OpMeta for TreeRequest {
+    const NAME: &'static str = "artifact.tree";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for TreeRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(tree(cx.ctx, *self))
+    }
 }
 
 /// `artifact.read` response: the parsed file plus the SHA-256 `hash` of the exact bytes parsed —

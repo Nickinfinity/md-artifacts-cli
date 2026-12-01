@@ -217,6 +217,22 @@ pub(crate) fn model(t: ArtifactType, title: &str) -> ArtifactModel {
     }
 }
 
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use serde_json::Value;
+
+/// Pattern: Command (metadata): `index.create`.
+impl OpMeta for CreateIndexRequest {
+    const NAME: &'static str = "index.create";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `index.create` runs its handler unchanged.
+impl OpRun for CreateIndexRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(create(cx.ctx, *self))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

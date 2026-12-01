@@ -2,6 +2,8 @@
 //! `constants.ts:21-121` rows and `artifact-type-config.service.ts:327-330`. `initialize` sends it to
 //! clients verbatim.
 
+use crate::names;
+
 /// The seven artifact types. Serialized as the exact frontmatter spelling (`artifactType: Snippet`).
 ///
 /// # Examples
@@ -110,7 +112,7 @@ pub struct TypeInfo {
 pub static TYPES: [TypeInfo; 7] = [
     TypeInfo {
         artifact_type: ArtifactType::Snippet,
-        dir: "Snippets",
+        dir: names::DIR_SNIPPETS,
         contexts: &[Context::Editor],
         default_enabled: true,
         writes_file: false,
@@ -124,7 +126,7 @@ pub static TYPES: [TypeInfo; 7] = [
     },
     TypeInfo {
         artifact_type: ArtifactType::AIAgentsConfig,
-        dir: "AIAgentsConf",
+        dir: names::DIR_AI_AGENTS_CONF,
         contexts: &[Context::Explorer],
         default_enabled: true,
         writes_file: true,
@@ -138,7 +140,7 @@ pub static TYPES: [TypeInfo; 7] = [
     },
     TypeInfo {
         artifact_type: ArtifactType::Command,
-        dir: "Commands",
+        dir: names::DIR_COMMANDS,
         contexts: &[Context::Terminal],
         default_enabled: false,
         writes_file: false,
@@ -152,7 +154,7 @@ pub static TYPES: [TypeInfo; 7] = [
     },
     TypeInfo {
         artifact_type: ArtifactType::Template,
-        dir: "Templates",
+        dir: names::DIR_TEMPLATES,
         contexts: &[Context::Explorer],
         default_enabled: false,
         writes_file: true,
@@ -167,7 +169,7 @@ pub static TYPES: [TypeInfo; 7] = [
     // `multi_block` = sub-sets (spec §5); no fence language.
     TypeInfo {
         artifact_type: ArtifactType::Variables,
-        dir: "Variables",
+        dir: names::DIR_VARIABLES,
         contexts: &[Context::All],
         default_enabled: false,
         writes_file: false,
@@ -178,7 +180,7 @@ pub static TYPES: [TypeInfo; 7] = [
     },
     TypeInfo {
         artifact_type: ArtifactType::AIPrompt,
-        dir: "AIPrompts",
+        dir: names::DIR_AI_PROMPTS,
         contexts: &[Context::Editor, Context::Terminal],
         default_enabled: true,
         writes_file: false,
@@ -193,7 +195,7 @@ pub static TYPES: [TypeInfo; 7] = [
     // Exercises (D-20): their own format; no insertion context; disabled by default.
     TypeInfo {
         artifact_type: ArtifactType::LeetCode,
-        dir: "LeetCode",
+        dir: names::DIR_LEETCODE,
         contexts: &[],
         default_enabled: false,
         writes_file: false,
@@ -231,26 +233,26 @@ impl ArtifactType {
     /// ```
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Snippet => "Snippet",
-            Self::AIAgentsConfig => "AIAgentsConfig",
-            Self::Command => "Command",
-            Self::Template => "Template",
-            Self::Variables => "Variables",
-            Self::AIPrompt => "AIPrompt",
-            Self::LeetCode => "LeetCode",
+            Self::Snippet => names::TYPE_SNIPPET,
+            Self::AIAgentsConfig => names::TYPE_AI_AGENTS_CONFIG,
+            Self::Command => names::TYPE_COMMAND,
+            Self::Template => names::TYPE_TEMPLATE,
+            Self::Variables => names::TYPE_VARIABLES,
+            Self::AIPrompt => names::TYPE_AI_PROMPT,
+            Self::LeetCode => names::TYPE_LEETCODE,
         }
     }
 
     /// The type named exactly `s` (case-sensitive, as `parser.service.ts:12,160`).
     pub fn from_name(s: &str) -> Option<Self> {
         Some(match s {
-            "Snippet" => Self::Snippet,
-            "AIAgentsConfig" => Self::AIAgentsConfig,
-            "Command" => Self::Command,
-            "Template" => Self::Template,
-            "Variables" => Self::Variables,
-            "AIPrompt" => Self::AIPrompt,
-            "LeetCode" => Self::LeetCode,
+            names::TYPE_SNIPPET => Self::Snippet,
+            names::TYPE_AI_AGENTS_CONFIG => Self::AIAgentsConfig,
+            names::TYPE_COMMAND => Self::Command,
+            names::TYPE_TEMPLATE => Self::Template,
+            names::TYPE_VARIABLES => Self::Variables,
+            names::TYPE_AI_PROMPT => Self::AIPrompt,
+            names::TYPE_LEETCODE => Self::LeetCode,
             _ => return None,
         })
     }

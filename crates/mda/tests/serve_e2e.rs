@@ -306,3 +306,26 @@ fn kill_during_write_leaves_old_or_new() {
     );
     assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
 }
+
+/// 🔒 sink: stdout. Under `MDA_LOG=trace` the frame traces go to stderr only, so a malformed
+/// frame, `initialize` and two requests give exactly four stdout lines, all JSON.
+#[test]
+fn trace_lines_never_reach_stdout() {
+    let _clean = Clean("trace");
+    let input = format!(
+        "not json\n{INIT}\n{}\n{}\n",
+        req(2, "system.version", &json!({})),
+        req(3, "system.ops", &json!({}))
+    );
+    let mut cmd = common::bin();
+    cmd.env("MDA_LOG", "trace")
+        .env("MDA_CONFIG_DIR", tmp("trace-cfg"));
+    let out = common::run_with(cmd, &["serve"], input.as_bytes());
+    assert!(out.status.success());
+    assert_eq!(common::json_lines(&out.stdout).len(), 4);
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        err.contains("serve in: ") && err.contains("serve out: "),
+        "{err}"
+    );
+}

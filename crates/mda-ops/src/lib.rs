@@ -32,10 +32,13 @@ pub mod varsets;
 pub mod vault;
 pub mod write_file;
 
+pub use client::EngineClient;
+pub use command::catalog::OpCatalog;
+pub use command::factory::CommandFactory;
 pub use error::OpError;
 pub use mda_core::registry::{ArtifactType, Format, TYPES};
 pub use mda_vault::{Root, plain_path};
-pub use registry::{Ctx, OpSpec, Source, check_names, dispatch, dispatch_in, ops, typed};
+pub use registry::{Ctx, Source, dispatch, ops};
 
 /// The protocol version this engine speaks. Single owner for `system.version` and `initialize`.
 ///

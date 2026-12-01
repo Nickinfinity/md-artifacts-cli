@@ -7,9 +7,12 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use mda_ops::OpError;
+use mda_ops::client::{EngineClient, in_process::InProcessClient, logging::LoggingClient};
+use mda_ops::executor::{Caller, FrontEnd};
 use serde_json::{Value, json};
 
 use crate::{debug, serve};
+use output::{OutputFormatter, human::HumanFormatter, json::JsonFormatter};
 
 mod artifact;
 mod english;
@@ -156,32 +159,86 @@ pub fn run() -> ExitCode {
         Ok(c) => c,
         Err(e) => return fail(&e, cli.json),
     };
-    let typed = !matches!(cli.command, Command::Call { .. });
-    let Some((op, params)) = request(cli.command, &ctx) else {
+    if matches!(cli.command, Command::Serve) {
         return match serve::run(&ctx, std::io::stdin().lock(), std::io::stdout().lock()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::from(3),
         };
+    }
+    // The one path into the engine: the client stack, built once from the context.
+    let caller = Caller {
+        front: FrontEnd::Cli,
+        allow_write: true,
     };
-    // Every subcommand goes through dispatch only: one code path, one dispatch log line.
-    match params.and_then(|p| mda_ops::dispatch(&ctx, &op, p)) {
-        Ok(v) if cli.json => emit_rc(&v.to_string(), rc_of(typed, &op, &v)),
-        Ok(v) => {
-            if let Some(e) = print::refuse(&op, &v) {
-                return fail(&e, false);
-            }
-            for w in print::warnings(&v) {
-                let _ = writeln!(std::io::stderr().lock(), "{w}");
-            }
-            emit_rc(&print::success(&op, &v), rc_of(typed, &op, &v))
-        }
-        Err(e) => fail(&e, cli.json),
+    let client = LoggingClient::new(Box::new(InProcessClient::new(&ctx, caller)));
+    CliAdapter::new(Box::new(client), cli.json)
+        .execute(cli.command)
+        .unwrap_or(ExitCode::SUCCESS) // serve returned above
+}
+
+/// The output format chosen once from `--json`.
+fn formatter(json: bool) -> Box<dyn OutputFormatter> {
+    if json {
+        Box::new(JsonFormatter)
+    } else {
+        Box::new(HumanFormatter)
     }
 }
 
-/// The op and params a subcommand stands for; `None` for `serve`. `ctx` lets a typed command run
+/// Pattern: Adapter (argv to the client port). Maps a parsed subcommand to an op name and params,
+/// calls the engine only through the injected [`EngineClient`], and prints through the
+/// [`OutputFormatter`] picked from `--json`.
+///
+/// # Examples
+///
+/// ```
+/// use mda::cli::CliAdapter;
+/// use mda_ops::client::in_process::InProcessClient;
+/// use mda_ops::executor::{Caller, FrontEnd};
+/// let ctx = mda_ops::Ctx::new(None);
+/// let caller = Caller { front: FrontEnd::Cli, allow_write: true };
+/// let _adapter = CliAdapter::new(Box::new(InProcessClient::new(&ctx, caller)), true);
+/// ```
+pub struct CliAdapter<'a> {
+    client: Box<dyn EngineClient + 'a>,
+    formatter: Box<dyn OutputFormatter>,
+    json: bool,
+}
+
+impl<'a> CliAdapter<'a> {
+    /// An adapter over `client` printing in the `--json` or the human format.
+    pub fn new(client: Box<dyn EngineClient + 'a>, json: bool) -> Self {
+        Self {
+            client,
+            formatter: formatter(json),
+            json,
+        }
+    }
+
+    /// Run one subcommand and print its result; `None` for `serve` (the caller owns that transport).
+    pub fn execute(&self, cmd: Command) -> Option<ExitCode> {
+        let typed = !matches!(cmd, Command::Call { .. });
+        let (op, params) = request(cmd, self.client.as_ref())?;
+        Some(match params.and_then(|p| self.client.call(&op, p)) {
+            Ok(v) => self.print(typed, &op, &v),
+            Err(e) => fail(&e, self.json),
+        })
+    }
+
+    fn print(&self, typed: bool, op: &str, v: &Value) -> ExitCode {
+        if let Some(e) = self.formatter.refuse(op, v) {
+            return fail(&e, false);
+        }
+        for w in self.formatter.warnings(v) {
+            let _ = writeln!(std::io::stderr().lock(), "{w}");
+        }
+        emit_rc(&self.formatter.success(op, v), rc_of(typed, op, v))
+    }
+}
+
+/// The op and params a subcommand stands for; `None` for `serve`. `client` lets a typed command run
 /// a preparatory op (human `migrate … apply` plans first, M-6).
-fn request(cmd: Command, ctx: &mda_ops::Ctx) -> Option<(String, Result<Value, OpError>)> {
+fn request(cmd: Command, client: &dyn EngineClient) -> Option<(String, Result<Value, OpError>)> {
     let (op, params) = match cmd {
         Command::Serve => return None,
         Command::Artifact(cmd) => return Some(artifact::artifact_request(cmd)),
@@ -191,7 +248,7 @@ fn request(cmd: Command, ctx: &mda_ops::Ctx) -> Option<(String, Result<Value, Op
         Command::Types(cmd) => return Some(types::types_request(cmd)),
         Command::Vars(cmd) => return Some(vars::vars_request(cmd)),
         Command::Varsets(cmd) => return Some(varsets::varsets_request(cmd)),
-        Command::Migrate(cmd) => return Some(migrate::migrate_request(cmd, ctx)),
+        Command::Migrate(cmd) => return Some(migrate::migrate_request(cmd, client)),
         Command::Naming(cmd) => return Some(naming::naming_request(cmd)),
         Command::Leetcode(cmd) => return Some(leetcode::leetcode_request(cmd)),
         Command::Render(RenderCmd::Text { file, values, join }) => (
@@ -239,11 +296,11 @@ pub fn report_exit(op: &str, v: &Value) -> u8 {
 
 /// Report an op error (`--json`: the `OpError` JSON on stdout; human: stderr) and map the exit code.
 fn fail(e: &OpError, json: bool) -> ExitCode {
+    let text = formatter(json).error_line(e);
     if json {
-        let text = serde_json::to_string(e).unwrap_or_default();
         let _ = writeln!(std::io::stdout().lock(), "{text}");
     } else {
-        let _ = writeln!(std::io::stderr().lock(), "{}", print::error_line(e));
+        let _ = writeln!(std::io::stderr().lock(), "{text}");
     }
     ExitCode::from(exit_code(e))
 }
@@ -261,5 +318,38 @@ pub fn exit_code(err: &OpError) -> u8 {
         3
     } else {
         1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    type Calls = Rc<RefCell<Vec<(String, Value)>>>;
+
+    struct Recorder(Calls);
+
+    impl EngineClient for Recorder {
+        fn call(&self, name: &str, params: Value) -> Result<Value, OpError> {
+            self.0.borrow_mut().push((name.to_owned(), params));
+            Ok(json!({}))
+        }
+    }
+
+    #[test]
+    fn rm_maps_to_artifact_delete() {
+        let calls: Calls = Rc::default();
+        let cli = Cli::parse_from(["mda", "artifact", "rm", "Templates/n.md", "--hash", "h"]);
+        let adapter = CliAdapter::new(Box::new(Recorder(calls.clone())), true);
+        assert!(adapter.execute(cli.command).is_some());
+        assert_eq!(
+            *calls.borrow(),
+            [(
+                "artifact.delete".to_owned(),
+                json!({"path": "Templates/n.md", "expectedHash": "h"})
+            )]
+        );
     }
 }

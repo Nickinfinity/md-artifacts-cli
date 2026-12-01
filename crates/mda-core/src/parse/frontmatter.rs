@@ -7,6 +7,7 @@ use regex::Regex;
 
 use super::text::{compile, js_lines, js_trim};
 use crate::model::Frontmatter;
+use crate::names;
 use crate::registry::ArtifactType;
 
 // `---x` closes too (no line-end anchor after the closing dashes) and `---\n---` is not a block:
@@ -33,7 +34,7 @@ pub(super) fn parse(content: &str, default: ArtifactType) -> Frontmatter {
         let Some((key, raw)) = split_kv(line) else {
             continue;
         };
-        if raw.is_empty() && (key == "tags" || key == "paths") {
+        if raw.is_empty() && (key == names::KEY_TAGS || key == names::KEY_PATHS) {
             // A YAML block list (`tags:` then `  - a` lines), as Obsidian's property editor writes
             // it; the TS parser reads inline arrays only (#56, deviation by #37).
             let mut items = Vec::new();
@@ -41,7 +42,7 @@ pub(super) fn parse(content: &str, default: ArtifactType) -> Frontmatter {
                 items.extend(item);
                 lines.next();
             }
-            if key == "tags" {
+            if key == names::KEY_TAGS {
                 fm.tags = Some(items);
             } else {
                 fm.paths = Some(items);
@@ -87,23 +88,23 @@ fn apply(fm: &mut Frontmatter, key: &str, raw: &str) {
     let text = || Some(raw.to_owned());
     match key {
         // Exact match only: `snippet` (wrong case) falls back to the directory type.
-        "artifactType" => {
+        names::KEY_ARTIFACT_TYPE => {
             if let Some(t) = ArtifactType::from_name(raw) {
                 fm.artifact_type = t;
             }
         }
-        "tags" => fm.tags = Some(inline_array(raw)),
-        "paths" => fm.paths = Some(inline_array(raw)),
-        "index" => fm.index = Some(raw == "true"),
-        "title" => fm.title = text(),
-        "description" => fm.description = text(),
-        "language" => fm.language = text(),
-        "env" => fm.env = text(),
-        "target" => fm.target = text(),
-        "extension" => fm.extension = text(),
-        "provider" => fm.provider = text(),
-        "model" => fm.model = text(),
-        "version" => fm.version = text(),
+        names::KEY_TAGS => fm.tags = Some(inline_array(raw)),
+        names::KEY_PATHS => fm.paths = Some(inline_array(raw)),
+        names::KEY_INDEX => fm.index = Some(raw == "true"),
+        names::KEY_TITLE => fm.title = text(),
+        names::KEY_DESCRIPTION => fm.description = text(),
+        names::KEY_LANGUAGE => fm.language = text(),
+        names::KEY_ENV => fm.env = text(),
+        names::KEY_TARGET => fm.target = text(),
+        names::KEY_EXTENSION => fm.extension = text(),
+        names::KEY_PROVIDER => fm.provider = text(),
+        names::KEY_MODEL => fm.model = text(),
+        names::KEY_VERSION => fm.version = text(),
         _ => {}
     }
 }

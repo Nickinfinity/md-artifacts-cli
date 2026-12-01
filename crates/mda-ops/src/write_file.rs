@@ -40,6 +40,20 @@ pub struct WriteFileRequest {
     pub expected_hash: Option<String>,
 }
 
+impl crate::command::OpMeta for WriteFileRequest {
+    const NAME: &'static str = "artifact.write_file";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::WorkspaceWrite;
+}
+
+impl crate::command::OpRun for WriteFileRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(write_file(cx.ctx, *self))
+    }
+}
+
 /// What `artifact.write_file` wrote: the workspace-relative path, the written bytes' hash, the
 /// render warnings and whether the bytes hold a terminal control (`has_terminal_control`).
 ///

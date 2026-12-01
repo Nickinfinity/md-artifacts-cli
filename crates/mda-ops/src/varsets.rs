@@ -240,3 +240,45 @@ fn label(heading: &str, p: &ParsedArtifact) -> String {
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| p.file_name.clone())
 }
+
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use serde_json::Value;
+
+/// Pattern: Command (metadata): `varsets.match`.
+impl OpMeta for MatchRequest {
+    const NAME: &'static str = "varsets.match";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+/// Pattern: Command (execution): `varsets.match` runs its handler unchanged.
+impl OpRun for MatchRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(match_(cx.ctx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `varsets.apply`.
+impl OpMeta for ApplyRequest {
+    const NAME: &'static str = "varsets.apply";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+/// Pattern: Command (execution): `varsets.apply` runs its handler unchanged.
+impl OpRun for ApplyRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(apply(cx.ctx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `varsets.save`.
+impl OpMeta for SaveRequest {
+    const NAME: &'static str = "varsets.save";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `varsets.save` runs its handler unchanged.
+impl OpRun for SaveRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(save(cx.ctx, *self))
+    }
+}

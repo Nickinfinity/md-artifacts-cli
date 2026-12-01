@@ -35,6 +35,20 @@ pub struct CreateRequest {
     pub model: ArtifactModel,
 }
 
+impl crate::command::OpMeta for CreateRequest {
+    const NAME: &'static str = "artifact.create";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::VaultWrite;
+}
+
+impl crate::command::OpRun for CreateRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(create(cx.ctx, *self))
+    }
+}
+
 /// `artifact.update` params: rewrite the file at `path` from `model`.
 ///
 /// # Examples
@@ -52,6 +66,20 @@ pub struct UpdateRequest {
     pub model: ArtifactModel,
 }
 
+impl crate::command::OpMeta for UpdateRequest {
+    const NAME: &'static str = "artifact.update";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::VaultWrite;
+}
+
+impl crate::command::OpRun for UpdateRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(update(cx.ctx, *self))
+    }
+}
+
 /// `artifact.patch` params: one in-place edit of the file at `path`.
 ///
 /// # Examples
@@ -67,6 +95,20 @@ pub struct PatchRequest {
     pub path: String,
     pub expected_hash: String,
     pub edit: PatchEdit,
+}
+
+impl crate::command::OpMeta for PatchRequest {
+    const NAME: &'static str = "artifact.patch";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::VaultWrite;
+}
+
+impl crate::command::OpRun for PatchRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(patch(cx.ctx, *self))
+    }
 }
 
 /// The edit a patch makes, tagged by `field`. `code` with no `block` targets the single body;
@@ -112,6 +154,20 @@ pub enum PatchEdit {
 pub struct DeleteRequest {
     pub path: String,
     pub expected_hash: String,
+}
+
+impl crate::command::OpMeta for DeleteRequest {
+    const NAME: &'static str = "artifact.delete";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::VaultWrite;
+}
+
+impl crate::command::OpRun for DeleteRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(delete(cx.ctx, *self))
+    }
 }
 
 /// A successful create/update/patch: the path and the hash of the bytes written.

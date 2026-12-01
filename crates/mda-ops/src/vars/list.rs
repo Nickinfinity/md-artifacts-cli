@@ -159,3 +159,32 @@ fn keep(mut f: VarsFile, q: &Query) -> Option<VarsFile> {
     f.subsets = filter_subsets(f.subsets, q);
     (!f.subsets.is_empty()).then_some(f)
 }
+
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use serde_json::Value;
+
+/// Pattern: Command (metadata): `vars.list`.
+impl OpMeta for ListRequest {
+    const NAME: &'static str = "vars.list";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+/// Pattern: Command (execution): `vars.list` runs its handler unchanged.
+impl OpRun for ListRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(list(cx.ctx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.search`.
+impl OpMeta for SearchRequest {
+    const NAME: &'static str = "vars.search";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+/// Pattern: Command (execution): `vars.search` runs its handler unchanged.
+impl OpRun for SearchRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(search(cx.ctx, *self))
+    }
+}

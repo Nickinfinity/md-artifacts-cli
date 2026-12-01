@@ -403,5 +403,34 @@ fn echo_path(mut e: OpError, sent: &str) -> OpError {
     e
 }
 
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use serde_json::Value;
+
+/// Pattern: Command (metadata): `index.plan`.
+impl OpMeta for PlanRequest {
+    const NAME: &'static str = "index.plan";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+/// Pattern: Command (execution): `index.plan` runs its handler unchanged.
+impl OpRun for PlanRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(plan(cx.ctx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `index.run`.
+impl OpMeta for RunRequest {
+    const NAME: &'static str = "index.run";
+    const CLASS: OpClass = OpClass::WorkspaceWrite;
+}
+
+/// Pattern: Command (execution): `index.run` runs its handler unchanged.
+impl OpRun for RunRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(run(cx.ctx, *self))
+    }
+}
+
 #[cfg(test)]
 mod tests;

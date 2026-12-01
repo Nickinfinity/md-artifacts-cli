@@ -7,6 +7,7 @@ use std::ops::Range;
 
 use crate::error::Refusal;
 use crate::model::PayloadKind;
+use crate::names;
 use crate::parse::DEFAULTS_INFO;
 use crate::parse::text::js_trim_end;
 use crate::parse::{
@@ -33,8 +34,8 @@ impl FmField {
     /// The frontmatter key.
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Title => "title",
-            Self::Description => "description",
+            Self::Title => names::KEY_TITLE,
+            Self::Description => names::KEY_DESCRIPTION,
         }
     }
 }

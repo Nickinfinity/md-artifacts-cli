@@ -22,6 +22,19 @@ use crate::leetcode_write::refuse_at;
 use crate::write_file::exists_actual;
 use crate::{Ctx, OpError, error};
 
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+
+impl OpMeta for WriteRequest {
+    const NAME: &'static str = "leetcode.write";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+impl OpRun for WriteRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(write(cx.ctx, *self))
+    }
+}
+
 /// `leetcode.write` params. `exercise` is the model (a `leetcode.read` response's `exercise` is taken
 /// verbatim; its `warnings`/`unimplementedKinds` are ignored, Q-71); `layout` the carrier, used as-is
 /// on create only.

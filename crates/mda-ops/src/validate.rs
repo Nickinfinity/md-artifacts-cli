@@ -226,3 +226,19 @@ fn issues_of(path: &str, bytes: &[u8]) -> Vec<Issue> {
     }
     v
 }
+
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use serde_json::Value;
+
+/// Pattern: Command (metadata): `vault.validate`.
+impl OpMeta for ValidateRequest {
+    const NAME: &'static str = "vault.validate";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+/// Pattern: Command (execution): `vault.validate` runs its handler unchanged.
+impl OpRun for ValidateRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(validate(cx.ctx, *self))
+    }
+}

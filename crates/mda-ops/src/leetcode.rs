@@ -8,6 +8,19 @@ use mda_vault::content_hash;
 use crate::artifact::{leetcode_path, locate, read_at};
 use crate::{Ctx, OpError, error};
 
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+
+impl OpMeta for ReadRequest {
+    const NAME: &'static str = "leetcode.read";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+impl OpRun for ReadRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(read(cx.ctx, *self))
+    }
+}
+
 /// `leetcode.read` params: a virtual path `LeetCode/<rel>.md`; `layout: true` adds the layout (Q-72).
 ///
 /// # Examples

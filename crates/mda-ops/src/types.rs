@@ -15,6 +15,41 @@ use crate::location::{
 use crate::vault::machine;
 use crate::{ArtifactType, Ctx, Format, OpError, TYPES};
 
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+
+impl OpMeta for ListTypesRequest {
+    const NAME: &'static str = "types.list";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+impl OpRun for ListTypesRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(list(cx.ctx, *self))
+    }
+}
+
+impl OpMeta for SetEnabledRequest {
+    const NAME: &'static str = "types.set_enabled";
+    const CLASS: OpClass = OpClass::Config;
+}
+
+impl OpRun for SetEnabledRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(set_enabled(cx.ctx, *self))
+    }
+}
+
+impl OpMeta for SetLocationRequest {
+    const NAME: &'static str = "types.set_location";
+    const CLASS: OpClass = OpClass::Config;
+}
+
+impl OpRun for SetLocationRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(set_location(cx.ctx, *self))
+    }
+}
+
 /// `types.list` request (no fields).
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]

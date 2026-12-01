@@ -52,6 +52,20 @@ pub struct PrefillRequest {
     pub file_name: Option<String>,
 }
 
+impl crate::command::OpMeta for PrefillRequest {
+    const NAME: &'static str = "artifact.prefill";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for PrefillRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(prefill(cx.ctx, *self))
+    }
+}
+
 /// `artifact.prefill`: build a create-form model from source text.
 ///
 /// # Examples

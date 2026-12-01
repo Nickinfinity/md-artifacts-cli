@@ -16,6 +16,19 @@ use crate::location::Resolved;
 use crate::write_file::exists_actual;
 use crate::{Ctx, OpError, error};
 
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+
+impl OpMeta for CreateRequest {
+    const NAME: &'static str = "leetcode.create";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+impl OpRun for CreateRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(create(cx.ctx, *self))
+    }
+}
+
 /// `leetcode.create` params.
 ///
 /// # Examples

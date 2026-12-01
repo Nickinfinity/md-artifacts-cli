@@ -3,11 +3,16 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-11-30): W2 of plan `refactoring-reformat` landed (MAC-34) — seam, behaviour-neutral**: every request implements
+> `OpMeta + OpRun`; `ops_list.rs` is a `CommandFactory` static (`typed()`, `OpSpec`, `dispatch_in` gone); CLI (`CliAdapter`) and serve
+> (`ServeAdapter` = `FrameCodec` + `RpcSession`) both run on `LoggingClient(InProcessClient)` → `GuardedExecutor(AllowAll)`; the five core
+> files that held key literals read `names.rs` (guard `mda-core/tests/no_key_literals.rs`); guards `mda/tests/op_classes.rs` (§7.1 classes,
+> formatter rows, deny-all sink) and `no_key_literals_cli.rs`; `system.ops` output unchanged (class internal until W3b).
 > **Status (2026-11-30): W1 of plan `refactoring-reformat` landed (MAC-33) — seam, behaviour-neutral**: `mda-core/src/names.rs`
 > (name catalogue + `prop_key`), `mda-ops/src/command/` (`OpMeta`/`OpRun` → `OpCommand`, `OpClass`, `ExecutionContext`, `respond`,
 > `CommandFactory`, `OpCatalog`), `executor/` (`CoreExecutor`, `GuardedExecutor`, `Policy`: `AllowAll`/`AllOf`/`AnyOf`), `client/`
 > (`EngineClient`, `LoggingClient`), `mda/src/debug/sink.rs` (`LogSink`), `cli/output/` (`OutputFormatter`), `serve/{codec,session}.rs`
-> (`FrameCodec`, `RpcSession`); built beside today's `dispatch` path, nothing wired yet (W2); protocol 2.6, engine 0.16.0.
+> (`FrameCodec`, `RpcSession`); built beside the `dispatch` path, wired in W2; protocol 2.6, engine 0.16.0.
 > **Status (2026-11-25): W8 of plan `type-locations-leetcode` done (MAC-31) — agent client trials**: cold `claude -p` sonnet
 > clients, given only the format spec, PROTOCOL and `--help`, recreate real exercises through `mda`; first run 81/118, after one
 > fix loop the minimum final set (all 22 project exercises, function regression, README probe, 11 variations, 3 other-leg) is
@@ -228,12 +233,12 @@ md-artifacts-cli/
 │   │       └── listing.rs     # per-type tree (`list_dir`); the bounded walk (`walk_md`: W5b, several starts W6)
 │   ├── mda-ops/               # THE command list — one typed request → response per operation
 │   │   └── src/
-│   │       ├── lib.rs         # PROTOCOL constant, re-exports (Ctx, OpSpec, OpError, dispatch, Root)
-│   │       ├── registry.rs    # Ctx, OpSpec, dispatch, the typed adapter
-│   │       ├── ops_list.rs    # THE registration list: one line per op
-│   │       ├── command/       # OpMeta + OpRun → OpCommand, OpClass, ExecutionContext, `respond`; factory.rs (CommandFactory), catalog.rs (OpCatalog) (W1; wired W2)
+│   │       ├── lib.rs         # PROTOCOL constant, re-exports (Ctx, OpError, dispatch, ops, CommandFactory, OpCatalog, EngineClient, Root)
+│   │       ├── registry.rs    # Ctx; the facades `ops()` (catalog rows) and `dispatch` (= LoggingClient(InProcessClient))
+│   │       ├── ops_list.rs    # THE registration list: a `static FACTORY: CommandFactory`, one `entry::<XRequest>(summary)` per op (W2)
+│   │       ├── command/       # OpMeta + OpRun → OpCommand, OpClass, ExecutionContext, `respond`; factory.rs (CommandFactory), catalog.rs (OpCatalog) (W1); every request struct implements OpMeta + OpRun next to its op fn (W2); `factory()`
 │   │       ├── executor/      # OpExecutor, Policy, Caller; direct.rs (CoreExecutor), guarded.rs (GuardedExecutor), policy.rs (AllowAll, AllOf, AnyOf) (W1)
-│   │       ├── client/        # EngineClient port; logging.rs (LoggingClient decorator: the op log lines) (W1)
+│   │       ├── client/        # EngineClient port; logging.rs (LoggingClient decorator: the op log lines) (W1); in_process.rs (InProcessClient: factory + GuardedExecutor; W2)
 │   │       ├── error.rs       # OpError { code, params } — the ONLY error shape clients see
 │   │       ├── artifact_write.rs · artifact_rewrite.rs  # create/update/patch/delete · the one rewrite path (`prepare`, `rewrite`)
 │   │       ├── artifact_rename.rs · rename_links.rs  # artifact.rename · index links to a path (warnings, `updateLinks`)
@@ -248,8 +253,8 @@ md-artifacts-cli/
 │   │   └── src/
 │   │       ├── main.rs        # 3 lines: `mda::cli::run()`
 │   │       ├── lib.rs         # pub mod cli · serve · debug
-│   │       ├── cli/           # clap derive, one enum per ops group (`artifact.rs`, `index.rs`, `vault.rs`, `vars.rs`, `varsets.rs`, `migrate.rs`; English table `english.rs`), `mda call`; human printer + --json; exit codes; output/ (OutputFormatter: HumanFormatter, JsonFormatter; W1)
-│   │       ├── serve/         # NDJSON JSON-RPC server: framing, handshake, dispatch via the op registry; codec.rs (FrameCodec), session.rs (RpcSession: AwaitingInit, Ready) (W1; wired W2)
+│   │       ├── cli/           # clap derive, one enum per ops group (`artifact.rs`, `index.rs`, `vault.rs`, `vars.rs`, `varsets.rs`, `migrate.rs`; English table `english.rs`), `mda call`; human printer + --json; exit codes; `CliAdapter` (argv → op + params → client stack → formatter; W2); output/ (OutputFormatter: HumanFormatter, JsonFormatter; W1)
+│   │       ├── serve/         # NDJSON JSON-RPC server: `ServeAdapter` = codec.rs (FrameCodec) + session.rs (RpcSession: AwaitingInit, Ready) over the client stack (W2)
 │   │       └── debug/         # the one logger (stderr or --log-file); sink.rs (LogSink port: StderrLogSink, FileLogSink; W1)
 │   ├── mda-tui/               # RESERVED — created by the TUI plan. ratatui/crossterm live only here
 │   └── mda-mcp/               # RESERVED — created by the MCP plan
@@ -278,8 +283,13 @@ panes, QuickPicks → the TUI (later). `src/types/constants.ts` → `registry.rs
 ### Ops are the API
 
 - Each op is `fn(ctx: &Ctx, req: XRequest) -> Result<XResponse, OpError>`, registered once under a
-  dotted name (`artifact.render`, `vars.var.add`). The registry is the single list consumed by the
-  CLI, `serve`, and later the TUI and MCP.
+  dotted name (`artifact.render`, `vars.var.add`). The request struct is the command: it implements
+  `OpMeta` (`NAME`, `CLASS`: `read` / `vault_write` / `workspace_write` / `config`) and `OpRun`
+  (`execute` = `respond(op_fn(cx.ctx, *self))`), and `ops_list.rs` registers it with
+  `entry::<XRequest>(summary)`. Every front-end reaches it through one stack:
+  `LoggingClient(InProcessClient)` → `CommandFactory::build` → `GuardedExecutor(Policy)` → `CoreExecutor`.
+  A new op needs its `OpMeta + OpRun`, an `ops_list.rs` entry, a §7.1-style class row in
+  `crates/mda/tests/op_classes.rs` and a `HumanFormatter` row, or the gate fails.
 - Request types use `#[serde(deny_unknown_fields)]`. Responses are plain data, never preformatted
   text.
 - **`serve` exposes the registry automatically**: a new op is reachable over JSON-RPC the moment
@@ -374,7 +384,9 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Configuration files | `mda-vault/src/config.rs` |
 | Vault validation, type-dir creation | `mda-vault/src/vault.rs` (`validate_vault`, `create_type_dir`) |
 | Session vault resolution | `mda-ops/src/vault.rs` (`resolve`) |
-| The operation list | `mda-ops/src/ops_list.rs` (registered through `registry.rs`) |
+| The operation list | `CommandFactory` (`mda-ops/src/ops_list.rs`); name + class from each request's `OpMeta` |
+| Access to ops (policy before execution) | `GuardedExecutor` (`mda-ops/src/executor/guarded.rs`) |
+| The op log lines | `LoggingClient` (`mda-ops/src/client/logging.rs`) |
 | Error codes | `mda-ops/src/error.rs` |
 | NDJSON framing | `mda/src/serve/` (shared with `mda-mcp` later) |
 | The wire protocol (methods, codes, transport) | `spec/PROTOCOL.md` (guarded by `crates/mda/tests/protocol_doc.rs`) |

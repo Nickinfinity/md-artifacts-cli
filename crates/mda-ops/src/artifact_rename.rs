@@ -41,6 +41,20 @@ pub struct RenameRequest {
     pub update_links: bool,
 }
 
+impl crate::command::OpMeta for RenameRequest {
+    const NAME: &'static str = "artifact.rename";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::VaultWrite;
+}
+
+impl crate::command::OpRun for RenameRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(rename(cx.ctx, *self))
+    }
+}
+
 /// One index rewritten by `updateLinks`: its vault path and the hash of its new bytes.
 ///
 /// # Examples

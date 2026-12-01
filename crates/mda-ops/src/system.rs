@@ -2,12 +2,25 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::command::catalog::OpCatalog;
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, factory, respond};
 use crate::{Ctx, OpError};
 
 /// `system.version` takes no params.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VersionRequest {}
+
+impl OpMeta for VersionRequest {
+    const NAME: &'static str = "system.version";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+impl OpRun for VersionRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(version(cx.ctx, *self))
+    }
+}
 
 /// The engine and protocol versions.
 #[derive(Serialize)]
@@ -20,6 +33,17 @@ pub struct VersionResponse {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ListOpsRequest {}
+
+impl OpMeta for ListOpsRequest {
+    const NAME: &'static str = "system.ops";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+impl OpRun for ListOpsRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
+        respond(list_ops(cx.ctx, *self))
+    }
+}
 
 /// Every registered op.
 #[derive(Serialize)]
@@ -49,7 +73,8 @@ pub fn version(_ctx: &Ctx, _req: VersionRequest) -> Result<VersionResponse, OpEr
     })
 }
 
-/// `system.ops`: every registered op, in registry order.
+/// `system.ops`: every registered op, in registry order. Reads [`OpCatalog`] but emits only name
+/// and summary: the class stays internal until the W3b format commit (D-14).
 ///
 /// # Examples
 ///
@@ -58,8 +83,9 @@ pub fn version(_ctx: &Ctx, _req: VersionRequest) -> Result<VersionResponse, OpEr
 /// assert_eq!(r.ops.len(), mda_ops::ops().len());
 /// ```
 pub fn list_ops(_ctx: &Ctx, _req: ListOpsRequest) -> Result<ListOpsResponse, OpError> {
-    let ops = crate::ops()
-        .iter()
+    let ops = OpCatalog::new(factory())
+        .list()
+        .into_iter()
         .map(|o| OpInfo {
             name: o.name.to_owned(),
             summary: o.summary.to_owned(),

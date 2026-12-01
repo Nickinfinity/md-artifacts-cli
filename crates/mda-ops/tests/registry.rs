@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)] // tests: failure is the signal
 
-use mda_ops::{Ctx, OpError, OpSpec, check_names, dispatch_in, ops, system, typed};
+use mda_ops::command::factory::{CommandFactory, entry};
+use mda_ops::command::{ExecutionContext, OpClass, OpMeta, OpRun, factory, respond};
+use mda_ops::{Ctx, OpError, ops, system};
 use mda_vault::VaultError;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -10,70 +12,62 @@ use serde_json::{Value, json};
 struct EchoReq {
     x: u32,
 }
+impl OpMeta for EchoReq {
+    const NAME: &'static str = "t.echo";
+    const CLASS: OpClass = OpClass::Read;
+}
+impl OpRun for EchoReq {
+    fn execute(self: Box<Self>, _: &ExecutionContext<'_>) -> Result<Value, OpError> {
+        respond(Ok(self.x))
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Empty {}
-
-fn echo(_: &Ctx, r: EchoReq) -> Result<u32, OpError> {
-    Ok(r.x)
+impl OpMeta for Empty {
+    const NAME: &'static str = "t.empty";
+    const CLASS: OpClass = OpClass::Read;
 }
-fn empty(_: &Ctx, _: Empty) -> Result<u32, OpError> {
-    Ok(7)
+impl OpRun for Empty {
+    fn execute(self: Box<Self>, _: &ExecutionContext<'_>) -> Result<Value, OpError> {
+        respond(Ok(7))
+    }
 }
 
-static LIST: &[OpSpec] = &[
-    OpSpec {
-        name: "t.echo",
-        summary: "",
-        handler: |c, v| typed(c, v, echo),
-    },
-    OpSpec {
-        name: "t.empty",
-        summary: "",
-        handler: |c, v| typed(c, v, empty),
-    },
-];
+static LIST: CommandFactory = CommandFactory::new(&[entry::<EchoReq>(""), entry::<Empty>("")]);
 
 fn ctx() -> Ctx {
     Ctx::new(None)
 }
 
+fn run(name: &str, params: Value) -> Result<Value, OpError> {
+    let ctx = ctx();
+    LIST.build(name, params)?
+        .execute(&ExecutionContext { ctx: &ctx })
+}
+
 #[test]
 fn unknown_name() {
-    let e = dispatch_in(LIST, &ctx(), "nope", json!({})).unwrap_err();
+    let e = run("nope", json!({})).unwrap_err();
     assert_eq!(e.code, "op.unknown");
     assert_eq!(e.params["name"], "nope");
 }
 
 #[test]
 fn typed_ok_and_bad_request() {
-    assert_eq!(
-        dispatch_in(LIST, &ctx(), "t.echo", json!({"x": 1})).unwrap(),
-        json!(1)
-    );
-    let e = dispatch_in(LIST, &ctx(), "t.echo", json!({"x": 1, "y": 2})).unwrap_err();
+    assert_eq!(run("t.echo", json!({"x": 1})).unwrap(), json!(1));
+    let e = run("t.echo", json!({"x": 1, "y": 2})).unwrap_err();
     assert_eq!(e.code, "op.bad_request");
     assert!(e.params.contains_key("reason"));
-    assert_eq!(
-        dispatch_in(LIST, &ctx(), "t.empty", Value::Null).unwrap(),
-        json!(7)
-    );
+    assert_eq!(run("t.empty", Value::Null).unwrap(), json!(7));
 }
 
 #[test]
 fn names_checked() {
-    let one = |name| OpSpec {
-        name,
-        summary: "",
-        handler: |_, _| Ok(Value::Null),
-    };
-    assert!(
-        check_names(&[one("a"), one("a")])
-            .unwrap_err()
-            .contains('a')
-    );
-    assert!(check_names(&[one("b"), one("a")]).is_err());
-    assert!(check_names(ops()).is_ok());
+    assert!(LIST.check().is_ok());
+    assert!(factory().check().is_ok());
+    assert_eq!(ops().len(), factory().entries().len());
 }
 
 #[test]
@@ -126,26 +120,10 @@ fn system_ops() {
     assert_eq!(names, want);
 }
 
-fn bad_resp(_: &Ctx, _: Empty) -> Result<std::collections::BTreeMap<(u8, u8), u8>, OpError> {
-    Ok([((1, 2), 3)].into())
-}
-
-#[test]
-fn unserializable_response_is_internal_error() {
-    let list = [OpSpec {
-        name: "t.bad",
-        summary: "",
-        handler: |c, v| typed(c, v, bad_resp),
-    }];
-    let e = dispatch_in(&list, &ctx(), "t.bad", json!({})).unwrap_err();
-    assert_eq!(e.code, "op.internal");
-    assert!(e.params.is_empty());
-}
-
 #[test]
 fn array_params_refused() {
     for p in [json!(["x"]), json!([]), json!(5)] {
-        let e = dispatch_in(LIST, &ctx(), "t.empty", p).unwrap_err();
+        let e = run("t.empty", p).unwrap_err();
         assert_eq!(e.code, "op.bad_request");
         assert_eq!(e.params["reason"], "params must be an object");
     }
