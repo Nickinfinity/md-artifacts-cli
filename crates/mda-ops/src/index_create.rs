@@ -42,10 +42,10 @@ pub struct CreateIndexRequest {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, index_create};
+/// use mda_ops::{testing::Fixture, index_create};
 /// let req: index_create::CreateIndexRequest = serde_json::from_value(serde_json::json!(
 ///     {"type": "Template", "dir": "Templates", "paths": []})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| index_create::create(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| index_create::create(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn create(
     cx: &ExecutionContext<'_>,

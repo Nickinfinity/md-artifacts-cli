@@ -141,8 +141,8 @@ pub fn check_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<(), S
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Ctx;
     use crate::command::{ExecutionContext, respond};
+    use crate::testing::Fixture;
 
     #[derive(serde::Deserialize)]
     struct Echo {
@@ -165,20 +165,8 @@ mod tests {
     fn builds_and_executes() {
         let cmd = F.build("t.echo", json!({"x": "1"})).unwrap();
         assert_eq!((cmd.name(), cmd.class()), ("t.echo", OpClass::Read));
-        let ctx = Ctx::new(None);
-        let (s, sv) = (
-            crate::session::Session::from_ctx(&ctx),
-            crate::services::Services::for_ctx(&ctx),
-        );
-        assert_eq!(
-            cmd.execute(&ExecutionContext {
-                ctx: &ctx,
-                session: &s,
-                services: &sv
-            })
-            .unwrap(),
-            "1"
-        );
+        let fx = Fixture::new(None);
+        assert_eq!(fx.with(|cx| cmd.execute(cx)).unwrap(), "1");
         assert!(F.build("t.echo", Value::Null).is_ok());
     }
 

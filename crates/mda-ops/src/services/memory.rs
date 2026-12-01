@@ -13,7 +13,11 @@ use mda_core::ports::{
 use crate::Root;
 use crate::services::{FileSinkFactory, StoreFactory};
 #[cfg(test)]
-use crate::{Ctx, command::ExecutionContext, services::Services, session::Session};
+use crate::{
+    command::ExecutionContext,
+    services::Services,
+    session::{Session, SessionState},
+};
 
 /// Hands out one `MemoryArtifactStore` per root (the same one every time), so a test seeds a root
 /// and the op reads it. Pattern: Abstract Factory (test double).
@@ -78,7 +82,7 @@ impl FileSinkFactory for MemoryStoreFactory {
 }
 
 /// Test support: an `ExecutionContext` whose stores are in memory (W4c0), so a hub that still read
-/// the filesystem through `Ctx` answers `NotFound`.
+/// the filesystem answers `NotFound`.
 /// Run `f` with a vault R (a real empty temp dir) whose store is the seeded memory store.
 #[cfg(test)]
 pub(crate) fn run<T>(
@@ -92,11 +96,15 @@ pub(crate) fn run<T>(
     let store = factory.seed(&root);
     let sinks = MemoryStoreFactory::default();
     let services = Services::new(Box::new(factory), Box::new(sinks), None);
-    let ctx = Ctx::new(Some(root));
-    let session = Session::from_ctx(&ctx);
+    let session = Session::new(
+        SessionState::ActiveVault {
+            root,
+            source: crate::Source::Flag,
+        },
+        None,
+    );
     let out = f(
         &ExecutionContext {
-            ctx: &ctx,
             session: &session,
             services: &services,
         },

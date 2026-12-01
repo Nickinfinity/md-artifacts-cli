@@ -72,10 +72,10 @@ impl crate::command::OpRun for PrefillRequest {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, prefill};
+/// use mda_ops::{testing::Fixture, prefill};
 /// let req: prefill::PrefillRequest = serde_json::from_value(serde_json::json!(
 ///     {"source": "selection", "type": "Snippet", "text": "x"})).unwrap();
-/// assert!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| prefill::prefill(cx, req)).is_ok());
+/// assert!(Fixture::new(None).with(|cx| prefill::prefill(cx, req)).is_ok());
 /// ```
 pub fn prefill(cx: &ExecutionContext<'_>, req: PrefillRequest) -> Result<ArtifactModel, OpError> {
     let _ = cx; // pure: no vault, no I/O
@@ -137,7 +137,7 @@ pub fn prefill(cx: &ExecutionContext<'_>, req: PrefillRequest) -> Result<Artifac
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Ctx;
+    use crate::testing::Fixture;
 
     #[test]
     fn prefill_source_is_lowercase() {
@@ -154,13 +154,13 @@ mod tests {
             file_name: None,
         };
         assert!(
-            crate::command::with_ctx(&Ctx::new(None), |cx| prefill(cx, req(MAX_PREFILL_BYTES)))
+            Fixture::new(None)
+                .with(|cx| prefill(cx, req(MAX_PREFILL_BYTES)))
                 .is_ok()
         );
-        let e = crate::command::with_ctx(&Ctx::new(None), |cx| {
-            prefill(cx, req(MAX_PREFILL_BYTES + 1))
-        })
-        .unwrap_err();
+        let e = Fixture::new(None)
+            .with(|cx| prefill(cx, req(MAX_PREFILL_BYTES + 1)))
+            .unwrap_err();
         assert_eq!(e.code, error::FILE_TOO_LARGE);
     }
 }

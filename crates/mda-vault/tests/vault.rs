@@ -7,8 +7,10 @@ use std::path::PathBuf;
 
 use mda_vault::adapters::VaultCheck;
 #[cfg(unix)]
-use mda_vault::{DirState, dir_state};
-use mda_vault::{Root, VaultError, create_type_dir};
+mod fs_helpers;
+use fs_helpers::{create_type_dir, dir_state};
+use mda_vault::DirState;
+use mda_vault::{Root, VaultError};
 
 /// Fresh temp dir, removed on drop (std only).
 struct Tmp(PathBuf);

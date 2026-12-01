@@ -126,12 +126,11 @@ mod tests {
     use super::*;
     use std::fs;
 
-    use crate::Ctx;
-    use crate::command::with_ctx;
+    use crate::testing::Fixture;
 
     /// Run `f` on a bridge `ExecutionContext` (the walk reads `cx.services`, not the session).
     fn on_fs<R>(f: impl FnOnce(&ExecutionContext<'_>) -> R) -> R {
-        with_ctx(&Ctx::new(None), f)
+        Fixture::new(None).with(f)
     }
 
     fn vault(name: &str) -> (std::path::PathBuf, Root) {

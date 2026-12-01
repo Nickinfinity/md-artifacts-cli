@@ -6,12 +6,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use mda_ops::validate::{ValidateRequest, ValidateResponse, validate};
-use mda_ops::{Ctx, OpError, Root};
+use mda_ops::{OpError, Root, testing::Fixture};
 
 const MARKER: &str = "SECRET-MARKER-5512";
 const FM: &str = "---\nartifactType: Variables\ntitle: T\n---\n";
 
-fn vault(name: &str) -> (PathBuf, Ctx) {
+fn vault(name: &str) -> (PathBuf, Fixture) {
     let d = std::env::temp_dir().join(format!("mda-validate-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(d.join("vault/Variables")).unwrap();
@@ -19,12 +19,12 @@ fn vault(name: &str) -> (PathBuf, Ctx) {
     fs::create_dir_all(d.join("vault/Commands")).unwrap();
     fs::create_dir_all(d.join("outside")).unwrap();
     let d = d.canonicalize().unwrap();
-    let ctx = Ctx::new(Some(Root::new(&d.join("vault")).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&d.join("vault")).unwrap()));
     (d, ctx)
 }
 
-fn run(ctx: &Ctx) -> ValidateResponse {
-    mda_ops::command::with_ctx(ctx, |cx| validate(cx, ValidateRequest {})).unwrap()
+fn run(ctx: &Fixture) -> ValidateResponse {
+    ctx.with(|cx| validate(cx, ValidateRequest {})).unwrap()
 }
 
 fn assert_no_abs(r: &ValidateResponse, base: &Path) {
@@ -48,7 +48,7 @@ fn codes(r: &ValidateResponse, path: &str) -> Vec<&'static str> {
 #[cfg(unix)]
 #[test]
 fn fifo_is_an_error_entry_and_returns() {
-    let (d, ctx) = vault("fifo");
+    let (d, _ctx) = vault("fifo");
     let fifo = d.join("vault/Snippets/p.md");
     assert!(
         std::process::Command::new("mkfifo")
@@ -58,7 +58,12 @@ fn fifo_is_an_error_entry_and_returns() {
             .success()
     );
     let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || tx.send(run(&ctx)).unwrap());
+    // `Fixture` holds non-`Send` services: build it on the worker thread.
+    let root = d.join("vault");
+    std::thread::spawn(move || {
+        tx.send(run(&Fixture::new(Some(Root::new(&root).unwrap()))))
+            .unwrap()
+    });
     let r = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
     assert_eq!(codes(&r, "Snippets/p.md"), ["file.not_regular"]);
     assert_eq!((r.files, r.errors), (1, 1));
@@ -99,8 +104,7 @@ fn deep_chain_refuses_the_call() {
     }
     fs::create_dir_all(&p).unwrap();
     fs::write(p.join("x.md"), "x").unwrap();
-    let e: OpError =
-        mda_ops::command::with_ctx(&ctx, |cx| validate(cx, ValidateRequest {})).unwrap_err();
+    let e: OpError = ctx.with(|cx| validate(cx, ValidateRequest {})).unwrap_err();
     assert_eq!(e.code, "walk.limit");
     assert_eq!(e.params["limit"], "depth");
 }

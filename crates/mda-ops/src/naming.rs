@@ -69,9 +69,9 @@ pub struct CheckResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, command::with_ctx, naming::{check, CheckRequest}};
+/// use mda_ops::{testing::Fixture, naming::{check, CheckRequest}};
 /// let req: CheckRequest = serde_json::from_value(serde_json::json!({"type": "Snippet"})).unwrap();
-/// let _ = with_ctx(&Ctx::new(None), |cx| check(cx, req));
+/// let _ = Fixture::new(None).with(|cx| check(cx, req));
 /// ```
 pub fn check(_cx: &ExecutionContext<'_>, req: CheckRequest) -> Result<CheckResponse, OpError> {
     let file_name = match req.file_name {
@@ -139,9 +139,9 @@ pub struct OutputResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, naming::{output, OutputRequest}};
+/// use mda_ops::{testing::Fixture, naming::{output, OutputRequest}};
 /// let req: OutputRequest = serde_json::from_value(serde_json::json!({"path": "Templates/a.md"})).unwrap();
-/// assert!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| output(cx, req)).is_err());
+/// assert!(Fixture::new(None).with(|cx| output(cx, req)).is_err());
 /// ```
 pub fn output(cx: &ExecutionContext<'_>, req: OutputRequest) -> Result<OutputResponse, OpError> {
     let p = load_at(cx, &locate_generic(cx, &req.path)?)?.artifact;

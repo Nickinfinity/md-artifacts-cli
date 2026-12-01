@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 use mda_core::hash::ContentHash;
 use mda_core::ports::{ConfigScope, ConfigStore, FileWriter, StoreError};
 
+use crate::Root;
 use crate::adapters::{ByteLimits, Containment, FsFileWriter};
 use crate::config::{MACHINE_FILE, MAX_CONFIG_BYTES, VAULT_FILE};
-use crate::{Root, contain};
 
 /// Reads and writes `<config dir>/config.toml` and `<vault>/.mda/config.toml`. Pattern: Adapter
 /// (port `ConfigStore` on the filesystem). A scope with no location configured is `NotFound`.
@@ -149,7 +149,7 @@ impl ConfigStore for FsConfigStore {
 /// Does `<root>/.mda` exist as a directory? Missing → false; a file → `NotDir`; an escaping
 /// symlink → `OutsideRoot`. Checked before any vault-file I/O.
 fn mda_dir_exists(at: &Containment) -> Result<bool, StoreError> {
-    let dir = contain(at.root(), Path::new(".mda"))?;
+    let dir = at.resolve(Path::new(".mda"))?;
     match std::fs::metadata(&dir) {
         Ok(m) if m.is_dir() => Ok(true),
         Ok(_) => Err(StoreError::NotDir { path: dir }),

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use mda_ops::artifact_write::{CreateRequest, create};
 use mda_ops::write_file::{WriteFileRequest, write_file};
-use mda_ops::{Ctx, OpError, Root};
+use mda_ops::{OpError, Root, testing::Fixture};
 use serde_json::json;
 
 const COMPONENT: &str = "---\nartifactType: Template\ntitle: Button\nextension: tsx\n---\n\n```tsx\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: Widget\n```\n";
@@ -17,7 +17,7 @@ const COMPONENT: &str = "---\nartifactType: Template\ntitle: Button\nextension: 
 struct Env {
     vault: PathBuf,
     ws: PathBuf,
-    ctx: Ctx,
+    ctx: Fixture,
 }
 
 fn tmp(name: &str, kind: &str) -> PathBuf {
@@ -31,7 +31,7 @@ fn env(name: &str) -> Env {
     let vault = tmp(name, "vault");
     fs::create_dir_all(vault.join("Templates")).unwrap();
     fs::write(vault.join("Templates/component.md"), COMPONENT).unwrap();
-    let ctx = Ctx::new(Some(Root::new(&vault).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&vault).unwrap()));
     Env {
         vault,
         ws: tmp(name, "ws"),
@@ -59,7 +59,8 @@ impl Env {
         serde_json::from_value(v).unwrap()
     }
     fn run(&self, dest: &str, extra: serde_json::Value) -> Result<(), OpError> {
-        mda_ops::command::with_ctx(&self.ctx, |cx| write_file(cx, self.req(dest, extra)))
+        self.ctx
+            .with(|cx| write_file(cx, self.req(dest, extra)))
             .map(|_| ())
     }
     /// No error may carry a machine path (either canonical root).
@@ -101,7 +102,7 @@ fn file_symlink_out_is_refused_and_secret_unchanged() {
     fs::write(out.join("secret"), "s3cret").unwrap();
     fs::create_dir_all(e.ws.join("out")).unwrap();
     link(&out.join("secret"), &e.ws.join("out/Button.tsx"));
-    let hash = mda_vault::content_hash(b"s3cret");
+    let hash = content_hash(b"s3cret");
     let err = e.run("out", json!({"expectedHash": hash})).unwrap_err();
     assert_eq!(err.code, "path.outside_root");
     e.assert_no_abs(&err);
@@ -114,7 +115,7 @@ fn workspace_equal_to_vault_root_writes_inside_it() {
     let req: WriteFileRequest = serde_json::from_value(json!({"path": "Templates/component.md",
         "workspaceRoot": e.vault.display().to_string(), "destDir": "gen"}))
     .unwrap();
-    let r = mda_ops::command::with_ctx(&e.ctx, |cx| write_file(cx, req)).unwrap();
+    let r = e.ctx.with(|cx| write_file(cx, req)).unwrap();
     assert_eq!(r.path, "gen/Button.tsx");
     assert_eq!(
         fs::read_to_string(e.vault.join("gen/Button.tsx")).unwrap(),
@@ -133,7 +134,7 @@ fn render_limit_creates_nothing() {
     .unwrap();
     let mut req = e.req("out", json!({}));
     req.path = "Templates/big.md".into();
-    let err = mda_ops::command::with_ctx(&e.ctx, |cx| write_file(cx, req)).unwrap_err();
+    let err = e.ctx.with(|cx| write_file(cx, req)).unwrap_err();
     assert_eq!(err.code, "render.limit");
     e.assert_no_abs(&err);
     assert_eq!(fs::read_dir(&e.ws).unwrap().count(), 0, "nothing created");
@@ -147,7 +148,7 @@ fn exists_carries_actual_hash() {
     let err = e.run("out", json!({})).unwrap_err();
     assert_eq!(err.code, "file.exists");
     assert_eq!(err.params["path"], "out/Button.tsx");
-    assert_eq!(err.params["actual"], mda_vault::content_hash(b"old\n"));
+    assert_eq!(err.params["actual"], content_hash(b"old\n"));
     e.assert_no_abs(&err);
     assert_eq!(
         fs::read_to_string(e.ws.join("out/Button.tsx")).unwrap(),
@@ -177,12 +178,9 @@ fn artifact_create_over_existing_carries_actual_too() {
     let req: CreateRequest = serde_json::from_value(json!({"path": "Templates/component.md",
         "model": {"artifactType": "Template", "title": "x", "blocks": [{"code": "y"}]}}))
     .unwrap();
-    let err = mda_ops::command::with_ctx(&e.ctx, |cx| create(cx, req)).unwrap_err();
+    let err = e.ctx.with(|cx| create(cx, req)).unwrap_err();
     assert_eq!(err.code, "file.exists");
-    assert_eq!(
-        err.params["actual"],
-        mda_vault::content_hash(COMPONENT.as_bytes())
-    );
+    assert_eq!(err.params["actual"], content_hash(COMPONENT.as_bytes()));
 }
 
 #[test]
@@ -197,4 +195,8 @@ fn errors_carry_no_machine_path() {
         assert_eq!(err.code, code);
         e.assert_no_abs(&err);
     }
+}
+
+fn content_hash(bytes: &[u8]) -> String {
+    mda_core::hash::ContentHash::of(bytes).as_str().to_owned()
 }

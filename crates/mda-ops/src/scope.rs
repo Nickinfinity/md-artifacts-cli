@@ -38,16 +38,16 @@ pub(crate) fn scope(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Ctx;
+    use crate::testing::Fixture;
 
     #[test]
     fn scope_visits_every_fixture_file() {
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../mda/tests/fixtures/vault");
-        let ctx = Ctx::new(Some(
+        let ctx = Fixture::new(Some(
             mda_vault::Root::new(std::path::Path::new(root)).unwrap(),
         ));
         let mut n = 0;
-        crate::command::with_ctx(&ctx, |cx| scope(cx, |_, _| n += 1)).unwrap();
+        ctx.with(|cx| scope(cx, |_, _| n += 1)).unwrap();
         assert_eq!(n, 26);
     }
 

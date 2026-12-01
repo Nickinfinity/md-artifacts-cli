@@ -7,9 +7,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use mda_ops::artifact::{ReadRequest, read};
-use mda_ops::{Ctx, Root};
+use mda_ops::{Root, testing::Fixture};
 
-fn vault(files: &[(&str, &str)]) -> (PathBuf, Ctx) {
+fn vault(files: &[(&str, &str)]) -> (PathBuf, Fixture) {
     let d = std::env::temp_dir().join(format!("mda-defaults-fence-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(d.join(".obsidian")).unwrap();
@@ -19,7 +19,7 @@ fn vault(files: &[(&str, &str)]) -> (PathBuf, Ctx) {
         fs::write(p, text).unwrap();
     }
     let d = d.canonicalize().unwrap();
-    let ctx = Ctx::new(Some(Root::new(&d).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&d).unwrap()));
     (d, ctx)
 }
 
@@ -40,7 +40,8 @@ fn only_yaml_vks_supplies_defaults() {
         ("Snippets/compose.md", COMPOSE),
     ]);
     let vars = |p: &str| {
-        let r = mda_ops::command::with_ctx(&ctx, |cx| read(cx, ReadRequest { path: p.into() }))
+        let r = ctx
+            .with(|cx| read(cx, ReadRequest { path: p.into() }))
             .unwrap();
         serde_json::to_value(&r.artifact.vars).unwrap()
     };
@@ -50,15 +51,16 @@ fn only_yaml_vks_supplies_defaults() {
     assert_eq!(vars("Snippets/tagged.md"), x);
     assert_eq!(vars("Snippets/old.md"), empty);
     assert_eq!(vars("Snippets/untagged.md"), empty);
-    let compose = mda_ops::command::with_ctx(&ctx, |cx| {
-        read(
-            cx,
-            ReadRequest {
-                path: "Snippets/compose.md".into(),
-            },
-        )
-    })
-    .unwrap();
+    let compose = ctx
+        .with(|cx| {
+            read(
+                cx,
+                ReadRequest {
+                    path: "Snippets/compose.md".into(),
+                },
+            )
+        })
+        .unwrap();
     assert!(compose.artifact.code.starts_with("services:"));
 
     let _ = fs::remove_dir_all(d);

@@ -12,7 +12,7 @@ mod common;
 use std::io::Cursor;
 
 use mda::serve::{self, MAX_LINE_BYTES};
-use mda_ops::Ctx;
+use mda_ops::testing::Fixture;
 use serde_json::{Value, json};
 
 const INIT: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":"3.0"}}"#;
@@ -20,7 +20,12 @@ const OPS: &str = r#"{"jsonrpc":"2.0","id":7,"method":"system.ops"}"#;
 
 fn session(input: &[u8]) -> Vec<Value> {
     let mut out = Vec::new();
-    serve::run(&Ctx::new(None), Cursor::new(input.to_vec()), &mut out).expect("run ok");
+    serve::run_with(
+        &Fixture::new(None).serve_client(),
+        Cursor::new(input.to_vec()),
+        &mut out,
+    )
+    .expect("run ok");
     common::json_lines(&out)
 }
 
@@ -51,11 +56,10 @@ fn initialize_answers_protocol_and_engine() {
     assert_eq!(out.len(), 1);
     assert_eq!(out[0]["id"], 1);
     assert_eq!(out[0]["result"]["protocol"], "3.0");
-    let engine = mda_ops::command::with_ctx(&Ctx::new(None), |cx| {
-        mda_ops::system::version(cx, mda_ops::system::VersionRequest {})
-    })
-    .unwrap()
-    .engine;
+    let engine = Fixture::new(None)
+        .with(|cx| mda_ops::system::version(cx, mda_ops::system::VersionRequest {}))
+        .unwrap()
+        .engine;
     assert_eq!(out[0]["result"]["engine"], engine);
     assert_eq!(out[0]["result"]["types"][0]["dir"], "Snippets");
     assert_eq!(out[0]["result"]["types"].as_array().unwrap().len(), 7);

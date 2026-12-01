@@ -11,11 +11,7 @@ pub use framing::MAX_LINE_BYTES;
 use std::io::{BufRead, Write};
 
 use codec::{Frame, FrameCodec};
-use mda_ops::Ctx;
 use mda_ops::client::EngineClient;
-use mda_ops::client::in_process::InProcessClient;
-use mda_ops::client::logging::LoggingClient;
-use mda_ops::executor::{Caller, FrontEnd};
 use session::RpcSession;
 
 /// Pattern: Adapter (stdio NDJSON frames to the engine client port: `FrameCodec` reads and writes
@@ -71,34 +67,14 @@ impl<'a> ServeAdapter<'a> {
     }
 }
 
-/// Serve requests read from `input`, writing one response line per request to `out`, until EOF.
-///
-/// # Examples
-///
-/// ```
-/// let ctx = mda_ops::Ctx::new(None);
-/// let mut out = Vec::new();
-/// let input = b"{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocol\":\"3.0\"}}\n";
-/// mda::serve::run(&ctx, &input[..], &mut out).unwrap();
-/// assert!(String::from_utf8(out).unwrap().contains("\"protocol\":\"3.0\""));
-/// ```
-pub fn run(ctx: &Ctx, input: impl BufRead, out: impl Write) -> std::io::Result<()> {
-    let caller = Caller {
-        front: FrontEnd::Serve,
-        allow_write: true,
-    };
-    let client = LoggingClient::new(Box::new(InProcessClient::new(ctx, caller)));
-    ServeAdapter::new(&client).run(input, out)
-}
-
 /// Serve over an already-built client (the composition root's), until EOF.
 ///
 /// # Examples
 ///
 /// ```
-/// let ctx = mda_ops::Ctx::new(None);
+/// let fx = mda_ops::testing::Fixture::new(None);
 /// let caller = mda_ops::executor::Caller { front: mda_ops::executor::FrontEnd::Serve, allow_write: true };
-/// let c = mda_ops::client::in_process::InProcessClient::new(&ctx, caller);
+/// let c = fx.client(caller);
 /// let mut out = Vec::new();
 /// let input = b"{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocol\":\"3.0\"}}\n";
 /// mda::serve::run_with(&c, &input[..], &mut out).unwrap();

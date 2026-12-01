@@ -20,9 +20,8 @@ use crate::command::{ExecutionContext, OpCommand};
 ///         respond(Ok("pong"))
 ///     }
 /// }
-/// let ctx = mda_ops::Ctx::new(None);
-/// let (s, sv) = (mda_ops::session::Session::from_ctx(&ctx), mda_ops::services::Services::for_ctx(&ctx));
-/// let v = CoreExecutor.run(&ExecutionContext { ctx: &ctx, session: &s, services: &sv }, Box::new(Ping)).unwrap();
+/// let fx = mda_ops::testing::Fixture::new(None);
+/// let v = fx.with(|cx| CoreExecutor.run(cx, Box::new(Ping))).unwrap();
 /// assert_eq!(v, "pong");
 /// ```
 #[derive(Debug, Clone, Copy, Default)]

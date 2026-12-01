@@ -79,8 +79,8 @@ pub struct ValidateResponse {
 /// # Examples
 ///
 /// ```
-/// let ctx = mda_ops::Ctx::new(None);
-/// assert!(mda_ops::command::with_ctx(&ctx, |cx| mda_ops::validate::validate(cx, Default::default())).is_err());
+/// let ctx = mda_ops::testing::Fixture::new(None);
+/// assert!(ctx.with(|cx| mda_ops::validate::validate(cx, Default::default())).is_err());
 /// ```
 pub fn validate(
     cx: &ExecutionContext<'_>,

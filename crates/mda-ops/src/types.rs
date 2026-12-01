@@ -103,8 +103,8 @@ pub struct SetEnabledResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, types::{list, ListTypesRequest}};
-/// let e = mda_ops::command::with_ctx(&Ctx::new(None), |cx| list(cx, ListTypesRequest {})).unwrap_err();
+/// use mda_ops::{testing::Fixture, types::{list, ListTypesRequest}};
+/// let e = Fixture::new(None).with(|cx| list(cx, ListTypesRequest {})).unwrap_err();
 /// assert_eq!(e.code, "vault.not_selected");
 /// ```
 pub fn list(cx: &ExecutionContext<'_>, req: ListTypesRequest) -> Result<Vec<TypeRow>, OpError> {
@@ -159,9 +159,9 @@ fn row(cx: &ExecutionContext<'_>, t: &TypeInfo) -> Result<TypeRow, OpError> {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{ArtifactType, Ctx, types::{set_enabled, SetEnabledRequest}};
+/// use mda_ops::{ArtifactType, testing::Fixture, types::{set_enabled, SetEnabledRequest}};
 /// let req = SetEnabledRequest { artifact_type: ArtifactType::Command, enabled: true };
-/// let e = mda_ops::command::with_ctx(&Ctx::new(None), |cx| set_enabled(cx, req)).unwrap_err();
+/// let e = Fixture::new(None).with(|cx| set_enabled(cx, req)).unwrap_err();
 /// assert_eq!(e.code, "vault.not_selected");
 /// ```
 pub fn set_enabled(
@@ -213,9 +213,9 @@ pub struct SetLocationResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{ArtifactType, Ctx, types::{set_location, SetLocationRequest}};
+/// use mda_ops::{ArtifactType, testing::Fixture, types::{set_location, SetLocationRequest}};
 /// let req = SetLocationRequest { artifact_type: ArtifactType::Snippet, vault: None, dir: None, root: None };
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| set_location(cx, req)).unwrap_err().code, "config.invalid");
+/// assert_eq!(Fixture::new(None).with(|cx| set_location(cx, req)).unwrap_err().code, "config.invalid");
 /// ```
 pub fn set_location(
     cx: &ExecutionContext<'_>,
@@ -289,9 +289,9 @@ pub(crate) fn create_type_dir(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Root;
     use crate::services::{Services, StoreFactory, memory::MemoryStoreFactory};
-    use crate::session::Session;
-    use crate::{Ctx, Root};
+    use crate::session::{Session, SessionState};
     use mda_core::ports::ConfigScope;
 
     /// `types.list` reads the vault file through the services' `ConfigStore`, not the disk.
@@ -314,10 +314,14 @@ mod tests {
             Box::new(MemoryStoreFactory::default()),
             None,
         );
-        let ctx = Ctx::new(Some(root));
-        let session = Session::from_ctx(&ctx);
+        let session = Session::new(
+            SessionState::ActiveVault {
+                root,
+                source: crate::Source::Flag,
+            },
+            None,
+        );
         let cx = ExecutionContext {
-            ctx: &ctx,
             session: &session,
             services: &services,
         };

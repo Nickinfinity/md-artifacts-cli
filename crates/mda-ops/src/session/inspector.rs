@@ -2,9 +2,11 @@
 
 use std::path::Path;
 
+use mda_core::ports::ArtifactReader;
 use mda_core::registry::TYPES;
 use mda_vault::adapters::VaultCheck;
-use mda_vault::{DirState, VaultError, dir_state};
+use mda_vault::adapters::{Containment, FsArtifactStore};
+use mda_vault::{DirState, VaultError};
 
 use crate::error::{ErrorTranslator, shown};
 use crate::vault::{DirRow, InspectResponse};
@@ -38,12 +40,14 @@ impl VaultInspector {
             ),
             Err(e) => return Err(ErrorTranslator.rootless(e)),
         };
+        // The folder is arbitrary (not yet a session vault), so the filesystem store is the reader.
+        let store = FsArtifactStore::new(Containment::new(root.clone()));
         let dirs: Vec<DirRow> = TYPES
             .iter()
             .map(|t| DirRow {
                 artifact_type: t.artifact_type,
                 dir: t.dir,
-                state: dir_state(&root, t.dir),
+                state: store.dir_state(Path::new(t.dir)),
             })
             .collect();
         let missing_defaults = TYPES

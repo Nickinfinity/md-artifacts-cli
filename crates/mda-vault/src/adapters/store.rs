@@ -61,9 +61,33 @@ impl ArtifactReader for FsArtifactStore {
     }
 
     fn list(&self, rel: &Path) -> Result<DirListing, StoreError> {
-        crate::list_dir(self.at.root(), rel)
+        let abs = self.at.resolve(rel)?;
+        log::debug!("list {}", abs.display());
+        let meta = fs::metadata(&abs).map_err(|e| io_err(&abs, &e))?;
+        if !meta.is_dir() {
+            return Err(StoreError::NotFound { path: abs });
+        }
+        let mut out = DirListing::default();
+        for entry in fs::read_dir(&abs).map_err(|e| io_err(&abs, &e))? {
+            let entry = entry.map_err(|e| io_err(&abs, &e))?;
+            // ponytail: names travel as strings; non-UTF-8 skipped — carry bytes if a client needs them
+            let Ok(name) = entry.file_name().into_string() else {
+                continue;
+            };
+            // Error (dangling link) counts as not-a-dir, so a `.md` link still lists as a file.
+            if fs::metadata(entry.path()).is_ok_and(|m| m.is_dir()) {
+                out.dirs.push(name);
+            } else if name.ends_with(".md") {
+                out.files.push(name);
+            }
+        }
+        sort_names(&mut out.dirs, |n| n);
+        sort_names(&mut out.files, |n| n);
+        Ok(out)
     }
 
+    /// The state of the directory `rel` at any depth: `Containment` anchors on the nearest
+    /// existing ancestor, so a dir under a missing parent is `Missing`.
     fn dir_state(&self, rel: &Path) -> DirState {
         let Ok(full) = self.at.resolve(rel) else {
             return DirState::Blocked;
@@ -75,6 +99,11 @@ impl ArtifactReader for FsArtifactStore {
             _ => DirState::Blocked,
         }
     }
+}
+
+/// Case-insensitive order with the exact name as tiebreak (Q-F).
+pub(crate) fn sort_names<T>(v: &mut [T], name: impl Fn(&T) -> &str) {
+    v.sort_by_cached_key(|t| (name(t).to_lowercase(), name(t).to_owned()));
 }
 
 impl FileWriter for FsArtifactStore {
@@ -258,5 +287,17 @@ mod hostile {
         assert!(matches!(r, Err(StoreError::OutsideRoot { .. })));
         assert!(!d.join("outside/x.md").exists());
         assert_eq!(fs::read_dir(d.join("outside")).unwrap().count(), 0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sort_names;
+
+    #[test]
+    fn sort_is_lowercase_then_exact() {
+        let mut v = vec!["b".to_string(), "a".into(), "A".into(), "B".into()];
+        sort_names(&mut v, |n| n);
+        assert_eq!(v, ["A", "a", "B", "b"]);
     }
 }

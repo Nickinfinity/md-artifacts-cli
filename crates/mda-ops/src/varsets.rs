@@ -112,9 +112,9 @@ pub struct Match {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, varsets::{match_, MatchRequest}};
+/// use mda_ops::{testing::Fixture, varsets::{match_, MatchRequest}};
 /// let req = MatchRequest { path: "Snippets/a.md".into(), block: None };
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| match_(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| match_(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn match_(cx: &ExecutionContext<'_>, req: MatchRequest) -> Result<MatchResponse, OpError> {
     let art = load_at(cx, &locate_generic(cx, &req.path)?)?.artifact;
@@ -170,9 +170,9 @@ pub fn match_(cx: &ExecutionContext<'_>, req: MatchRequest) -> Result<MatchRespo
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, varsets::{apply, ApplyRequest}};
+/// use mda_ops::{testing::Fixture, varsets::{apply, ApplyRequest}};
 /// let req = ApplyRequest { path: "Variables/a.md".into(), subset: None, values: Default::default() };
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| apply(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| apply(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<Applied, OpError> {
     if artifact_path(&req.path)? != ArtifactType::Variables {
@@ -201,9 +201,9 @@ pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<Applied, Op
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, varsets::{save, SaveRequest}};
+/// use mda_ops::{testing::Fixture, varsets::{save, SaveRequest}};
 /// let req: SaveRequest = serde_json::from_value(serde_json::json!({"title": "Dev"})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| save(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| save(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn save(cx: &ExecutionContext<'_>, req: SaveRequest) -> Result<WriteResponse, OpError> {
     let title = js_trim(&req.title);

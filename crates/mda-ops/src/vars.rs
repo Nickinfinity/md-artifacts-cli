@@ -89,9 +89,9 @@ pub(crate) fn create_variables_file(
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{file_new, NewFileRequest}};
+/// use mda_ops::{testing::Fixture, vars::{file_new, NewFileRequest}};
 /// let req: NewFileRequest = serde_json::from_value(serde_json::json!({"title": "Dev"})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| file_new(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| file_new(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn file_new(cx: &ExecutionContext<'_>, req: NewFileRequest) -> Result<WriteResponse, OpError> {
     let title = js_trim(&req.title);
@@ -109,10 +109,10 @@ pub fn file_new(cx: &ExecutionContext<'_>, req: NewFileRequest) -> Result<WriteR
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{meta_tags, TagsRequest}};
+/// use mda_ops::{testing::Fixture, vars::{meta_tags, TagsRequest}};
 /// let req: TagsRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "tags": []})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| meta_tags(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| meta_tags(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn meta_tags(cx: &ExecutionContext<'_>, req: TagsRequest) -> Result<WriteResponse, OpError> {
     edit(cx, &req.path, &req.expected_hash, |m| {
@@ -126,10 +126,10 @@ pub fn meta_tags(cx: &ExecutionContext<'_>, req: TagsRequest) -> Result<WriteRes
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{subset_add, SubsetAddRequest}};
+/// use mda_ops::{testing::Fixture, vars::{subset_add, SubsetAddRequest}};
 /// let req: SubsetAddRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "heading": "P"})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| subset_add(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| subset_add(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn subset_add(
     cx: &ExecutionContext<'_>,
@@ -145,10 +145,10 @@ pub fn subset_add(
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{subset_rename, SubsetRenameRequest}};
+/// use mda_ops::{testing::Fixture, vars::{subset_rename, SubsetRenameRequest}};
 /// let req: SubsetRenameRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "subset": {"index": 0, "heading": "A"}, "heading": "B"})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| subset_rename(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| subset_rename(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn subset_rename(
     cx: &ExecutionContext<'_>,
@@ -164,10 +164,10 @@ pub fn subset_rename(
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{subset_describe, SubsetDescribeRequest}};
+/// use mda_ops::{testing::Fixture, vars::{subset_describe, SubsetDescribeRequest}};
 /// let req: SubsetDescribeRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "subset": {"index": 0, "heading": "A"}, "description": "d"})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| subset_describe(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| subset_describe(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn subset_describe(
     cx: &ExecutionContext<'_>,
@@ -183,10 +183,10 @@ pub fn subset_describe(
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{subset_delete, SubsetDeleteRequest}};
+/// use mda_ops::{testing::Fixture, vars::{subset_delete, SubsetDeleteRequest}};
 /// let req: SubsetDeleteRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "subset": {"index": 0, "heading": "A"}})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| subset_delete(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| subset_delete(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn subset_delete(
     cx: &ExecutionContext<'_>,
@@ -202,10 +202,10 @@ pub fn subset_delete(
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{var_add, VarAddRequest}};
+/// use mda_ops::{testing::Fixture, vars::{var_add, VarAddRequest}};
 /// let req: VarAddRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "name": "VK-a"})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| var_add(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| var_add(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn var_add(cx: &ExecutionContext<'_>, req: VarAddRequest) -> Result<WriteResponse, OpError> {
     edit(cx, &req.path, &req.expected_hash, |m| {
@@ -218,10 +218,10 @@ pub fn var_add(cx: &ExecutionContext<'_>, req: VarAddRequest) -> Result<WriteRes
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{var_rename, VarRenameRequest}};
+/// use mda_ops::{testing::Fixture, vars::{var_rename, VarRenameRequest}};
 /// let req: VarRenameRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "name": "VK-a", "newName": "VK-b"})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| var_rename(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| var_rename(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn var_rename(
     cx: &ExecutionContext<'_>,
@@ -237,10 +237,10 @@ pub fn var_rename(
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{var_set, VarSetRequest}};
+/// use mda_ops::{testing::Fixture, vars::{var_set, VarSetRequest}};
 /// let req: VarSetRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "name": "VK-a", "value": "x"})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| var_set(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| var_set(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn var_set(cx: &ExecutionContext<'_>, req: VarSetRequest) -> Result<WriteResponse, OpError> {
     edit(cx, &req.path, &req.expected_hash, |m| {
@@ -253,10 +253,10 @@ pub fn var_set(cx: &ExecutionContext<'_>, req: VarSetRequest) -> Result<WriteRes
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{var_delete, VarDeleteRequest}};
+/// use mda_ops::{testing::Fixture, vars::{var_delete, VarDeleteRequest}};
 /// let req: VarDeleteRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "name": "VK-a"})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| var_delete(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| var_delete(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn var_delete(
     cx: &ExecutionContext<'_>,

@@ -1,10 +1,8 @@
-//! THE containment rule: canonicalize (symlinks resolved), then compare path **components**.
-//! Ported from the extension's `isPathWithin`; checked immediately before the I/O it protects.
+//! `Root` and the path cap. The containment rule itself is `adapters::Containment`.
 
 use std::path::{Path, PathBuf};
 
 use crate::VaultError;
-use crate::adapters::Containment;
 
 /// Longest joined path `contain` will look at; checked before any filesystem work.
 pub const MAX_PATH_BYTES: usize = 4096;
@@ -37,20 +35,6 @@ impl Root {
     pub fn path(&self) -> &Path {
         &self.0
     }
-}
-
-/// Resolve `candidate` (relative to the root, or absolute) and prove it stays inside.
-///
-/// # Examples
-///
-/// ```
-/// use mda_vault::{Root, contain};
-/// let root = Root::new(&std::env::temp_dir()).unwrap();
-/// assert!(contain(&root, std::path::Path::new("a.md")).is_ok());
-/// ```
-pub fn contain(root: &Root, candidate: &Path) -> Result<PathBuf, VaultError> {
-    // One owner: `Containment` (W4a); this free fn delegates until the W4c close.
-    Containment::new(root.clone()).resolve(candidate)
 }
 
 pub(crate) use crate::adapters::containment::io_err;

@@ -12,8 +12,8 @@ use mda_vault::adapters::{
     Containment, FsArtifactStore, FsConfigStore, FsFileWriter, FsPathProvisioner, FsVaultWalk,
 };
 
+use crate::Root;
 use crate::error::ErrorTranslator;
-use crate::{Ctx, Root};
 
 /// Makes the vault-side adapters for a root. Pattern: Abstract Factory.
 ///
@@ -135,10 +135,5 @@ impl Services {
             Box::new(FsFileSinkFactory),
             machine,
         )
-    }
-
-    /// D-36 bridge (deleted at the W4c close): the filesystem services `ctx` implies.
-    pub fn for_ctx(ctx: &Ctx) -> Self {
-        Self::fs(ctx.config_dir.clone())
     }
 }

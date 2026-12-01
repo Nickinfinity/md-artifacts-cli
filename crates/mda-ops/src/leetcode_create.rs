@@ -84,11 +84,11 @@ pub(crate) fn check_new_path(
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, leetcode_create};
+/// use mda_ops::{testing::Fixture, leetcode_create};
 /// let req: leetcode_create::CreateRequest = serde_json::from_value(serde_json::json!({
 ///     "path": "LeetCode/x.md", "title": "X", "leetcodeType": "function", "difficulty": "easy"
 /// })).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| leetcode_create::create(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| leetcode_create::create(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResponse, OpError> {
     let bad = |f: BadField| OpError::new(error::OP_BAD_REQUEST).with("reason", f.as_str());
@@ -116,8 +116,8 @@ pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResp
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Ctx;
     use crate::artifact::MAX_ARTIFACT_BYTES;
+    use crate::testing::Fixture;
 
     /// Q-49: title/tags are unbounded, so the skeleton size is the only bound; refused before any I/O.
     #[test]
@@ -126,7 +126,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join(".obsidian")).unwrap();
         std::fs::create_dir_all(dir.join("LeetCode")).unwrap();
-        let ctx = Ctx::new(Some(crate::Root::new(&dir).unwrap())).with_config_dir(dir.join("cfg"));
+        let ctx =
+            Fixture::new(Some(crate::Root::new(&dir).unwrap())).with_config_dir(dir.join("cfg"));
         let req = CreateRequest {
             path: "LeetCode/big/x.md".into(),
             title: "x".repeat(MAX_ARTIFACT_BYTES as usize + 1),
@@ -135,7 +136,7 @@ mod tests {
             algorithm: None,
             tags: None,
         };
-        let err = crate::command::with_ctx(&ctx, |cx| create(cx, req)).unwrap_err();
+        let err = ctx.with(|cx| create(cx, req)).unwrap_err();
         let (file, dir_made) = (
             dir.join("LeetCode/big/x.md").exists(),
             dir.join("LeetCode/big").exists(),
@@ -148,7 +149,7 @@ mod tests {
         assert!(!file && !dir_made);
     }
 
-    /// W4c1: create lands in the injected store, not on disk (the `Ctx` root is an empty vault).
+    /// W4c1: create lands in the injected store, not on disk (the session root is an empty vault).
     #[test]
     fn create_writes_through_the_store() {
         use mda_core::ports::ArtifactReader;

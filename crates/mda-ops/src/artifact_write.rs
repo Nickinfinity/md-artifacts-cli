@@ -260,10 +260,10 @@ pub(crate) fn written(path: String, text: &str) -> WriteResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, artifact_write::{create, CreateRequest}};
+/// use mda_ops::{testing::Fixture, artifact_write::{create, CreateRequest}};
 /// let req: CreateRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/a.md", "model": {"artifactType": "Template"}})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| create(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| create(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResponse, OpError> {
     let r = locate_generic(cx, &req.path)?;
@@ -292,10 +292,10 @@ pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResp
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, artifact_write::{update, UpdateRequest}};
+/// use mda_ops::{testing::Fixture, artifact_write::{update, UpdateRequest}};
 /// let req: UpdateRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/a.md", "expectedHash": "h", "model": {"artifactType": "Template"}})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| update(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| update(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn update(cx: &ExecutionContext<'_>, req: UpdateRequest) -> Result<WriteResponse, OpError> {
     let r = locate_generic(cx, &req.path)?;
@@ -319,10 +319,10 @@ pub fn update(cx: &ExecutionContext<'_>, req: UpdateRequest) -> Result<WriteResp
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, artifact_write::{patch, PatchRequest}};
+/// use mda_ops::{testing::Fixture, artifact_write::{patch, PatchRequest}};
 /// let req: PatchRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/a.md", "expectedHash": "h", "edit": {"field": "title", "value": "T"}})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| patch(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| patch(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn patch(cx: &ExecutionContext<'_>, req: PatchRequest) -> Result<WriteResponse, OpError> {
     let r = locate_generic(cx, &req.path)?;
@@ -402,10 +402,10 @@ pub fn patch(cx: &ExecutionContext<'_>, req: PatchRequest) -> Result<WriteRespon
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, artifact_write::{delete, DeleteRequest}};
+/// use mda_ops::{testing::Fixture, artifact_write::{delete, DeleteRequest}};
 /// let req: DeleteRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/a.md", "expectedHash": "h"})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| delete(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| delete(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn delete(cx: &ExecutionContext<'_>, req: DeleteRequest) -> Result<DeleteResponse, OpError> {
     let r = locate(cx, &req.path)?;

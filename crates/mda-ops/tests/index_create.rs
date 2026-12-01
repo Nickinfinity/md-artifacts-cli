@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 
 use mda_ops::index::StepResult;
 use mda_ops::index_create::{CreateIndexRequest, create};
-use mda_ops::{Ctx, OpError, Root};
+use mda_ops::{OpError, Root, testing::Fixture};
 use serde_json::json;
 
 struct Env {
     vault: PathBuf,
-    ctx: Ctx,
+    ctx: Fixture,
 }
 
 fn tmp(name: &str, kind: &str) -> PathBuf {
@@ -24,14 +24,14 @@ fn tmp(name: &str, kind: &str) -> PathBuf {
 fn env(name: &str) -> Env {
     let vault = tmp(name, "vault");
     fs::create_dir_all(vault.join("Templates")).unwrap();
-    let ctx = Ctx::new(Some(Root::new(&vault).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&vault).unwrap()));
     Env { vault, ctx }
 }
 
 fn run(e: &Env, dir: &str, paths: &[String]) -> Result<mda_ops::index::BatchResponse, OpError> {
     let req: CreateIndexRequest =
         serde_json::from_value(json!({"type": "Template", "dir": dir, "paths": paths})).unwrap();
-    mda_ops::command::with_ctx(&e.ctx, |cx| create(cx, req))
+    e.ctx.with(|cx| create(cx, req))
 }
 
 fn assert_no_abs(e: &Env, err: &OpError) {
@@ -131,7 +131,7 @@ fn created_index_plans_back() {
     assert_eq!((out.written, out.skipped), (3, 0));
     let req: mda_ops::index::PlanRequest =
         serde_json::from_value(json!({"path": "Templates/gen/index.md"})).unwrap();
-    let plan = mda_ops::command::with_ctx(&e.ctx, |cx| mda_ops::index::plan(cx, req)).unwrap();
+    let plan = e.ctx.with(|cx| mda_ops::index::plan(cx, req)).unwrap();
     let rels: Vec<&str> = plan.steps.iter().map(|s| s.rel_path.as_str()).collect();
     assert_eq!(rels, ["a.md", "sub/b.md"]);
     assert!(

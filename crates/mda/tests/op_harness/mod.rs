@@ -1,6 +1,6 @@
 //! The op-case harness (split from `op_cases.rs`, H4.0). Orchestrator-owned.
 //!
-//! A case file `op_cases/<op>/<case>.toml` runs through `dispatch`, `mda call --json` and a `serve`
+//! A case file `op_cases/<op>/<case>.toml` runs through an `Engine`-built client, `mda call --json` and a `serve`
 //! session. Each leg runs on a **fresh copy** of the case's fixture vault, and `expect_files`
 //! (vault-relative path → exact bytes, or `false` for absent) is asserted on that copy after the
 //! leg (W-13). Hash literals in cases are `shasum -a 256` of fixture bytes. `= false` means nothing
@@ -10,7 +10,7 @@
 //! `expect_workspace_files`, or writes `$WORKSPACE` in params; asserted by `expect_workspace_files`.
 //!
 //! Machine config (W4, V-16): every leg gets a fresh, **created**, canonical config dir, passed as
-//! `MDA_CONFIG_DIR` (CLI, serve) or to the resolver (dispatch). `machine_config` is written to
+//! `MDA_CONFIG_DIR` (CLI, serve) or to the engine builder (engine leg). `machine_config` is written to
 //! `<cfg>/config.toml` before the leg; `expect_config_files` (cfg-relative) is asserted after it.
 //! `vault_flag = false` copies the fixture (and sets `$VAULT`) without passing it as `--vault`.
 //! `$VAULT` (canonical vault copy), `$CONFIG` (canonical config dir), `$WORKSPACE` and `$MISSING` (an
@@ -37,8 +37,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use mda::engine::EngineBuilder;
 use mda_ops::error::{ALL_CODES, OpError};
-use mda_ops::{dispatch, ops};
+use mda_ops::executor::{Caller, FrontEnd};
+use mda_ops::ops;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -166,12 +168,20 @@ fn err_seen(e: &OpError) -> Seen {
     }
 }
 
-fn leg_dispatch(op: &str, params: &Value, leg: &Leg) -> Seen {
-    let ctx = match mda_ops::vault::resolve(leg.flag(), Some(leg.cfg.to_path_buf())) {
-        Ok(c) => c,
+fn leg_engine(op: &str, params: &Value, leg: &Leg) -> Seen {
+    let mut builder = EngineBuilder::default().with_config_dir(Some(leg.cfg.to_path_buf()));
+    if let Some(v) = leg.flag() {
+        builder = builder.with_vault(v.to_path_buf());
+    }
+    let engine = match builder.build() {
+        Ok(e) => e,
         Err(e) => return err_seen(&e),
     };
-    match dispatch(&ctx, op, params.clone()) {
+    let caller = Caller {
+        front: FrontEnd::Cli,
+        allow_write: true,
+    };
+    match engine.client(caller).call(op, params.clone()) {
         Ok(body) => Seen {
             body,
             is_err: false,
@@ -252,7 +262,7 @@ pub fn check_case(op: &str, name: &str, case: &Case) -> Vec<String> {
         code.map_or(-1, |c| i32::from(mda::cli::exit_code(&OpError::new(c))))
     });
     let mut fails = Vec::new();
-    for leg in ["dispatch", "cli", "serve"] {
+    for leg in ["engine", "cli", "serve"] {
         let copy = case
             .vault
             .as_deref()
@@ -285,7 +295,7 @@ pub fn check_case(op: &str, name: &str, case: &Case) -> Vec<String> {
             cfg: &cfg,
         };
         let seen = match leg {
-            "dispatch" => leg_dispatch(op, &params, &env),
+            "engine" => leg_engine(op, &params, &env),
             "cli" => leg_cli(op, &params, &env),
             _ => leg_serve(op, &params, &env),
         };

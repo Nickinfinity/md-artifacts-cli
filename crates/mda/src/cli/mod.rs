@@ -197,11 +197,10 @@ fn formatter(json: bool) -> Box<dyn OutputFormatter> {
 ///
 /// ```
 /// use mda::cli::CliAdapter;
-/// use mda_ops::client::in_process::InProcessClient;
 /// use mda_ops::executor::{Caller, FrontEnd};
-/// let ctx = mda_ops::Ctx::new(None);
+/// let fx = mda_ops::testing::Fixture::new(None);
 /// let caller = Caller { front: FrontEnd::Cli, allow_write: true };
-/// let _adapter = CliAdapter::new(Box::new(InProcessClient::new(&ctx, caller)), true);
+/// let _adapter = CliAdapter::new(Box::new(fx.client(caller)), true);
 /// ```
 pub struct CliAdapter<'a> {
     client: Box<dyn EngineClient + 'a>,

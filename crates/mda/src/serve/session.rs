@@ -213,7 +213,7 @@ fn valid_id(v: &Value) -> bool {
     }
 }
 
-// Built from constants, never through the client: no op log line, no `Ctx`.
+// Built from constants, never through the client: no op log line.
 fn initialize(params: &Value) -> Result<Value, OpError> {
     let client = params
         .get("protocol")

@@ -1,6 +1,6 @@
 use super::*;
-use crate::Ctx;
 use crate::error;
+use crate::testing::Fixture;
 use mda_core::registry::ArtifactType;
 
 /// 🔒 W5 A2 #8: a never-closing frontmatter at exactly the cap is a bounded row, one byte
@@ -20,12 +20,12 @@ fn leetcode_tree_hostile_size_pair() {
         pad(MAX_ARTIFACT_BYTES as usize + 1),
     )
     .unwrap();
-    let ctx = Ctx::new(Some(crate::Root::new(&dir).unwrap())).with_config_dir(dir.join("cfg"));
+    let ctx = Fixture::new(Some(crate::Root::new(&dir).unwrap())).with_config_dir(dir.join("cfg"));
     let req = TreeRequest {
         artifact_type: ArtifactType::LeetCode,
         dir: None,
     };
-    let t = crate::command::with_ctx(&ctx, |cx| tree(cx, req)).unwrap();
+    let t = ctx.with(|cx| tree(cx, req)).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
     let json = serde_json::to_string(&t).unwrap();
     assert!(!json.contains("SECRET") && !json.contains("xxxx"));
@@ -36,8 +36,8 @@ fn leetcode_tree_hostile_size_pair() {
     assert_eq!(t.files[1].error.as_ref().unwrap().code, "file.too_large");
 }
 
-/// W4c1 test first: `artifact.tree` lists the seeded memory store while the `Ctx` root is an
-/// empty vault on disk (red while the op still lists through `mda_vault::list_dir`).
+/// W4c1 test first: `artifact.tree` lists the seeded memory store while the session root is an
+/// empty vault on disk (red while the op still reads the disk).
 #[test]
 fn tree_lists_the_seeded_store() {
     use mda_core::ports::FileWriter;

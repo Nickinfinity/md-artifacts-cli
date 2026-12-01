@@ -237,9 +237,9 @@ pub fn limit_error(limit: &str, max: usize) -> OpError {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, index};
+/// use mda_ops::{testing::Fixture, index};
 /// let req = index::PlanRequest { path: "Templates/i.md".into(), mirror_from: String::new() };
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| index::plan(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| index::plan(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse, OpError> {
     let r = locate_generic(cx, &req.path)?;
@@ -357,10 +357,10 @@ fn read_linked(
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, index};
+/// use mda_ops::{testing::Fixture, index};
 /// let req: index::RunRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/i.md", "workspaceRoot": "/w", "steps": []})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| index::run(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| index::run(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn run(cx: &ExecutionContext<'_>, req: RunRequest) -> Result<BatchResponse, OpError> {
     let r = locate_generic(cx, &req.path)?;

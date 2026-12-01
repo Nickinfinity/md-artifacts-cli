@@ -7,12 +7,13 @@ use std::path::Path;
 
 use mda_core::ports::{StoreError, VaultWalk, WalkBudget, WalkCaps, WalkMode, WalkVisit};
 
+use crate::Root;
+use crate::adapters::store::sort_names;
+use crate::adapters::{ByteLimits, Containment};
 use crate::contain::io_err;
-use crate::listing::sort_names;
-use crate::{Root, contain, read_bounded};
 
 /// Walks `.md` files under its roots. Pattern: Adapter (port `VaultWalk` on the filesystem; owns
-/// the one walk, `listing.rs`'s `walk_md*` delegate to it).
+/// the one walk).
 ///
 /// # Examples
 ///
@@ -66,7 +67,7 @@ impl VaultWalk for FsVaultWalk {
                 .ok_or_else(|| StoreError::NotFound { path: start.into() })?;
             st.pos = pos;
             st.skip_dot = start.is_empty();
-            let abs = contain(root, Path::new(start))?;
+            let abs = Containment::new(root.clone()).resolve(Path::new(start))?;
             // A missing start, or one that is not a directory, is an empty walk (TS `catch → return`).
             if !fs::metadata(&abs).is_ok_and(|m| m.is_dir()) {
                 continue;
@@ -112,32 +113,34 @@ fn walk_dir(st: &mut Walk<'_, '_>, root: &Root, rel: &str, level: usize) -> Resu
     let mut files: Vec<(String, bool, fs::DirEntry)> = Vec::new();
     let mut dirs: Vec<String> = Vec::new();
     // Contain again right before `read_dir`: a dir swapped for a symlink since classification.
-    let listed = contain(root, Path::new(rel)).and_then(|abs| {
-        for entry in fs::read_dir(&abs).map_err(|e| io_err(&abs, &e))? {
-            let entry = entry.map_err(|e| io_err(&abs, &e))?;
-            // `file_type` comes from the dirent and does not follow links.
-            let ft = entry.file_type().map_err(|e| io_err(&abs, &e))?;
-            // ponytail: non-UTF-8 names skipped, as in `list_dir`
-            let Ok(name) = entry.file_name().into_string() else {
-                continue;
-            };
-            if st.skip_dot && name.starts_with('.') {
-                continue;
+    let listed = Containment::new(root.clone())
+        .resolve(Path::new(rel))
+        .and_then(|abs| {
+            for entry in fs::read_dir(&abs).map_err(|e| io_err(&abs, &e))? {
+                let entry = entry.map_err(|e| io_err(&abs, &e))?;
+                // `file_type` comes from the dirent and does not follow links.
+                let ft = entry.file_type().map_err(|e| io_err(&abs, &e))?;
+                // ponytail: non-UTF-8 names skipped, as in `list_dir`
+                let Ok(name) = entry.file_name().into_string() else {
+                    continue;
+                };
+                if st.skip_dot && name.starts_with('.') {
+                    continue;
+                }
+                if ft.is_dir() {
+                    dirs.push(name);
+                } else if name.ends_with(".md") && !(st.move_mode && ft.is_symlink()) {
+                    files.push((name, ft.is_symlink(), entry));
+                } else {
+                    // Other names, symlinks included, cost nothing; a move counts what it leaves.
+                    st.left += usize::from(st.move_mode);
+                    continue;
+                }
+                // Per-dir memory is bounded before sorting.
+                st.budget.fits(files.len() + dirs.len())?;
             }
-            if ft.is_dir() {
-                dirs.push(name);
-            } else if name.ends_with(".md") && !(st.move_mode && ft.is_symlink()) {
-                files.push((name, ft.is_symlink(), entry));
-            } else {
-                // Other names, symlinks included, cost nothing; a move counts what it leaves.
-                st.left += usize::from(st.move_mode);
-                continue;
-            }
-            // Per-dir memory is bounded before sorting.
-            st.budget.fits(files.len() + dirs.len())?;
-        }
-        Ok(())
-    });
+            Ok(())
+        });
     match listed {
         Err(e @ StoreError::Limit { .. }) => return Err(e),
         Err(e) if level == 0 => return Err(e),
@@ -172,7 +175,7 @@ fn walk_file(
     let abs = root.path().join(rel);
     let meta = if is_link {
         // A link out must not leak its target's size or spend the byte budget.
-        match contain(root, Path::new(rel)) {
+        match Containment::new(root.clone()).resolve(Path::new(rel)) {
             Ok(real) => fs::metadata(&real),
             Err(e) => {
                 st.emit(rel, Err(e));
@@ -203,7 +206,7 @@ fn walk_file(
         return Ok(());
     }
     st.budget.check_bytes(len)?;
-    let res = read_bounded(root, Path::new(rel), st.max_file);
+    let res = ByteLimits.read(&Containment::new(root.clone()), Path::new(rel), st.max_file);
     if let Ok(buf) = &res {
         st.budget.spend(buf.len() as u64)?;
     }

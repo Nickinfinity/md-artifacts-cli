@@ -146,7 +146,13 @@ impl<'a> LocationResolver<'a> {
         t: ArtifactType,
         session: Result<&Root, &OpError>,
     ) -> Result<Eff, OpError> {
-        Self::eff_of(t, &location(cfg, t)?.unwrap_or(DEFAULT), session)
+        Self::eff_of(
+            t,
+            &location(cfg, t)
+                .map_err(|e| ErrorTranslator.rootless(e))?
+                .unwrap_or(DEFAULT),
+            session,
+        )
     }
 
     /// `t`'s effective location from a (stored or hypothetical) `loc`. An explicit vault must pass
@@ -236,7 +242,7 @@ impl<'a> LocationResolver<'a> {
         session: Result<&Root, &OpError>,
     ) -> Result<(), OpError> {
         let mut shaped = cfg.clone();
-        set_location(&mut shaped, t, loc.cloned())?;
+        set_location(&mut shaped, t, loc.cloned()).map_err(|e| ErrorTranslator.rootless(e))?;
         let mine = Self::eff_of(t, loc.unwrap_or(&DEFAULT), session)?;
         Self::conflicts(&shaped, t, &mine, session)
     }

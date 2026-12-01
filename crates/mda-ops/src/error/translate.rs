@@ -256,8 +256,7 @@ mod tests {
 
     #[test]
     fn every_variant_has_its_pinned_json() {
-        // Exact wire shape per variant (code + every param key), not a comparison with
-        // `vault_error*`: those delegate here since W4a.
+        // Exact wire shape per variant (code + every param key).
         use serde_json::json;
         let a = || std::path::PathBuf::from("/q/a");
         let cases: Vec<(VaultError, serde_json::Value)> = vec![

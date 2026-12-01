@@ -1,19 +1,20 @@
 //! The error table's exact-JSON and listing tests (split from `error.rs` to keep it under ~400 lines).
 
 use super::*;
+use mda_vault::{Root, VaultError};
 
 #[test]
 fn vault_error_relativizes_paths() {
     let root = Root::new(&std::env::temp_dir()).unwrap();
     let abs = root.path().join("Snippets/x.md");
-    let e = vault_error(VaultError::NotFound { path: abs }, &root);
+    let e = ErrorTranslator.at_root(VaultError::NotFound { path: abs }, &root);
     assert_eq!(e.params["path"], "Snippets/x.md");
 }
 
 #[test]
 fn vault_error_echoes_outside_candidate() {
     let root = Root::new(&std::env::temp_dir()).unwrap();
-    let e = vault_error(
+    let e = ErrorTranslator.at_root(
         VaultError::OutsideRoot {
             path: "../etc/passwd".into(),
         },
@@ -26,7 +27,7 @@ fn vault_error_echoes_outside_candidate() {
 #[test]
 fn conflict_maps_relative_with_hashes() {
     let root = Root::new(&std::env::temp_dir()).unwrap();
-    let e = vault_error(
+    let e = ErrorTranslator.at_root(
         VaultError::Conflict {
             path: root.path().join("Templates/a.md"),
             expected: "a".into(),
@@ -44,7 +45,7 @@ fn conflict_maps_relative_with_hashes() {
 #[test]
 fn exists_maps_relative() {
     let root = Root::new(&std::env::temp_dir()).unwrap();
-    let e = vault_error(
+    let e = ErrorTranslator.at_root(
         VaultError::Exists {
             path: root.path().join("Templates/a.md"),
         },
@@ -239,7 +240,7 @@ fn w4_codes_exact_json() {
 #[test]
 fn vault_error_maps_w4() {
     let root = Root::new(&std::env::temp_dir()).unwrap();
-    let e = vault_error(
+    let e = ErrorTranslator.at_root(
         VaultError::NotDir {
             path: root.path().join("Snippets"),
         },
@@ -249,7 +250,7 @@ fn vault_error_maps_w4() {
         (e.code, e.params["path"].as_str()),
         (PATH_NOT_DIR, "Snippets")
     );
-    let e = vault_error(
+    let e = ErrorTranslator.at_root(
         VaultError::ConfigInvalid {
             path: root.path().join(".mda/config.toml"),
         },
@@ -259,7 +260,7 @@ fn vault_error_maps_w4() {
         (e.code, e.params["path"].as_str()),
         (CONFIG_INVALID, ".mda/config.toml")
     );
-    let e = OpError::from(VaultError::NotObsidian { path: "/v".into() });
+    let e = ErrorTranslator.rootless(VaultError::NotObsidian { path: "/v".into() });
     assert_eq!(
         (e.code, e.params["path"].as_str()),
         (VAULT_NOT_OBSIDIAN, "/v")
@@ -365,9 +366,9 @@ fn vault_limit_maps() {
         (WalkLimit::Bytes, "bytes", 67_108_864),
     ] {
         let want = serde_json::json!({"code": "walk.limit", "params": {"limit": s, "max": max.to_string()}});
-        let e = vault_error(VaultError::Limit { limit: l, max }, &root);
+        let e = ErrorTranslator.at_root(VaultError::Limit { limit: l, max }, &root);
         assert_eq!(serde_json::to_value(e).unwrap(), want);
-        let e = OpError::from(VaultError::Limit { limit: l, max });
+        let e = ErrorTranslator.rootless(VaultError::Limit { limit: l, max });
         assert_eq!(serde_json::to_value(e).unwrap(), want);
     }
 }
@@ -438,7 +439,7 @@ fn w6_codes_exact_json() {
 fn location_codes_exact_json() {
     assert!(ALL_CODES.contains(&CONFIG_LOCATION_CONFLICT));
     assert!(ALL_CODES.contains(&CONFIG_LOCATION_INVALID));
-    let e = OpError::from(VaultError::LocationInvalid {
+    let e = ErrorTranslator.rootless(VaultError::LocationInvalid {
         ty: "Snippet".into(),
         reason: "dir",
     });

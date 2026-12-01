@@ -83,10 +83,10 @@ fn check_supplied(l: &[Block]) -> Result<(), OpError> {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, leetcode_put};
+/// use mda_ops::{testing::Fixture, leetcode_put};
 /// let e = mda_core::leetcode::LeetCodeExercise::default();
 /// let req = leetcode_put::WriteRequest { path: "LeetCode/a.md".into(), exercise: e, layout: None, expected_hash: None };
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| leetcode_put::write(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| leetcode_put::write(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteResponse, OpError> {
     if let Some(l) = &req.layout {

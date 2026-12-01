@@ -76,9 +76,9 @@ pub(crate) fn read_at(cx: &ExecutionContext<'_>, r: &Resolved) -> Result<Vec<u8>
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, artifact};
+/// use mda_ops::{testing::Fixture, artifact};
 /// let req = artifact::ReadRequest { path: "Snippets/a.md".into() };
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| artifact::read(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| artifact::read(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn read(cx: &ExecutionContext<'_>, req: ReadRequest) -> Result<ReadResponse, OpError> {
     load_at(cx, &locate_generic(cx, &req.path)?)

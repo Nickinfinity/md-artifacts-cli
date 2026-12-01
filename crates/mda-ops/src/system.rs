@@ -64,7 +64,7 @@ pub struct OpInfo {
 /// # Examples
 ///
 /// ```
-/// let v = mda_ops::command::with_ctx(&mda_ops::Ctx::new(None), |cx| mda_ops::system::version(cx, mda_ops::system::VersionRequest {})).unwrap();
+/// let v = mda_ops::testing::Fixture::new(None).with(|cx| mda_ops::system::version(cx, mda_ops::system::VersionRequest {})).unwrap();
 /// assert_eq!(v.protocol, mda_ops::PROTOCOL);
 /// ```
 pub fn version(
@@ -83,7 +83,7 @@ pub fn version(
 /// # Examples
 ///
 /// ```
-/// let r = mda_ops::command::with_ctx(&mda_ops::Ctx::new(None), |cx| mda_ops::system::list_ops(cx, mda_ops::system::ListOpsRequest {})).unwrap();
+/// let r = mda_ops::testing::Fixture::new(None).with(|cx| mda_ops::system::list_ops(cx, mda_ops::system::ListOpsRequest {})).unwrap();
 /// assert_eq!(r.ops.len(), mda_ops::ops().len());
 /// ```
 pub fn list_ops(

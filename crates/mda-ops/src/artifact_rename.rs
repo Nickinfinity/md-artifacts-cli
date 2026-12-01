@@ -95,10 +95,10 @@ pub struct RenameResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, artifact_rename::{rename, RenameRequest}};
+/// use mda_ops::{testing::Fixture, artifact_rename::{rename, RenameRequest}};
 /// let req: RenameRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Snippets/a.md", "expectedHash": "h", "newPath": "Snippets/b.md"})).unwrap();
-/// assert!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| rename(cx, req)).is_err());
+/// assert!(Fixture::new(None).with(|cx| rename(cx, req)).is_err());
 /// ```
 pub fn rename(cx: &ExecutionContext<'_>, req: RenameRequest) -> Result<RenameResponse, OpError> {
     if req.model.is_some() {

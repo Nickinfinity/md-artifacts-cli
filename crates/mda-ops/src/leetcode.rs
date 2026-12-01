@@ -64,9 +64,9 @@ pub struct ReadResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, leetcode};
+/// use mda_ops::{testing::Fixture, leetcode};
 /// let req = leetcode::ReadRequest { path: "Snippets/a.md".into(), layout: false };
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| leetcode::read(cx, req)).unwrap_err().code, "artifact.bad_path");
+/// assert_eq!(Fixture::new(None).with(|cx| leetcode::read(cx, req)).unwrap_err().code, "artifact.bad_path");
 /// ```
 pub fn read(cx: &ExecutionContext<'_>, req: ReadRequest) -> Result<ReadResponse, OpError> {
     leetcode_path(&req.path)?;

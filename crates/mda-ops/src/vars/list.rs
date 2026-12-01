@@ -82,8 +82,8 @@ pub struct VarsFile {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{list, ListRequest}};
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| list(cx, ListRequest {})).unwrap_err().code, "vault.not_selected");
+/// use mda_ops::{testing::Fixture, vars::{list, ListRequest}};
+/// assert_eq!(Fixture::new(None).with(|cx| list(cx, ListRequest {})).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn list(cx: &ExecutionContext<'_>, req: ListRequest) -> Result<ListResponse, OpError> {
     let ListRequest {} = req;
@@ -96,9 +96,9 @@ pub fn list(cx: &ExecutionContext<'_>, req: ListRequest) -> Result<ListResponse,
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{search, SearchRequest}};
+/// use mda_ops::{testing::Fixture, vars::{search, SearchRequest}};
 /// let req = SearchRequest { query: "host".into() };
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| search(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| search(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn search(cx: &ExecutionContext<'_>, req: SearchRequest) -> Result<ListResponse, OpError> {
     let Some(q) = Query::new(&req.query) else {

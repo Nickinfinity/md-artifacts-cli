@@ -5,12 +5,12 @@ use std::fs;
 use std::path::PathBuf;
 
 use mda_ops::artifact::{ReadRequest, TreeRequest, read, tree};
-use mda_ops::{ArtifactType, Ctx, OpError, Root, dispatch};
+use mda_ops::{ArtifactType, OpError, Root, testing::Fixture};
 use serde_json::json;
 
 struct Vault {
     dir: PathBuf,
-    ctx: Ctx,
+    ctx: Fixture,
     canon: String,
 }
 
@@ -22,7 +22,7 @@ fn vault(name: &str) -> Vault {
     let canon = root.path().display().to_string();
     Vault {
         dir,
-        ctx: Ctx::new(Some(root)),
+        ctx: Fixture::new(Some(root)),
         canon,
     }
 }
@@ -53,14 +53,15 @@ impl Vault {
         }
     }
     fn read_err(&self, path: &str) -> OpError {
-        let e =
-            mda_ops::command::with_ctx(&self.ctx, |cx| read(cx, ReadRequest { path: path.into() }))
-                .unwrap_err();
+        let e = self
+            .ctx
+            .with(|cx| read(cx, ReadRequest { path: path.into() }))
+            .unwrap_err();
         self.assert_no_abs(&e);
         e
     }
     fn tree(&self, dir: Option<&str>) -> Result<mda_ops::artifact::TreeResponse, OpError> {
-        mda_ops::command::with_ctx(&self.ctx, |cx| {
+        self.ctx.with(|cx| {
             tree(
                 cx,
                 TreeRequest {
@@ -156,9 +157,9 @@ fn fifo_is_not_regular_and_never_blocks() {
     let (tx, rx) = std::sync::mpsc::channel();
     let vault_dir = v.dir.clone();
     std::thread::spawn(move || {
-        let ctx = Ctx::new(Some(Root::new(&vault_dir).unwrap()));
-        let t = dispatch(&ctx, "artifact.tree", json!({"type": "Snippet"}));
-        let r = dispatch(&ctx, "artifact.read", json!({"path": "Snippets/x.md"}));
+        let ctx = Fixture::new(Some(Root::new(&vault_dir).unwrap()));
+        let t = ctx.call("artifact.tree", json!({"type": "Snippet"}));
+        let r = ctx.call("artifact.read", json!({"path": "Snippets/x.md"}));
         let _ = tx.send((t, r));
     });
     let (t, r) = rx
@@ -177,11 +178,9 @@ fn record_key_order_survives_serialisation() {
         "Variables/structured.md",
         "---\nartifactType: Variables\n---\n\n```yaml VKs\nVK-db:\n  zeta: z\n  alpha: a\n```\n",
     );
-    let r = dispatch(
-        &v.ctx,
-        "artifact.read",
-        json!({"path": "Variables/structured.md"}),
-    );
+    let r = v
+        .ctx
+        .call("artifact.read", json!({"path": "Variables/structured.md"}));
     let s = serde_json::to_string(&r).unwrap();
     assert!(s.contains(r#""zeta":"z","alpha":"a""#), "{s}");
 }
@@ -194,10 +193,7 @@ fn nested_path_reads() {
         path: "Snippets/sub/n.md".into(),
     };
     assert_eq!(
-        mda_ops::command::with_ctx(&v.ctx, |cx| read(cx, req))
-            .unwrap()
-            .artifact
-            .file_name,
+        v.ctx.with(|cx| read(cx, req)).unwrap().artifact.file_name,
         "n"
     );
 }

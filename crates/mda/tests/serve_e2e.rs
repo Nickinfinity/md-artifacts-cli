@@ -1,6 +1,6 @@
 //! `mda serve` end to end through the real binary: a long traced session, backpressure, EOF in
 //! the middle of a request, and SIGKILL during a write. Expected hashes and bytes come from
-//! in-process `dispatch` on a scratch vault, computed before the binary runs.
+//! an in-process client on a scratch vault, computed before the binary runs.
 #![allow(
     clippy::panic,
     clippy::expect_used,
@@ -14,7 +14,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 
-use mda_ops::{Ctx, Root, dispatch};
+use mda_ops::{Root, testing::Fixture};
 use serde_json::{Value, json};
 
 const SIZE: usize = 150_000;
@@ -45,10 +45,10 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 /// A vault dir (with `.obsidian/`) and an in-process context on it.
-fn vault(name: &str) -> (PathBuf, Ctx) {
+fn vault(name: &str) -> (PathBuf, Fixture) {
     let v = tmp(name);
     std::fs::create_dir_all(v.join(".obsidian")).unwrap();
-    let ctx = Ctx::new(Some(Root::new(&v).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&v).unwrap()));
     (v, ctx)
 }
 
@@ -88,15 +88,11 @@ fn pa(extra: Value) -> Value {
 fn precompute_h1_h2() -> (String, String) {
     let (_scratch, ctx) = vault("long-scratch");
     let h1 = hash_of(
-        &dispatch(
-            &ctx,
-            "artifact.create",
-            pa(json!({"model": model("A", "one")})),
-        )
-        .unwrap(),
+        &ctx.call("artifact.create", pa(json!({"model": model("A", "one")})))
+            .unwrap(),
     );
     let upd = pa(json!({"expectedHash": h1, "model": model("A", "two")}));
-    let h2 = hash_of(&dispatch(&ctx, "artifact.update", upd).unwrap());
+    let h2 = hash_of(&ctx.call("artifact.update", upd).unwrap());
     assert_ne!(h1, h2);
     (h1, h2)
 }
@@ -190,8 +186,7 @@ fn eof_mid_request() {
     let (v, ctx) = vault("eof");
     let m = model("A", "one");
     let h = hash_of(
-        &dispatch(
-            &ctx,
+        &ctx.call(
             "artifact.create",
             json!({"path": "Templates/a.md", "model": m}),
         )
@@ -221,21 +216,25 @@ fn eof_mid_request() {
 const KILL_PATH: &str = "Templates/big.md";
 
 /// Bytes and hash of `Templates/big.md` as the A-file (all 'a') and the B-file (all 'b'), via
-/// in-process dispatch; leaves A on disk.
-fn seed_ab(ctx: &Ctx, abs: &Path) -> (Vec<u8>, String, Vec<u8>, String) {
+/// an in-process client; leaves A on disk.
+fn seed_ab(ctx: &Fixture, abs: &Path) -> (Vec<u8>, String, Vec<u8>, String) {
     // ponytail: 150 000 bytes, not 900 000 — a debug-build parse costs ~0.55 s/MB, so the larger
     // payload cannot fit 40 kill points in 10 s; still far above one pipe buffer.
-    let read = || hash_of(&dispatch(ctx, "artifact.read", json!({"path": KILL_PATH})).unwrap());
+    let read = || {
+        hash_of(
+            &ctx.call("artifact.read", json!({"path": KILL_PATH}))
+                .unwrap(),
+        )
+    };
     let m = |c: char| model("Big", &c.to_string().repeat(SIZE));
-    dispatch(
-        ctx,
+    ctx.call(
         "artifact.create",
         json!({"path": KILL_PATH, "model": m('a')}),
     )
     .unwrap();
     let (bytes_a, hash_a) = (std::fs::read(abs).unwrap(), read());
     let upd = json!({"path": KILL_PATH, "expectedHash": hash_a, "model": m('b')});
-    dispatch(ctx, "artifact.update", upd).unwrap();
+    ctx.call("artifact.update", upd).unwrap();
     let (bytes_b, hash_b) = (std::fs::read(abs).unwrap(), read());
     assert_ne!(bytes_a, bytes_b);
     std::fs::write(abs, &bytes_a).unwrap(); // seed A
@@ -292,7 +291,9 @@ fn kill_during_write_leaves_old_or_new() {
         }
     }
     // Characterization: the tree lists only .md names, so temps never show.
-    let tree = dispatch(&ctx, "artifact.tree", json!({"type": "Template"})).unwrap();
+    let tree = ctx
+        .call("artifact.tree", json!({"type": "Template"}))
+        .unwrap();
     let paths: Vec<_> = tree["files"]
         .as_array()
         .unwrap()

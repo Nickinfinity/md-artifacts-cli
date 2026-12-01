@@ -78,10 +78,10 @@ pub struct WriteFileResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, write_file};
+/// use mda_ops::{testing::Fixture, write_file};
 /// let req: write_file::WriteFileRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/a.md", "workspaceRoot": "/w", "destDir": ""})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| write_file::write_file(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| write_file::write_file(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn write_file(
     cx: &ExecutionContext<'_>,

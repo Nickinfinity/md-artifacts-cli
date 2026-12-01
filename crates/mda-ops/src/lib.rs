@@ -1,5 +1,5 @@
 //! THE command list for MD Artifacts. Every operation any client can perform is registered once
-//! here and reached through [`dispatch`]: by the CLI, by `mda serve`, and later by the TUI and MCP.
+//! here and reached through an [`EngineClient`]: by the CLI, by `mda serve`, and later by the TUI and MCP.
 
 pub mod artifact;
 pub mod artifact_rename;
@@ -26,6 +26,7 @@ pub mod scope;
 pub mod services;
 pub mod session;
 pub mod system;
+pub mod testing;
 pub mod types;
 pub mod types_move;
 pub mod validate;
@@ -40,7 +41,7 @@ pub use command::factory::CommandFactory;
 pub use error::OpError;
 pub use mda_core::registry::{ArtifactType, Format, TYPES};
 pub use mda_vault::{Root, adapters::Containment};
-pub use registry::{Ctx, Source, dispatch, ops};
+pub use registry::{Source, ops};
 
 /// The protocol version this engine speaks. Single owner for `system.version` and `initialize`.
 ///

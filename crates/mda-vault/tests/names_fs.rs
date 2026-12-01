@@ -6,7 +6,9 @@ use std::fs;
 use std::path::Path;
 
 use mda_core::naming::ACCEPTED_STEMS;
-use mda_vault::{Root, content_hash, create_new, read_bounded, rename_new};
+mod fs_helpers;
+use fs_helpers::{content_hash, create_new, read_bounded, rename_new};
+use mda_vault::Root;
 
 #[test]
 fn accepted_stems_round_trip_on_disk() {

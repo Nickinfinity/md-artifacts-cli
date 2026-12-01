@@ -112,9 +112,9 @@ pub struct ApplyResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, types_move::{plan, PlanRequest}};
+/// use mda_ops::{testing::Fixture, types_move::{plan, PlanRequest}};
 /// let req: PlanRequest = serde_json::from_value(serde_json::json!({"type": "Snippet", "to": {}})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| plan(cx, req)).unwrap_err().code, "config.invalid");
+/// assert_eq!(Fixture::new(None).with(|cx| plan(cx, req)).unwrap_err().code, "config.invalid");
 /// ```
 pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse, OpError> {
     let t = req.artifact_type;
@@ -154,9 +154,9 @@ pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse,
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, types_move::{apply, ApplyRequest}};
+/// use mda_ops::{testing::Fixture, types_move::{apply, ApplyRequest}};
 /// let req: ApplyRequest = serde_json::from_value(serde_json::json!({"type": "Snippet", "to": {}, "files": []})).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| apply(cx, req)).unwrap_err().code, "config.invalid");
+/// assert_eq!(Fixture::new(None).with(|cx| apply(cx, req)).unwrap_err().code, "config.invalid");
 /// ```
 pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<ApplyResponse, OpError> {
     let t = req.artifact_type;

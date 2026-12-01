@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use mda_ops::OpError;
 use mda_ops::client::{EngineClient, in_process::InProcessClient, logging::LoggingClient};
 use mda_ops::executor::{Caller, policy::AllowAll};
+use mda_ops::services::Services;
+use mda_ops::session::{Session, resolver::VaultResolver};
 
 /// Builds an [`Engine`]: config dir and `--vault` in, everything wired by constructor injection.
 /// Pattern: Builder.
@@ -55,11 +57,13 @@ impl EngineBuilder {
     /// let _ = std::fs::remove_dir_all(std::env::temp_dir().join("mda-engine-doctest-cfg"));
     /// ```
     pub fn build(self) -> Result<Engine, OpError> {
-        let ctx = mda_ops::vault::resolve(self.vault.as_deref(), self.config_dir.clone())?;
-        Ok(Engine {
-            ctx,
-            services: mda_ops::services::Services::fs(self.config_dir),
-        })
+        let services = Services::fs(self.config_dir.clone());
+        let session = VaultResolver::default().resolve(
+            self.vault.as_deref(),
+            services.machine.as_deref(),
+            self.config_dir,
+        )?;
+        Ok(Engine { session, services })
     }
 }
 
@@ -71,18 +75,19 @@ impl EngineBuilder {
 /// fn _takes(_: &mda::engine::Engine) {}
 /// ```
 pub struct Engine {
-    /// Today's session context (held until the W4c close, D-36).
-    ctx: mda_ops::Ctx,
-    services: mda_ops::services::Services,
+    session: Session,
+    services: Services,
 }
 
 impl Engine {
     /// The client stack every front-end uses: `LoggingClient(InProcessClient)`.
     pub fn client(&self, caller: Caller) -> Box<dyn EngineClient + '_> {
-        // The root's services are injected, not rebuilt by the client.
-        Box::new(LoggingClient::new(Box::new(
-            InProcessClient::with_services(&self.ctx, caller, Box::new(AllowAll), &self.services),
-        )))
+        Box::new(LoggingClient::new(Box::new(InProcessClient::with_policy(
+            &self.session,
+            &self.services,
+            caller,
+            Box::new(AllowAll),
+        ))))
     }
 }
 
@@ -117,6 +122,30 @@ mod tests {
             .call("artifact.tree", json!({"type": "Snippet"}))
             .unwrap();
         assert!(v.to_string().contains("files"), "{v}");
+        let _ = std::fs::remove_dir_all(cfg);
+    }
+
+    /// A stale stored default never aborts startup: the engine builds, and a vault-needing op
+    /// answers `vault.unavailable` (the deferred error), not `vault.not_selected`.
+    #[test]
+    fn stale_default_defers_to_vault_unavailable() {
+        let cfg = tmp("stale");
+        let gone = cfg.join("gone").to_string_lossy().replace('\\', "/");
+        let body = format!("default = \"{gone}\"\nvaults = [\"{gone}\"]\n");
+        std::fs::write(cfg.join("config.toml"), &body).unwrap();
+        let e = EngineBuilder::default()
+            .with_config_dir(Some(cfg.clone()))
+            .build()
+            .unwrap();
+        let err = e
+            .client(CALLER)
+            .call("artifact.tree", json!({"type": "Snippet"}))
+            .unwrap_err();
+        assert_eq!(err.code, "vault.unavailable");
+        assert_eq!(
+            std::fs::read_to_string(cfg.join("config.toml")).unwrap(),
+            body
+        );
         let _ = std::fs::remove_dir_all(cfg);
     }
 

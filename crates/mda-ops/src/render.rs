@@ -77,9 +77,9 @@ pub fn render_error(e: RenderError) -> OpError {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, render};
+/// use mda_ops::{testing::Fixture, render};
 /// let req = render::RenderRequest { path: "Snippets/a.md".into(), block: None, code: None, values: Default::default(), join: None };
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| render::render(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| render::render(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn render(cx: &ExecutionContext<'_>, req: RenderRequest) -> Result<Rendered, OpError> {
     let r = locate_generic(cx, &req.path)?;
@@ -176,9 +176,9 @@ impl crate::command::OpRun for TextRequest {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, render};
+/// use mda_ops::{testing::Fixture, render};
 /// let req = render::TextRequest { text: "plain".into(), values: Default::default(), join: None };
-/// assert!(!mda_ops::command::with_ctx(&Ctx::new(None), |cx| render::text(cx, req)).unwrap().contains_escape);
+/// assert!(!Fixture::new(None).with(|cx| render::text(cx, req)).unwrap().contains_escape);
 /// ```
 pub fn text(cx: &ExecutionContext<'_>, req: TextRequest) -> Result<Rendered, OpError> {
     // Pure: no vault. Same gates and order as `artifact.render`.

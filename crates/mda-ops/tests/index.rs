@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use mda_ops::index::{BatchResponse, PlanResponse, StepResult, plan, run};
-use mda_ops::{Ctx, OpError, Root};
+use mda_ops::{OpError, Root, testing::Fixture};
 use serde_json::json;
 
 const AGENT: &str =
@@ -16,7 +16,7 @@ const TPL: &str = "---\nartifactType: Template\ntitle: A\nextension: ts\n---\n\n
 struct Env {
     vault: PathBuf,
     ws: PathBuf,
-    ctx: Ctx,
+    ctx: Fixture,
 }
 
 fn tmp(name: &str, kind: &str) -> PathBuf {
@@ -40,7 +40,7 @@ fn env_paths(name: &str, index_body: &str, paths_line: &str) -> Env {
         "---\nartifactType: Template\ntitle: I\nindex: true\n{paths_line}---\n\n{index_body}"
     );
     fs::write(vault.join("Templates/index.md"), idx).unwrap();
-    let ctx = Ctx::new(Some(Root::new(&vault).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&vault).unwrap()));
     Env {
         vault,
         ws: tmp(name, "ws"),
@@ -50,7 +50,7 @@ fn env_paths(name: &str, index_body: &str, paths_line: &str) -> Env {
 
 impl Env {
     fn plan(&self) -> Result<PlanResponse, OpError> {
-        mda_ops::command::with_ctx(&self.ctx, |cx| {
+        self.ctx.with(|cx| {
             plan(
                 cx,
                 serde_json::from_value(json!({"path": "Templates/index.md"})).unwrap(),
@@ -59,7 +59,8 @@ impl Env {
     }
     fn run(&self, steps: serde_json::Value) -> Result<BatchResponse, OpError> {
         let v = json!({"path": "Templates/index.md", "workspaceRoot": self.ws.display().to_string(), "steps": steps});
-        mda_ops::command::with_ctx(&self.ctx, |cx| run(cx, serde_json::from_value(v).unwrap()))
+        self.ctx
+            .with(|cx| run(cx, serde_json::from_value(v).unwrap()))
     }
     fn assert_no_abs(&self, params: &impl std::fmt::Debug) {
         let text = format!("{params:?}");

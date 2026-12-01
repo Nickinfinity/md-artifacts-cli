@@ -2,10 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
-use mda_core::ports::{ConfigScope, ConfigStore};
-use mda_vault::config::{MACHINE_FILE, MachineConfig};
+use mda_core::ports::ConfigStore;
 
 use crate::error::shown;
+use crate::location::resolver::LocationResolver;
 use crate::session::{Session, SessionState};
 use crate::vault::open_vault;
 use crate::{OpError, Source, error};
@@ -79,14 +79,10 @@ impl ResolveStep for DefaultStep {
         let (cfg, dir) = (cfg?, config_dir?);
         // A broken machine file is deferred, never fatal and never rewritten (V-3).
         let deferred = |e: OpError| Some(Ok(SessionState::UnavailableVault(e)));
-        let bytes = match cfg.read(ConfigScope::Machine) {
-            Ok(Some((b, _))) => b,
-            Ok(None) => return None,
-            Err(e) => return deferred(e.into()),
-        };
-        let parsed = match MachineConfig::parse(&bytes, &dir.join(MACHINE_FILE)) {
+        // The one machine-file read (absent file = default config = no default).
+        let parsed = match LocationResolver::read_machine(Some(cfg), Some(dir)) {
             Ok(c) => c,
-            Err(e) => return deferred(e.into()),
+            Err(e) => return deferred(e),
         };
         // Plain form (D-33): the same `shown` the old reader applied to `default`.
         let d = shown(Path::new(&parsed.default?));
@@ -150,7 +146,6 @@ impl Default for VaultResolver {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Ctx, vault};
     use mda_vault::adapters::FsConfigStore;
 
     struct Dirs {
@@ -186,14 +181,8 @@ mod tests {
             .map_err(|e| format!("{e:?}"))
     }
 
-    fn old_state(d: &Dirs, flag: Option<&Path>) -> Result<String, String> {
-        vault::resolve(flag, Some(d.cfg.clone()))
-            .map(|c: Ctx| format!("{:?}", Session::from_ctx(&c).state()))
-            .map_err(|e| format!("{e:?}"))
-    }
-
     #[test]
-    fn stale_default_is_unavailable_with_ctx_error() {
+    fn stale_default_is_unavailable_with_the_deferred_error() {
         let d = dirs();
         let gone = d.cfg.join("deleted");
         seed(
@@ -208,12 +197,10 @@ mod tests {
         let s = VaultResolver::default()
             .resolve(None, Some(&store), Some(d.cfg.clone()))
             .unwrap();
-        let ctx = vault::resolve(None, Some(d.cfg.clone())).unwrap();
-        let want = ctx.default_error.borrow().clone().unwrap();
         match &*s.state() {
             SessionState::UnavailableVault(e) => {
-                assert_eq!(e.code, want.code);
-                assert_eq!(e.params, want.params);
+                assert_eq!(e.code, error::VAULT_UNAVAILABLE);
+                assert_eq!(e.params["path"], gone.display().to_string());
             }
             other => panic!("expected UnavailableVault, got {other:?}"),
         }
@@ -235,32 +222,40 @@ mod tests {
     }
 
     #[test]
-    fn equivalent_to_ctx_resolve() {
+    fn resolves_each_case() {
         let d = dirs();
         let bad = d.cfg.join("nope");
         let v = d.vault.display().to_string();
-        let cases: Vec<(&str, Option<&Path>, Option<String>)> = vec![
-            ("flag valid", Some(&d.vault), None),
-            ("flag invalid", Some(&bad), None),
+        let cases: Vec<(&str, Option<&Path>, Option<String>, &str)> = vec![
+            ("flag valid", Some(&d.vault), None, "ActiveVault"),
+            ("flag invalid", Some(&bad), None, "Err"),
             (
                 "default valid",
                 None,
                 Some(format!("default = {v:?}\nvaults = [{v:?}]\n")),
+                "ActiveVault",
             ),
             (
                 "default stale",
                 None,
                 Some(format!("default = {:?}\n", bad.display().to_string())),
+                "UnavailableVault",
             ),
-            ("config corrupt", None, Some("vaults = [".into())),
-            ("nothing", None, None),
+            (
+                "config corrupt",
+                None,
+                Some("vaults = [".into()),
+                "UnavailableVault",
+            ),
+            ("nothing", None, None, "NoVault"),
         ];
-        for (name, flag, toml) in cases {
+        for (name, flag, toml, want) in cases {
             let _ = std::fs::remove_file(d.cfg.join("config.toml"));
             if let Some(t) = toml {
                 seed(&d, &t);
             }
-            assert_eq!(new_state(&d, flag), old_state(&d, flag), "{name}");
+            let got = new_state(&d, flag).unwrap_or_else(|_| "Err".into());
+            assert!(got.starts_with(want), "{name}: {got}");
         }
     }
 

@@ -7,13 +7,12 @@ use std::path::{Path, PathBuf};
 use mda_core::hash::ContentHash;
 use mda_core::ports::{ConfigScope, ConfigStore, DirState};
 use mda_core::registry::TYPES;
-use mda_vault::adapters::FsConfigStore;
 use mda_vault::adapters::VaultCheck;
 use mda_vault::config::{MACHINE_FILE, MAX_VAULTS, MachineConfig};
 
-use crate::error::shown;
+use crate::error::{ErrorTranslator, shown};
 use crate::location::resolver::LocationResolver;
-use crate::{Ctx, OpError, Root, Source, error};
+use crate::{OpError, Root, Source, error};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 use crate::session::SessionState;
@@ -79,48 +78,6 @@ pub use mda_vault::config::config_dir;
 mod messages;
 pub use messages::*;
 
-/// Build the session context: `--vault` (fatal if invalid; machine file not read) > a valid stored
-/// default > none. A stale or corrupt default never fails: it becomes `default_error` (V-3).
-/// `config_dir` is always kept.
-///
-/// # Examples
-///
-/// ```
-/// let ctx = mda_ops::vault::resolve(None, None).unwrap();
-/// assert!(ctx.root.borrow().is_none());
-/// ```
-pub fn resolve(flag: Option<&Path>, config_dir: Option<PathBuf>) -> Result<Ctx, OpError> {
-    let ctx = Ctx::new(flag.map(open_vault).transpose()?);
-    let ctx = match config_dir {
-        Some(d) => ctx.with_config_dir(d),
-        None => ctx,
-    };
-    if flag.is_none() {
-        load_default(&ctx);
-    }
-    Ok(ctx)
-}
-
-/// Adopt the stored default, or record why not (V-3): never fails the process, never writes.
-fn load_default(ctx: &Ctx) {
-    let Some(dir) = &ctx.config_dir else { return };
-    let cfg = match read_plain(dir) {
-        Ok(c) => c,
-        Err(e) => {
-            ctx.default_error.replace(Some(e));
-            return;
-        }
-    };
-    let Some(d) = cfg.default else { return };
-    match open_vault(Path::new(&d)) {
-        Ok(root) => switch(ctx, root),
-        Err(_) => {
-            ctx.default_error
-                .replace(Some(OpError::new(error::VAULT_UNAVAILABLE).with("path", d)));
-        }
-    }
-}
-
 pub(crate) fn not_absolute() -> OpError {
     OpError::new(error::OP_BAD_REQUEST).with("reason", "path must be absolute")
 }
@@ -131,14 +88,10 @@ fn canon(r: &Root) -> String {
     shown(r.path())
 }
 
-/// The machine file with every stored path in plain form (D-33), duplicates dropped: an old
-/// `\\?\C:\v` entry then equals `canon()`, and no `\\?\` reaches a client. The hash is the file's,
-/// so the next write (which stores the plain form) is still conflict-checked.
-pub(crate) fn read_plain(dir: &Path) -> Result<MachineConfig, OpError> {
-    read_via(&FsConfigStore::machine(dir.to_path_buf()), dir)
-}
-
-/// The machine file via the one reader (`LocationResolver::read_machine`), then plain form.
+/// The machine file via the one reader (`LocationResolver::read_machine`), every stored path in
+/// plain form (D-33), duplicates dropped: an old `\\?\C:\v` entry then equals `canon()`, and no
+/// `\\?\` reaches a client. The hash is the file's, so the next write (which stores the plain
+/// form) is still conflict-checked.
 fn read_via(store: &dyn ConfigStore, dir: &Path) -> Result<MachineConfig, OpError> {
     Ok(plainify(LocationResolver::read_machine(
         Some(store),
@@ -146,7 +99,7 @@ fn read_via(store: &dyn ConfigStore, dir: &Path) -> Result<MachineConfig, OpErro
     )?))
 }
 
-/// `read_plain`'s pure part: plain form on `default` and `vaults`, first occurrence wins.
+/// `read_via`'s pure part: plain form on `default` and `vaults`, first occurrence wins.
 fn plainify(mut cfg: MachineConfig) -> MachineConfig {
     let plain = |s: &str| shown(Path::new(s));
     cfg.default = cfg.default.as_deref().map(plain);
@@ -209,16 +162,7 @@ pub(crate) fn write_machine_file(
         .map_err(|e| errors.rootless(e))
 }
 
-/// Switch the session to `root`. The old root is swapped out in one statement: no `borrow()` is
-/// alive here (a double borrow would panic the second time a session selects).
-fn switch(ctx: &Ctx, root: Root) {
-    ctx.root.replace(Some(root));
-    ctx.source.set(Source::Default);
-    ctx.default_error.take();
-}
-
-/// Switch the session to `root` (the D-36 bridge writes it back to `Ctx`, clearing a deferred
-/// default error as `switch` does).
+/// Switch the session to `root`; the new state clears a deferred default error.
 fn switch_session(cx: &ExecutionContext<'_>, root: Root) {
     cx.session.set(SessionState::ActiveVault {
         root,
@@ -253,7 +197,7 @@ pub fn open_vault(path: &Path) -> Result<Root, OpError> {
     if !path.is_absolute() {
         return Err(not_absolute());
     }
-    Ok(VaultCheck::validate(path)?)
+    VaultCheck::validate(path).map_err(|e| ErrorTranslator.rootless(e))
 }
 
 /// `vault.inspect`: read-only report on a folder.
@@ -261,8 +205,8 @@ pub fn open_vault(path: &Path) -> Result<Root, OpError> {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vault::{inspect, InspectRequest}};
-/// let r = mda_ops::command::with_ctx(&Ctx::new(None), |cx| inspect(cx, InspectRequest { path: "/nonexistent-mda-doc".into() }));
+/// use mda_ops::{testing::Fixture, vault::{inspect, InspectRequest}};
+/// let r = Fixture::new(None).with(|cx| inspect(cx, InspectRequest { path: "/nonexistent-mda-doc".into() }));
 /// assert!(r.is_err());
 /// ```
 pub fn inspect(
@@ -277,8 +221,8 @@ pub fn inspect(
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vault::{select, SelectRequest}};
-/// let r = mda_ops::command::with_ctx(&Ctx::new(None), |cx| select(cx, SelectRequest { path: "/nonexistent-mda-doc".into(), create_defaults: true }));
+/// use mda_ops::{testing::Fixture, vault::{select, SelectRequest}};
+/// let r = Fixture::new(None).with(|cx| select(cx, SelectRequest { path: "/nonexistent-mda-doc".into(), create_defaults: true }));
 /// assert!(r.is_err());
 /// ```
 pub fn select(cx: &ExecutionContext<'_>, req: SelectRequest) -> Result<SelectResponse, OpError> {
@@ -306,8 +250,8 @@ pub fn select(cx: &ExecutionContext<'_>, req: SelectRequest) -> Result<SelectRes
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vault::{list, ListRequest}};
-/// let r = mda_ops::command::with_ctx(&Ctx::new(None), |cx| list(cx, ListRequest {}));
+/// use mda_ops::{testing::Fixture, vault::{list, ListRequest}};
+/// let r = Fixture::new(None).with(|cx| list(cx, ListRequest {}));
 /// assert!(r.is_err());
 /// ```
 pub fn list(cx: &ExecutionContext<'_>, _req: ListRequest) -> Result<ListResponse, OpError> {
@@ -331,8 +275,8 @@ pub fn list(cx: &ExecutionContext<'_>, _req: ListRequest) -> Result<ListResponse
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vault::{use_vault, UseRequest}};
-/// let r = mda_ops::command::with_ctx(&Ctx::new(None), |cx| use_vault(cx, UseRequest { path: "/nonexistent-mda-doc".into() }));
+/// use mda_ops::{testing::Fixture, vault::{use_vault, UseRequest}};
+/// let r = Fixture::new(None).with(|cx| use_vault(cx, UseRequest { path: "/nonexistent-mda-doc".into() }));
 /// assert!(r.is_err());
 /// ```
 pub fn use_vault(cx: &ExecutionContext<'_>, req: UseRequest) -> Result<UseResponse, OpError> {
@@ -352,8 +296,8 @@ pub fn use_vault(cx: &ExecutionContext<'_>, req: UseRequest) -> Result<UseRespon
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vault::{get, ConfigGetRequest}};
-/// let _ = mda_ops::command::with_ctx(&Ctx::new(None), |cx| get(cx, ConfigGetRequest {}));
+/// use mda_ops::{testing::Fixture, vault::{get, ConfigGetRequest}};
+/// let _ = Fixture::new(None).with(|cx| get(cx, ConfigGetRequest {}));
 /// ```
 pub fn get(cx: &ExecutionContext<'_>, req: ConfigGetRequest) -> Result<ConfigGetResponse, OpError> {
     let ConfigGetRequest {} = req;
@@ -408,9 +352,7 @@ mod tests {
             Some(Box::new(cfg)),
         );
         let session = Session::new(SessionState::NoVault, Some(dir.clone()));
-        let ctx = Ctx::new(None);
         let cx = ExecutionContext {
-            ctx: &ctx,
             session: &session,
             services: &services,
         };
@@ -445,9 +387,7 @@ mod tests {
             SessionState::NoVault,
             Some(PathBuf::from("/mda-no-cfg-dir")),
         );
-        let ctx = Ctx::new(None);
         let cx = ExecutionContext {
-            ctx: &ctx,
             session: &session,
             services: &services,
         };

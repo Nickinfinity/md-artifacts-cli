@@ -122,7 +122,7 @@ pub(crate) fn check_location(
 
 /// The place `t` would have at `loc` (`None` = default): the D-5 guards on a hypothetical
 /// location (vault validated, an explicit `dir` pinned: a symlink out or to another type's dir is
-/// `artifact.bad_path`). A not-yet-created dir passes (`contain` anchors on an ancestor).
+/// `artifact.bad_path`). A not-yet-created dir passes (`Containment` anchors on an ancestor).
 pub(crate) fn place_for(
     cx: &ExecutionContext<'_>,
     t: ArtifactType,
@@ -132,7 +132,7 @@ pub(crate) fn place_for(
     LocationResolver::place_at(t, loc, session.as_ref())
 }
 
-/// Store `loc` for `t` in `cfg` (one `read_plain` read, its hash kept) and write the machine file:
+/// Store `loc` for `t` in `cfg` (one `machine` read, its hash kept) and write the machine file:
 /// hash-checked (`file.conflict` on a race), unknown keys kept.
 pub(crate) fn persist_location(
     cx: &ExecutionContext<'_>,

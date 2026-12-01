@@ -11,7 +11,9 @@ use mda_core::registry::ArtifactType;
 use mda_vault::config::{MachineConfig, VaultConfig, config_dir};
 mod cfg_io;
 use cfg_io::{read_machine, read_vault_config, write_machine, write_vault_config};
-use mda_vault::{Root, VaultError, content_hash};
+mod fs_helpers;
+use fs_helpers::content_hash;
+use mda_vault::{Root, VaultError};
 
 /// Fresh temp dir, removed on drop (std only).
 struct Tmp(PathBuf);

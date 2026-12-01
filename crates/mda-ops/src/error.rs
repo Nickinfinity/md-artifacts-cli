@@ -2,8 +2,6 @@
 
 use std::collections::BTreeMap;
 
-use mda_vault::{Root, VaultError};
-
 pub use mda_core::error::{
     ARTIFACT_UNREPRESENTABLE, LEETCODE_CHECKS_BUILD_NEEDS_ARGV,
     LEETCODE_CHECKS_CALL_NEEDS_FUNCTION, LEETCODE_CHECKS_FENCE_UNBOUND,
@@ -296,49 +294,6 @@ pub const ALL_CODES: &[&str] = &[
     PROTOCOL_NOT_INITIALIZED,
     PROTOCOL_INVALID_REQUEST,
 ];
-
-/// Map a vault error from an op that holds `root`: every `path` param becomes vault-relative POSIX,
-/// so no machine path reaches a client. A path not under the root (an `OutsideRoot` candidate is
-/// client text) is echoed as given. Every op holding a `Root` maps through this, never `From`.
-///
-/// # Examples
-///
-/// ```
-/// use mda_ops::{Root, error::vault_error};
-/// use mda_vault::VaultError;
-/// let root = Root::new(&std::env::temp_dir()).unwrap();
-/// let e = vault_error(VaultError::NotFound { path: root.path().join("Snippets/x.md") }, &root);
-/// assert_eq!(e.params["path"], "Snippets/x.md");
-/// ```
-pub fn vault_error(e: VaultError, root: &Root) -> OpError {
-    // One mapping: `ErrorTranslator` (W4a); this fn delegates until the W4c close.
-    ErrorTranslator.at_root(e, root)
-}
-
-/// [`vault_error`] for a file named by a **virtual** path (spec §15, D-1): the `path` param
-/// becomes `virt`, so no physical or location-dependent name reaches a client.
-///
-/// # Examples
-///
-/// ```
-/// use mda_ops::{Root, error::vault_error_at};
-/// use mda_vault::VaultError;
-/// let root = Root::new(&std::env::temp_dir()).unwrap();
-/// let e = vault_error_at(VaultError::NotFound { path: root.path().join("Lib/x.md") }, &root, "Snippets/x.md");
-/// assert_eq!(e.params["path"], "Snippets/x.md");
-/// ```
-pub fn vault_error_at(e: VaultError, root: &Root, virt: &str) -> OpError {
-    ErrorTranslator.at_virtual(e, root, virt)
-}
-
-// For root-less errors only (`Root::new` on the user's own `--vault`): the path is the user's.
-// ponytail: paths become params via display(), lossy on non-UTF-8 names; carry raw bytes if a
-// client ever needs to round-trip such a name.
-impl From<VaultError> for OpError {
-    fn from(e: VaultError) -> Self {
-        ErrorTranslator.rootless(e)
-    }
-}
 
 /// A path as a client sees it: no Windows `\\?\` prefix (`plain_path`).
 pub(crate) fn shown(p: &std::path::Path) -> String {

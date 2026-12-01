@@ -2,7 +2,7 @@
 
 use mda_ops::command::factory::{CommandFactory, entry};
 use mda_ops::command::{ExecutionContext, OpClass, OpMeta, OpRun, factory, respond};
-use mda_ops::{Ctx, OpError, ops, system};
+use mda_ops::{OpError, ops, system, testing::Fixture};
 use mda_vault::VaultError;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -37,21 +37,12 @@ impl OpRun for Empty {
 
 static LIST: CommandFactory = CommandFactory::new(&[entry::<EchoReq>(""), entry::<Empty>("")]);
 
-fn ctx() -> Ctx {
-    Ctx::new(None)
+fn ctx() -> Fixture {
+    Fixture::new(None)
 }
 
 fn run(name: &str, params: Value) -> Result<Value, OpError> {
-    let ctx = ctx();
-    let (s, sv) = (
-        mda_ops::session::Session::from_ctx(&ctx),
-        mda_ops::services::Services::for_ctx(&ctx),
-    );
-    LIST.build(name, params)?.execute(&ExecutionContext {
-        ctx: &ctx,
-        session: &s,
-        services: &sv,
-    })
+    ctx().with(|cx| LIST.build(name, params)?.execute(cx))
 }
 
 #[test]
@@ -85,7 +76,7 @@ fn error_wire_shape_and_vault_mapping() {
         json!({"code":"path.not_found","params":{"path":"a"}})
     );
     let p = || std::path::PathBuf::from("p");
-    let code = |v: VaultError| OpError::from(v).code;
+    let code = |v: VaultError| mda_ops::error::ErrorTranslator.rootless(v).code;
     assert_eq!(
         code(VaultError::OutsideRoot { path: p() }),
         "path.outside_root"
@@ -114,17 +105,18 @@ fn error_wire_shape_and_vault_mapping() {
 
 #[test]
 fn system_ops() {
-    let v = mda_ops::command::with_ctx(&ctx(), |cx| system::version(cx, system::VersionRequest {}))
+    let v = ctx()
+        .with(|cx| system::version(cx, system::VersionRequest {}))
         .unwrap();
     assert_eq!(v.protocol, mda_ops::PROTOCOL);
     assert_eq!(v.engine, env!("CARGO_PKG_VERSION"));
-    let names: Vec<String> =
-        mda_ops::command::with_ctx(&ctx(), |cx| system::list_ops(cx, system::ListOpsRequest {}))
-            .unwrap()
-            .ops
-            .into_iter()
-            .map(|o| o.name)
-            .collect();
+    let names: Vec<String> = ctx()
+        .with(|cx| system::list_ops(cx, system::ListOpsRequest {}))
+        .unwrap()
+        .ops
+        .into_iter()
+        .map(|o| o.name)
+        .collect();
     let want: Vec<&str> = ops().iter().map(|o| o.name).collect();
     assert_eq!(names, want);
 }

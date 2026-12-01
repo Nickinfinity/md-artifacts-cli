@@ -132,11 +132,11 @@ pub(crate) fn refuse_at(r: Refused) -> OpError {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, leetcode_write};
+/// use mda_ops::{testing::Fixture, leetcode_write};
 /// let req: leetcode_write::RecordOutcomeRequest = serde_json::from_value(serde_json::json!({
 ///     "path": "LeetCode/ex.md", "expectedHash": "h", "status": "solved", "language": "python"
 /// })).unwrap();
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| leetcode_write::record_outcome(cx, req)).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| leetcode_write::record_outcome(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn record_outcome(
     cx: &ExecutionContext<'_>,

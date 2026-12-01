@@ -48,8 +48,8 @@ pub struct Resolved {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, ArtifactType, location::resolve};
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| resolve(cx, ArtifactType::Snippet)).unwrap_err().code, "vault.not_selected");
+/// use mda_ops::{testing::Fixture, ArtifactType, location::resolve};
+/// assert_eq!(Fixture::new(None).with(|cx| resolve(cx, ArtifactType::Snippet)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn resolve(cx: &ExecutionContext<'_>, t: ArtifactType) -> Result<Place, OpError> {
     let session = cx.session.root();
@@ -68,8 +68,8 @@ pub(crate) fn resolver<'a>(cx: &'a ExecutionContext<'_>) -> LocationResolver<'a>
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, location::physical};
-/// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| physical(cx, "Snippets/a.md")).unwrap_err().code, "vault.not_selected");
+/// use mda_ops::{testing::Fixture, location::physical};
+/// assert_eq!(Fixture::new(None).with(|cx| physical(cx, "Snippets/a.md")).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn physical(cx: &ExecutionContext<'_>, virt: &str) -> Result<Resolved, OpError> {
     let session = cx.session.root();

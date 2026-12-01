@@ -3,6 +3,13 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-01): W4 of plan `refactoring-reformat` closed (MAC-36) — seam, behaviour-neutral**: W4c moved every op onto
+> `cx.session` / `cx.services` / `ErrorTranslator` (O4c.0 sweep, W4c0 hubs, W4c1 four op groups, W4c2 close): `Ctx`, the
+> `dispatch` facade, the D-36 bridge, `serve::run(&Ctx)`, `vault::resolve`, `vault_error*` and every `mda-vault` free fn are gone
+> (`read.rs`, `write.rs`, `rename.rs`, `vault.rs`, `listing.rs` deleted; bodies live in the `Fs…` adapters); startup resolution is
+> `VaultResolver` inside `EngineBuilder::build`; `ArtifactReader::canonical` (contained real path), `StoreFactory::provisioner`,
+> `VaultCheck` (vault validation), `Containment::plain`; tests build contexts with `mda_ops::testing::Fixture`; the op harness's
+> in-process leg is an `Engine` client. Engine 0.16.0, protocol 3.0.
 > **Status (2026-12-01): W4b of plan `refactoring-reformat` landed (MAC-36) — seam, behaviour-neutral, beside today's code**:
 > `mda-ops/src/session/` (`Session` + `SessionState` State; `VaultResolver` chain `FlagStep` → `DefaultStep`; `VaultInspector`),
 > `mda-ops/src/services/` (`Services`: `StoreFactory` / `FileSinkFactory` + Fs and `MemoryStoreFactory` impls, the machine
@@ -248,18 +255,15 @@ md-artifacts-cli/
 │   │   └── src/
 │   │       ├── lib.rs
 │   │       ├── error.rs       # `pub use` of core `StoreError` as VaultError (W4a)
-│   │       ├── adapters/      # Fs… port adapters (W4a): store, writer, provisioner, config, walk + Containment, ByteLimits, HashGuard (security inside)
-│   │       ├── contain.rs     # `Root`, `plain_path`; `contain` delegates to adapters::Containment (W4a)
-│   │       ├── write.rs       # free write fns delegating to adapters::FsFileWriter (W4a; deleted W4c)
-│   │       ├── rename.rs      # `rename_new`: no-clobber move (hard link, then unlink; case-only alias)
-│   │       ├── read.rs        # bounded reads (size limit before reading); `file_len` (W6)
+│   │       ├── adapters/      # THE filesystem (W4): store (FsArtifactStore: read, list, dir_state, canonical, rename), writer (atomic temp → fsync → rename / hard link), provisioner (create-only dirs), config (FsConfigStore), walk (FsVaultWalk), vault_check (VaultCheck) + Containment, ByteLimits, HashGuard inside
+│   │       ├── contain.rs     # `Root` (a canonical directory)
 │   │       ├── config.rs      # machine config (known vaults, default) + <vault>/.mda/config.toml
-│   │       ├── vault.rs       # inspect / select / create default dirs (create only, never delete)
-│   │       └── listing.rs     # per-type tree (`list_dir`); the bounded walk (`walk_md`: W5b, several starts W6)
+│   │       └── location.rs    # the machine-file type locations (`location`, `set_location`, spec §15)
 │   ├── mda-ops/               # THE command list — one typed request → response per operation
 │   │   └── src/
-│   │       ├── lib.rs         # PROTOCOL constant, re-exports (Ctx, OpError, dispatch, ops, CommandFactory, OpCatalog, EngineClient, Root)
-│   │       ├── registry.rs    # Ctx; the facades `ops()` (catalog rows) and `dispatch` (= LoggingClient(InProcessClient))
+│   │       ├── lib.rs         # PROTOCOL constant, re-exports (OpError, ops, CommandFactory, OpCatalog, EngineClient, Root, Containment)
+│   │       ├── registry.rs    # `Source`; the facade `ops()` (catalog rows)
+│   │       ├── testing.rs     # `Fixture`: a Session + Services by constructor, for tests and doctests (W4c)
 │   │       ├── session/       # Session (State), VaultResolver (FlagStep, DefaultStep), VaultInspector (W4b)
 │   │       ├── services/      # Services, StoreFactory, FileSinkFactory (Fs + memory impls) (W4b)
 │   │       ├── ops_list.rs    # THE registration list: a `static FACTORY: CommandFactory`, one `entry::<XRequest>(summary)` per op (W2)
@@ -310,8 +314,8 @@ panes, QuickPicks → the TUI (later). `src/types/constants.ts` → `registry.rs
 
 ### Ops are the API
 
-- Each op is `fn(cx: &ExecutionContext, req: XRequest) -> Result<XResponse, OpError>` (W4c; `cx` carries the
-  session, the injected services and, until the W4c close, `ctx`), registered once under a
+- Each op is `fn(cx: &ExecutionContext, req: XRequest) -> Result<XResponse, OpError>` (`cx` carries the
+  session and the injected services), registered once under a
   dotted name (`artifact.render`, `vars.var.add`). The request struct is the command: it implements
   `OpMeta` (`NAME`, `CLASS`: `read` / `vault_write` / `workspace_write` / `config`) and `OpRun`
   (`execute` = `respond(op_fn(cx, *self))`), and `ops_list.rs` registers it with
@@ -354,20 +358,20 @@ Two engine-owned scopes, written only through ops: the **machine file** `<config
 travels with the vault). `<config dir>` = absolute `MDA_CONFIG_DIR`, else the OS dir (macOS
 `~/Library/Application Support/mda`, Windows `%APPDATA%\mda`, else `$XDG_CONFIG_HOME/mda` or
 `~/.config/mda`); a relative override never falls back. Clients pick folders (the engine has no GUI);
-the engine validates (`validate_vault`: exists, a directory, `.obsidian/` a directory) and persists.
+the engine validates (`VaultCheck::validate`: exists, a directory, `.obsidian/` a directory) and persists.
 
-- **One resolver** (`mda_ops::vault::resolve`), used by the CLI and `serve`: `--vault` (one process,
+- **One resolver** (`mda_ops::session::resolver::VaultResolver`, run by `EngineBuilder::build` for the CLI and `serve`): `--vault` (one process,
   never persisted, fatal if invalid) > a valid stored default > none. A stale or corrupt default
   **never aborts startup**: vault-needing ops return `vault.unavailable` / `config.invalid`.
-  `vault.select` / `vault.use` switch the session's vault (`Ctx.root` is a `RefCell`).
-- **Directories are create-only** (`create_type_dir`): enabling a type or selecting a vault creates
+  `vault.select` / `vault.use` switch the session's vault (`Session::set`).
+- **Directories are create-only** (`PathProvisioner::create_dir`, via `StoreFactory::provisioner`): enabling a type or selecting a vault creates
   missing type dirs; nothing ever deletes one (a deliberate deviation from the extension's toggle).
   Whether a type is enabled changes no op — it is client UI state.
 - **Config files are untrusted:** 64 KiB cap before parsing, unknown keys preserved on write,
   corrupt files refused and never overwritten, writes hash-checked (`file.conflict` on a race).
   A machine `config.toml` symlinked out of its dir is refused (a symlinked dir is fine).
 - **Tests never touch the real user config:** `common::bin()` sets an uncreated per-spawn
-  `MDA_CONFIG_DIR`; in-process tests use `Ctx::with_config_dir`; `std::env::set_var` is forbidden.
+  `MDA_CONFIG_DIR`; in-process tests use `mda_ops::testing::Fixture::with_config_dir`; `std::env::set_var` is forbidden.
 
 Artifact directory names are fixed (`Snippets/`, `Commands/`, `Templates/`, `AIAgentsConf/`,
 `AIPrompts/`, `Variables/`, `LeetCode/` — exercises, own format `spec/LEETCODE_FILE_FORMAT.md`; generic content ops refuse it).
@@ -401,19 +405,19 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Vault-authored relative paths (index links, `paths:`) | `mda-core/src/multi_index.rs` — `safe_rel_path` |
 | Variables-file edits (addressing, shape transitions, names) | `mda-core/src/variables.rs` |
 | The bounded walk (symlink rule, starts) · its caps | `mda-vault/src/adapters/walk.rs` (`FsVaultWalk`) · `mda-core/src/ports/budget.rs` (`WalkBudget`) |
-| The validate / type-move scope walk | `mda-ops/src/scope.rs` (`scope`) over `walk_md` |
+| The validate / type-move scope walk | `mda-ops/src/scope.rs` (`scope`) over `VaultWalk` |
 | Var-set scoring, apply, search text | `mda-core/src/varset/` |
 | LeetCode layout blocks (raw ranges, field mapping) | `mda-core/src/leetcode/layout/` (types: `leetcode/model/layout.rs`) |
 | LeetCode canonical emission, scalar quoting | `mda-core/src/leetcode/emit/` (`quote.rs` the only quoting) |
 | The render variable rule | `mda-core/src/render/` (`variable_names`) |
 | Path containment | `mda-vault/src/adapters/containment.rs` (`Containment`) |
-| The path form that leaves the engine (no `\\?\`) | `mda-vault/src/contain.rs` (`plain_path`) |
+| The path form that leaves the engine (no `\\?\`) | `mda-vault/src/adapters/containment.rs` (`Containment::plain`) |
 | Atomic writes · the hash check · content hash | `mda-vault/src/adapters/writer.rs` (`FsFileWriter`) · `adapters/hash_guard.rs` (`HashGuard`) · `mda-core/src/hash.rs` (`ContentHash`) |
 | The storage ports and their contract | `mda-core/src/ports/` (traits) · `ports/contract/` (suites) |
 | `StoreError` → `OpError` | `mda-ops/src/error/translate.rs` (`ErrorTranslator`) |
 | Configuration files | `mda-vault/src/config.rs` |
-| Vault validation, type-dir creation | `mda-vault/src/vault.rs` (`validate_vault`, `create_type_dir`) |
-| Session vault resolution | `mda-ops/src/vault.rs` (`resolve`; `session/resolver.rs` `VaultResolver` beside it until W4c) |
+| Vault validation · type-dir creation | `mda-vault/src/adapters/vault_check.rs` (`VaultCheck`) · `adapters/provisioner.rs` (`FsPathProvisioner`) |
+| Session vault resolution | `mda-ops/src/session/resolver.rs` (`VaultResolver`) |
 | Wiring the engine (services, session, client stack) | `mda/src/engine.rs` (`EngineBuilder`, `Engine`) |
 | Port factories per root / workspace | `mda-ops/src/services/` (`StoreFactory`, `FileSinkFactory`) |
 | The operation list | `CommandFactory` (`mda-ops/src/ops_list.rs`); name + class from each request's `OpMeta` |
@@ -460,7 +464,7 @@ Every op is tested **once as data, three ways**. A case is a file,
 `crates/mda/tests/op_cases/<op>/<case>.toml`: the request, the fixture vault, and either the expected
 response JSON (`expect`) or the expected error code (`expect_error`, optionally with its exact params,
 `expect_error_params`). One harness (`tests/op_cases.rs` + `tests/op_harness/`)
-runs every case through `mda_ops::dispatch`, through `mda call <op> '<json>' --json` (exit code included), and
+runs every case through an `Engine` client (in-process), through `mda call <op> '<json>' --json` (exit code included), and
 through a `serve` NDJSON session (asserting every stdout line is JSON).
 
 - **Coverage guard:** every registered op needs at least one `expect` case and one `expect_error`
@@ -476,7 +480,7 @@ through a `serve` NDJSON session (asserting every stdout line is JSON).
 - The case files double as the protocol's examples in `spec/PROTOCOL.md` (§3 links each op's folder; §9 the grammar).
 - **Protocol tests:** `tests/serve.rs` + `tests/serve_ids.rs` (in-process framing, ids, 🔒 sinks), `tests/serve_e2e.rs` (real
   binary: long session under trace, pipelined backpressure, EOF, kill during write — a characterization pin; atomicity is
-  `write.rs` `with_temp`). `// ponytail:` a SIGKILL leaves a hidden `.<name≤64 bytes>.mda-tmp-*` temp (never listed); cleanup later.
+  `adapters/writer.rs` `with_temp`). `// ponytail:` a SIGKILL leaves a hidden `.<name≤64 bytes>.mda-tmp-*` temp (never listed); cleanup later.
 
 ## Debug mode *(W0)*
 
@@ -499,7 +503,7 @@ analysis:
 - **One containment rule** (`adapters/containment.rs`, `Containment`): canonicalize (symlinks resolved) and compare path
   **components**. Checked immediately before the I/O it protects. Vault writes are contained to the
   vault root; workspace writes (whole-file artifacts, scaffolds) to an allowed root the client
-  passes, never one derived from vault content, and through the **same** `write.rs` path as vault
+  passes, never one derived from vault content, and through the **same** `FsFileWriter` as vault
   writes (atomic, UTF-8, no BOM). Every output-name input (typed name, `extension:`, `target:`, the
   title fallback) is a path-injection surface (`naming.rs`).
 - **Atomic writes** only; a crash leaves the old file or the new one.

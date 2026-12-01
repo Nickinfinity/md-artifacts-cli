@@ -128,14 +128,9 @@ mod tests {
             let place = Place { root, base: None };
             // fs stores in a real-disk context
             let fs = crate::services::Services::fs(None);
-            let ctx = crate::Ctx::new(Some(place.root.clone()));
-            let session = crate::session::Session::from_ctx(&ctx);
-            let fcx = ExecutionContext {
-                ctx: &ctx,
-                session: &session,
-                services: &fs,
-            };
-            let r = occupied(&fcx, &place, "f/child.md", "v");
+            let fx = crate::testing::Fixture::new(Some(place.root.clone()));
+            let r = fx.with(|fcx| occupied(fcx, &place, "f/child.md", "v"));
+            let _ = &fs;
             let _ = std::fs::remove_dir_all(dir);
             let _ = cx;
             assert!(matches!(r, Ok(false)), "{r:?}");

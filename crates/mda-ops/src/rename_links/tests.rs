@@ -1,6 +1,5 @@
 use super::*;
-use crate::Ctx;
-use crate::command::with_ctx;
+use crate::testing::Fixture;
 use mda_vault::Root;
 use std::fs;
 
@@ -19,7 +18,7 @@ fn vault(name: &str, files: &[(&str, &str)]) -> (std::path::PathBuf, Place) {
 }
 
 fn with_cx<T>(root: &Place, f: impl FnOnce(&ExecutionContext<'_>) -> T) -> T {
-    with_ctx(&Ctx::new(Some(root.root.clone())), f)
+    Fixture::new(Some(root.root.clone())).with(f)
 }
 
 fn links_to(root: &Place, old: &str) -> Vec<OpError> {

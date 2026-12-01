@@ -82,21 +82,10 @@ mod tests {
     #[test]
     fn denied_command_executes_nothing() {
         let path = sink("denied");
-        let ctx = crate::Ctx::new(None);
-        let (s, sv) = (
-            crate::session::Session::from_ctx(&ctx),
-            crate::services::Services::for_ctx(&ctx),
-        );
+        let fx = crate::testing::Fixture::new(None);
         let g = GuardedExecutor::new(Box::new(CoreExecutor), Box::new(DenyAll), caller());
-        let e = g
-            .run(
-                &ExecutionContext {
-                    ctx: &ctx,
-                    session: &s,
-                    services: &sv,
-                },
-                Box::new(Writer(path.clone())),
-            )
+        let e = fx
+            .with(|cx| g.run(cx, Box::new(Writer(path.clone()))))
             .unwrap_err();
         assert_eq!(e.code, crate::error::OP_UNKNOWN);
         assert!(!path.exists(), "denied command wrote its sink");
@@ -105,21 +94,10 @@ mod tests {
     #[test]
     fn allowed_command_runs() {
         let path = sink("allowed");
-        let ctx = crate::Ctx::new(None);
-        let (s, sv) = (
-            crate::session::Session::from_ctx(&ctx),
-            crate::services::Services::for_ctx(&ctx),
-        );
+        let fx = crate::testing::Fixture::new(None);
         let g = GuardedExecutor::new(Box::new(CoreExecutor), Box::new(AllowAll), caller());
-        g.run(
-            &ExecutionContext {
-                ctx: &ctx,
-                session: &s,
-                services: &sv,
-            },
-            Box::new(Writer(path.clone())),
-        )
-        .unwrap();
+        fx.with(|cx| g.run(cx, Box::new(Writer(path.clone()))))
+            .unwrap();
         assert!(path.exists());
         let _ = std::fs::remove_file(&path);
     }

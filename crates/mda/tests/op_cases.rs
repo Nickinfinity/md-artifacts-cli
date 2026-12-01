@@ -1,4 +1,4 @@
-//! Op cases as data: every `op_cases/<op>/<case>.toml` runs through `dispatch`, `mda call --json`
+//! Op cases as data: every `op_cases/<op>/<case>.toml` runs through an `Engine`-built client, `mda call --json`
 //! and a `serve` session. Adding a case needs no Rust. A coverage guard demands, per registered op,
 //! one `expect` and one `expect_error` case. The case format and the legs are in `op_harness/`.
 #![allow(
@@ -87,7 +87,7 @@ fn wrong_expect_fails_every_leg_by_name() {
         "expect = { engine = \"nope\" }\n",
     );
     let fails = run_dir(&d);
-    for leg in ["dispatch", "cli", "serve"] {
+    for leg in ["engine", "cli", "serve"] {
         let tag = format!("system.version/bad [{leg}]");
         assert!(fails.iter().any(|f| f.contains(&tag)), "{leg}: {fails:?}");
     }
@@ -135,7 +135,7 @@ fn expect_files_mismatch_fails_every_leg() {
          expect_files = { \"Snippets/hello.md\" = false }\n",
     );
     let fails = run_dir(&d);
-    for leg in ["dispatch", "cli", "serve"] {
+    for leg in ["engine", "cli", "serve"] {
         let tag = format!("artifact.read/files [{leg}]: expect_files Snippets/hello.md");
         assert!(fails.iter().any(|f| f.contains(&tag)), "{leg}: {fails:?}");
     }
@@ -153,7 +153,7 @@ fn error_params_mismatch_fails_every_leg() {
     };
     put(&d, "artifact.read", "bad", &case("nope"));
     let fails = run_dir(&d);
-    for leg in ["dispatch", "cli", "serve"] {
+    for leg in ["engine", "cli", "serve"] {
         let tag = format!("artifact.read/bad [{leg}]");
         assert!(fails.iter().any(|f| f.contains(&tag)), "{leg}: {fails:?}");
     }
@@ -173,7 +173,7 @@ fn expect_workspace_files_mismatch_fails_every_leg() {
          expect_workspace_files = { \"x\" = \"y\" }\n",
     );
     let fails = run_dir(&d);
-    for leg in ["dispatch", "cli", "serve"] {
+    for leg in ["engine", "cli", "serve"] {
         let tag = format!("artifact.read/ws [{leg}]: expect_workspace_files x");
         assert!(fails.iter().any(|f| f.contains(&tag)), "{leg}: {fails:?}");
     }
@@ -209,7 +209,7 @@ fn config_files_mismatch_fails_every_leg() {
         "expect_error = \"op.unknown\"\nexpect_config_files = { \"config.toml\" = \"x\" }\n",
     );
     let fails = run_dir(&d);
-    for leg in ["dispatch", "cli", "serve"] {
+    for leg in ["engine", "cli", "serve"] {
         let tag = format!("system.version/cfg [{leg}]: expect_config_files config.toml");
         assert!(fails.iter().any(|f| f.contains(&tag)), "{leg}: {fails:?}");
     }

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use mda_ops::scope::FileRef;
 use mda_ops::types_move::{ApplyRequest, PlanRequest, apply, plan};
-use mda_ops::{Ctx, OpError, Root};
+use mda_ops::{OpError, Root, testing::Fixture};
 use serde_json::{Value, json};
 
 fn copy_dir(from: &Path, to: &Path) {
@@ -32,7 +32,7 @@ struct Env {
     b: PathBuf,
     cd: PathBuf,
     outside: PathBuf,
-    ctx: Ctx,
+    ctx: Fixture,
 }
 
 fn env(name: &str) -> Env {
@@ -49,7 +49,7 @@ fn env(name: &str) -> Env {
     fs::create_dir_all(&outside).unwrap();
     fs::write(cd.join("config.toml"), "").unwrap();
     fs::write(outside.join("secret.md"), "outside\n").unwrap();
-    let ctx = Ctx::new(Some(Root::new(&src).unwrap())).with_config_dir(cd.clone());
+    let ctx = Fixture::new(Some(Root::new(&src).unwrap())).with_config_dir(cd.clone());
     Env {
         src,
         b,
@@ -97,7 +97,7 @@ fn to_b(e: &Env, dir: &str) -> Value {
 }
 
 fn do_plan(e: &Env, to: &Value) -> Result<mda_ops::types_move::PlanResponse, OpError> {
-    mda_ops::command::with_ctx(&e.ctx, |cx| {
+    e.ctx.with(|cx| {
         plan(
             cx,
             serde_json::from_value::<PlanRequest>(json!({"type": "Snippet", "to": to})).unwrap(),
@@ -111,7 +111,7 @@ fn do_apply(
     files: &[FileRef],
 ) -> Result<mda_ops::types_move::ApplyResponse, OpError> {
     let files = serde_json::to_value(files).unwrap();
-    mda_ops::command::with_ctx(&e.ctx, |cx| {
+    e.ctx.with(|cx| {
         apply(
             cx,
             serde_json::from_value::<ApplyRequest>(

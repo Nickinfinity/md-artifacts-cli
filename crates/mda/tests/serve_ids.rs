@@ -12,22 +12,27 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
 use mda::serve;
-use mda_ops::{Ctx, Root, dispatch};
+use mda_ops::{Root, testing::Fixture};
 use serde_json::{Value, json};
 
 const INIT: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":"3.0"}}"#;
 const OPS: &str = r#"{"jsonrpc":"2.0","id":7,"method":"system.ops"}"#;
 const HELLO: &str = "Snippets/hello.md";
 
-fn run_in(ctx: &Ctx, l: &[&str]) -> Vec<u8> {
+fn run_in(ctx: &Fixture, l: &[&str]) -> Vec<u8> {
     let input: String = l.iter().map(|s| format!("{s}\n")).collect();
     let mut out = Vec::new();
-    serve::run(ctx, Cursor::new(input.into_bytes()), &mut out).expect("run ok");
+    serve::run_with(
+        &ctx.serve_client(),
+        Cursor::new(input.into_bytes()),
+        &mut out,
+    )
+    .expect("run ok");
     out
 }
 
 fn lines(l: &[&str]) -> Vec<Value> {
-    common::json_lines(&run_in(&Ctx::new(None), l))
+    common::json_lines(&run_in(&Fixture::new(None), l))
 }
 
 fn assert_invalid(v: &Value) {
@@ -40,13 +45,13 @@ fn assert_invalid(v: &Value) {
     );
 }
 
-fn copy_vault(tag: &str) -> (PathBuf, Ctx, String) {
+fn copy_vault(tag: &str) -> (PathBuf, Fixture, String) {
     let dir = std::env::temp_dir().join(format!("mda-serveids-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/vault");
     common::copy_tree(&src, &dir);
-    let ctx = Ctx::new(Some(Root::new(&dir).unwrap()));
-    let hash = dispatch(&ctx, "artifact.read", json!({"path": HELLO})).unwrap()["hash"]
+    let ctx = Fixture::new(Some(Root::new(&dir).unwrap()));
+    let hash = ctx.call("artifact.read", json!({"path": HELLO})).unwrap()["hash"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -103,7 +108,7 @@ fn good_ids_echo() {
         r#""b""#,
     ] {
         let line = format!(r#"{{"id":{raw},"method":"system.version"}}"#);
-        let out = String::from_utf8(run_in(&Ctx::new(None), &[INIT, &line])).unwrap();
+        let out = String::from_utf8(run_in(&Fixture::new(None), &[INIT, &line])).unwrap();
         let reply = out.lines().nth(1).unwrap();
         assert!(
             reply.contains(&format!(r#""id":{raw},"#))
@@ -129,7 +134,7 @@ fn good_ids_echo() {
 fn invalid_id_not_echoed() {
     let big = "a".repeat(1 << 20);
     let line = format!(r#"{{"id":{{"k":"{big}"}},"method":"system.version"}}"#);
-    let out = run_in(&Ctx::new(None), &[INIT, &line]);
+    let out = run_in(&Fixture::new(None), &[INIT, &line]);
     let reply = String::from_utf8(out)
         .unwrap()
         .lines()

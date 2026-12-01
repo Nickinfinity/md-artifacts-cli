@@ -6,11 +6,11 @@ mod common;
 
 use mda::cli::output::human::HumanFormatter;
 use mda_ops::EngineClient;
-use mda_ops::client::in_process::InProcessClient;
 use mda_ops::command::OpClass::{self, Config, Read, VaultWrite, WorkspaceWrite};
 use mda_ops::command::{catalog::OpCatalog, factory};
+use mda_ops::executor::policy::AllowAll;
 use mda_ops::executor::{Caller, FrontEnd, Policy};
-use mda_ops::{Ctx, OpError, Root};
+use mda_ops::{OpError, Root, testing::Fixture};
 
 /// Plan 7.1, one row per registered op (48 since W3b: the migrate ops are gone).
 const CLASSES: &[(&str, OpClass)] = &[
@@ -107,12 +107,12 @@ fn deny_all_policy_refuses_create_and_writes_nothing() {
     let target = tmp.join("Templates/guard-new.md");
     assert!(!target.exists());
 
-    let ctx = Ctx::new(Some(Root::new(&tmp).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&tmp).unwrap()));
     let caller = Caller {
         front: FrontEnd::Cli,
         allow_write: true,
     };
-    let client = InProcessClient::with_policy(&ctx, caller, Box::new(DenyAll));
+    let client = ctx.client_with_policy(caller, Box::new(DenyAll));
     let params = serde_json::json!({"path": "Templates/guard-new.md",
         "model": {"artifactType": "Template", "title": "G", "blocks": [{"code": "x"}]}});
     let err = client.call("artifact.create", params.clone()).unwrap_err();
@@ -120,7 +120,7 @@ fn deny_all_policy_refuses_create_and_writes_nothing() {
     assert!(!target.exists(), "denied write reached the disk");
 
     // control: the same request through AllowAll does write, so the sink check is meaningful
-    let ok = InProcessClient::new(&ctx, caller);
+    let ok = ctx.client_with_policy(caller, Box::new(AllowAll));
     ok.call("artifact.create", params).unwrap();
     assert!(target.exists());
     std::fs::remove_dir_all(&tmp).unwrap();
