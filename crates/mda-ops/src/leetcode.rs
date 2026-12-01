@@ -1,9 +1,9 @@
 //! `leetcode.read`: parse one LeetCode exercise with its content hash, and on request its layout
 //! (W7 Q-72) — the carrier `leetcode.write` re-emits byte for byte.
 
+use mda_core::hash::ContentHash;
 use mda_core::leetcode::{Block, LayoutRefusal, LeetCodeExercise, is_exercise, layout, parse};
 use mda_core::parse::decode;
-use mda_vault::content_hash;
 
 use crate::artifact::{leetcode_path, locate, read_at};
 use crate::{OpError, error};
@@ -72,7 +72,7 @@ pub fn read(cx: &ExecutionContext<'_>, req: ReadRequest) -> Result<ReadResponse,
     leetcode_path(&req.path)?;
     let r = locate(cx, &req.path)?;
     let bytes = read_at(cx, &r)?;
-    let hash = content_hash(&bytes);
+    let hash = ContentHash::of(&bytes).as_str().to_owned();
     let text = decode(&bytes);
     if !is_exercise(&text) {
         return Err(OpError::new(error::LEETCODE_NOT_EXERCISE).with("path", r.virt));

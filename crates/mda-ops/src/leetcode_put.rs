@@ -6,17 +6,16 @@
 
 use std::path::Path;
 
+use mda_core::hash::ContentHash;
 use mda_core::leetcode::{
     Block, Discriminator, LayoutRefusal, LeetCodeExercise, MAX_LAYOUT_BLOCKS, discriminator,
     emit::assemble, layout, write_guard,
 };
 use mda_core::parse::decode;
-use mda_vault::{content_hash, create_new, read_bounded, replace};
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, leetcode_path, locate};
 use crate::artifact_rewrite::read_checked_at;
 use crate::artifact_write::{WriteResponse, too_large, written};
-use crate::error::vault_error_at;
 use crate::leetcode_create::check_new_path;
 use crate::leetcode_write::refuse_at;
 use crate::write_file::exists_actual;
@@ -96,15 +95,16 @@ pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteRespon
     leetcode_path(&req.path)?;
     let r = locate(cx, &req.path)?;
     let rel = Path::new(&r.rel);
+    let store = cx.services.stores.store(&r.place.root);
     let (out, disk) = match &req.expected_hash {
         None => {
             check_new_path(&r, &req.path)?;
             // Probe first so `file.exists` wins and no assemble work runs; `create_new` stays the
             // atomic authority (a race still ends in `exists_actual`).
-            if let Ok(b) = read_bounded(&r.place.root, rel, MAX_ARTIFACT_BYTES) {
+            if let Ok(b) = store.read(rel, MAX_ARTIFACT_BYTES) {
                 return Err(OpError::new(error::FILE_EXISTS)
                     .with("path", &req.path)
-                    .with("actual", content_hash(&b)));
+                    .with("actual", ContentHash::of(&b).as_str()));
             }
             (assemble(&req.exercise, req.layout.as_deref()), None)
         }
@@ -128,9 +128,16 @@ pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteRespon
     write_guard(&req.exercise, &out).map_err(refuse_at)?;
     too_large(&r.virt, out.len())?;
     match disk {
-        Some(h) => replace(&r.place.root, rel, out.as_bytes(), &h, MAX_ARTIFACT_BYTES)
-            .map_err(|e| vault_error_at(e, &r.place.root, &r.virt))?,
-        None => create_new(&r.place.root, rel, out.as_bytes())
+        Some(h) => store
+            .replace(
+                rel,
+                out.as_bytes(),
+                &ContentHash::from_hex(h),
+                MAX_ARTIFACT_BYTES,
+            )
+            .map_err(|e| cx.services.errors.at_virtual(e, &r.place.root, &r.virt))?,
+        None => store
+            .create_new(rel, out.as_bytes())
             .map_err(|e| exists_actual(cx, &r.place.root, rel, &req.path, e))?,
     }
     Ok(written(r.virt, &out))

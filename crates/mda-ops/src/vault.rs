@@ -4,17 +4,19 @@
 
 use std::path::{Path, PathBuf};
 
-use mda_core::ports::ConfigStore;
+use mda_core::hash::ContentHash;
+use mda_core::ports::{ConfigScope, ConfigStore, DirState};
 use mda_core::registry::TYPES;
 use mda_vault::adapters::FsConfigStore;
-use mda_vault::config::{MACHINE_FILE, MAX_VAULTS, MachineConfig, write_machine};
-use mda_vault::{DirState, create_type_dir, dir_state, validate_vault};
+use mda_vault::config::{MACHINE_FILE, MAX_VAULTS, MachineConfig};
+use mda_vault::validate_vault;
 
-use crate::error::{shown, vault_error};
+use crate::error::shown;
 use crate::location::resolver::LocationResolver;
-use crate::{ArtifactType, Ctx, OpError, Root, Source, error};
+use crate::{Ctx, OpError, Root, Source, error};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use crate::session::SessionState;
 use crate::session::inspector::VaultInspector;
 
 impl OpMeta for ConfigGetRequest {
@@ -74,108 +76,8 @@ impl OpRun for UseRequest {
 
 pub use mda_vault::config::config_dir;
 
-/// `vault.inspect` request: an absolute folder path.
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct InspectRequest {
-    pub path: String,
-}
-
-/// One type directory of an inspected folder.
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DirRow {
-    #[serde(rename = "type")]
-    pub artifact_type: ArtifactType,
-    pub dir: &'static str,
-    pub state: DirState,
-}
-
-/// `vault.inspect` response: the canonical path, whether it is a vault, every type dir's state,
-/// and the default-enabled types whose dir is missing.
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct InspectResponse {
-    pub path: String,
-    pub is_obsidian_vault: bool,
-    pub dirs: Vec<DirRow>,
-    pub missing_defaults: Vec<ArtifactType>,
-}
-
-fn yes() -> bool {
-    true
-}
-
-/// `vault.select` request: `createDefaults` (default `true`) creates missing default type dirs.
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct SelectRequest {
-    pub path: String,
-    #[serde(default = "yes")]
-    pub create_defaults: bool,
-}
-
-/// `vault.select` response: the canonical vault path and the type dirs created.
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SelectResponse {
-    pub path: String,
-    pub created: Vec<String>,
-}
-
-/// `vault.list` request (no fields).
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct ListRequest {}
-
-/// One known vault and whether it still validates.
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct KnownVault {
-    pub path: String,
-    pub available: bool,
-}
-
-/// `vault.list` response.
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ListResponse {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub default: Option<String>,
-    pub vaults: Vec<KnownVault>,
-}
-
-/// `vault.use` request: a known vault's path.
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct UseRequest {
-    pub path: String,
-}
-
-/// `vault.use` response: the canonical path now in use.
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UseResponse {
-    pub path: String,
-}
-
-/// `config.get` request (no fields).
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct ConfigGetRequest {}
-
-/// `config.get` response: session state only (no I/O).
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConfigGetResponse {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub vault: Option<String>,
-    pub source: Source,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub config_dir: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub default_error: Option<OpError>,
-}
+mod messages;
+pub use messages::*;
 
 /// Build the session context: `--vault` (fatal if invalid; machine file not read) > a valid stored
 /// default > none. A stale or corrupt default never fails: it becomes `default_error` (V-3).
@@ -267,14 +169,44 @@ pub(crate) fn machine(cx: &ExecutionContext<'_>) -> Result<(PathBuf, MachineConf
     Ok((dir, cfg))
 }
 
-/// Make `canon` the default (adding it when new) and write the machine file: the only config
-/// write in this module, hash-checked by `write_machine`.
-fn persist_default(dir: &Path, mut cfg: MachineConfig, canon: String) -> Result<(), OpError> {
+/// Make `canon` the default (adding it when new) and write the machine file.
+fn persist_default(
+    cx: &ExecutionContext<'_>,
+    dir: &Path,
+    mut cfg: MachineConfig,
+    canon: String,
+) -> Result<(), OpError> {
     if !cfg.vaults.contains(&canon) {
         cfg.vaults.push(canon.clone());
     }
     cfg.default = Some(canon);
-    Ok(write_machine(dir, &cfg)?)
+    write_machine_file(cx, dir, &cfg)
+}
+
+/// THE machine-file write of the ops (`vault.select|use`, `types.set_location`, `types.move.apply`):
+/// the serialized config through the services' `ConfigStore`, hash-checked with the hash `cfg` was
+/// read with (`file.conflict` on a race; a corrupt file never got here, `machine` refused it).
+pub(crate) fn write_machine_file(
+    cx: &ExecutionContext<'_>,
+    dir: &Path,
+    cfg: &MachineConfig,
+) -> Result<(), OpError> {
+    let errors = &cx.services.errors;
+    let store = cx
+        .services
+        .machine
+        .as_deref()
+        .ok_or_else(|| OpError::new(error::CONFIG_INVALID).with("path", ""))?;
+    let bytes = cfg
+        .to_bytes(&dir.join(MACHINE_FILE))
+        .map_err(|e| errors.rootless(e))?;
+    store
+        .write(
+            ConfigScope::Machine,
+            &bytes,
+            cfg.hash.as_deref().map(ContentHash::from_hex).as_ref(),
+        )
+        .map_err(|e| errors.rootless(e))
 }
 
 /// Switch the session to `root`. The old root is swapped out in one statement: no `borrow()` is
@@ -285,12 +217,22 @@ fn switch(ctx: &Ctx, root: Root) {
     ctx.default_error.take();
 }
 
+/// Switch the session to `root` (the D-36 bridge writes it back to `Ctx`, clearing a deferred
+/// default error as `switch` does).
+fn switch_session(cx: &ExecutionContext<'_>, root: Root) {
+    cx.session.set(SessionState::ActiveVault {
+        root,
+        source: Source::Default,
+    });
+}
+
 /// Create every default-enabled type dir that is not already a directory (a blocked one errors).
-fn create_defaults(root: &Root) -> Result<Vec<String>, OpError> {
+fn create_defaults(cx: &ExecutionContext<'_>, root: &Root) -> Result<Vec<String>, OpError> {
+    let store = cx.services.stores.store(root);
     let mut created = Vec::new();
     for t in TYPES.iter().filter(|t| t.default_enabled) {
-        if dir_state(root, t.dir) != DirState::Present
-            && create_type_dir(root, t.dir).map_err(|e| vault_error(e, root))?
+        if store.dir_state(Path::new(t.dir)) != DirState::Present
+            && crate::types::create_type_dir(cx, root, t.dir)?
         {
             created.push(t.dir.to_owned());
         }
@@ -340,7 +282,6 @@ pub fn inspect(
 /// assert!(r.is_err());
 /// ```
 pub fn select(cx: &ExecutionContext<'_>, req: SelectRequest) -> Result<SelectResponse, OpError> {
-    let ctx = cx.ctx;
     let root = open_vault(Path::new(&req.path))?;
     let (dir, cfg) = machine(cx)?;
     let path = canon(&root);
@@ -351,12 +292,12 @@ pub fn select(cx: &ExecutionContext<'_>, req: SelectRequest) -> Result<SelectRes
         );
     }
     let created = if req.create_defaults {
-        create_defaults(&root)?
+        create_defaults(cx, &root)?
     } else {
         Vec::new()
     };
-    persist_default(&dir, cfg, path.clone())?;
-    switch(ctx, root);
+    persist_default(cx, &dir, cfg, path.clone())?;
+    switch_session(cx, root);
     Ok(SelectResponse { path, created })
 }
 
@@ -395,15 +336,14 @@ pub fn list(cx: &ExecutionContext<'_>, _req: ListRequest) -> Result<ListResponse
 /// assert!(r.is_err());
 /// ```
 pub fn use_vault(cx: &ExecutionContext<'_>, req: UseRequest) -> Result<UseResponse, OpError> {
-    let ctx = cx.ctx;
     let root = open_vault(Path::new(&req.path))?;
     let (dir, cfg) = machine(cx)?;
     let path = canon(&root);
     if !cfg.vaults.contains(&path) {
         return Err(OpError::new(error::VAULT_UNKNOWN).with("path", req.path));
     }
-    persist_default(&dir, cfg, path.clone())?;
-    switch(ctx, root);
+    persist_default(cx, &dir, cfg, path.clone())?;
+    switch_session(cx, root);
     Ok(UseResponse { path })
 }
 
@@ -416,19 +356,24 @@ pub fn use_vault(cx: &ExecutionContext<'_>, req: UseRequest) -> Result<UseRespon
 /// let _ = mda_ops::command::with_ctx(&Ctx::new(None), |cx| get(cx, ConfigGetRequest {}));
 /// ```
 pub fn get(cx: &ExecutionContext<'_>, req: ConfigGetRequest) -> Result<ConfigGetResponse, OpError> {
-    let ctx = cx.ctx;
-    let _ = req;
+    let ConfigGetRequest {} = req;
+    let (vault, source, default_error) = match &*cx.session.state() {
+        SessionState::ActiveVault { root, source } => (Some(canon(root)), *source, None),
+        SessionState::UnavailableVault(e) => (None, Source::None, Some(e.clone())),
+        SessionState::NoVault => (None, Source::None, None),
+    };
     Ok(ConfigGetResponse {
-        vault: ctx.root.borrow().as_ref().map(canon),
-        source: ctx.source.get(),
-        config_dir: ctx.config_dir.as_ref().map(|d| shown(d)),
-        default_error: ctx.default_error.borrow().clone(),
+        vault,
+        source,
+        config_dir: cx.session.config_dir().map(shown),
+        default_error,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ArtifactType;
 
     #[test]
     fn stored_verbatim_paths_become_plain_and_dedupe() {
@@ -471,5 +416,56 @@ mod tests {
         };
         let (d, c) = machine(&cx).unwrap();
         assert_eq!((d, c.vaults), (dir, vec!["/x".to_owned()]));
+    }
+
+    /// A corrupt machine file is refused by `vault.select` and `types.set_location` and keeps its
+    /// bytes (sink: the machine `ConfigStore`).
+    #[test]
+    fn corrupt_machine_file_is_never_overwritten() {
+        use std::rc::Rc;
+
+        use mda_core::ports::memory::MemoryConfigStore;
+        use mda_core::ports::{ConfigScope, ConfigStore};
+
+        use crate::services::{Services, memory::MemoryStoreFactory};
+        use crate::session::{Session, SessionState};
+        use crate::types::{SetLocationRequest, set_location};
+
+        let base = std::env::temp_dir().join(format!("mda-corrupt-cfg-{}", std::process::id()));
+        std::fs::create_dir_all(base.join(".obsidian")).unwrap();
+        let cfg = Rc::new(MemoryConfigStore::default());
+        cfg.write(ConfigScope::Machine, b"vaults = 1\n", None)
+            .unwrap();
+        let services = Services::new(
+            Box::new(MemoryStoreFactory::default()),
+            Box::new(MemoryStoreFactory::default()),
+            Some(Box::new(Rc::clone(&cfg))),
+        );
+        let session = Session::new(
+            SessionState::NoVault,
+            Some(PathBuf::from("/mda-no-cfg-dir")),
+        );
+        let ctx = Ctx::new(None);
+        let cx = ExecutionContext {
+            ctx: &ctx,
+            session: &session,
+            services: &services,
+        };
+        let sel = SelectRequest {
+            path: base.to_string_lossy().into_owned(),
+            create_defaults: true,
+        };
+        assert_eq!(select(&cx, sel).unwrap_err().code, "config.invalid");
+        let loc = SetLocationRequest {
+            artifact_type: ArtifactType::Snippet,
+            vault: None,
+            dir: None,
+            root: None,
+        };
+        assert_eq!(set_location(&cx, loc).unwrap_err().code, "config.invalid");
+        let _ = std::fs::remove_dir_all(base);
+        let (bytes, _) = cfg.read(ConfigScope::Machine).unwrap().unwrap();
+        assert_eq!(bytes, b"vaults = 1\n");
+        assert!(session.active_root().is_none());
     }
 }

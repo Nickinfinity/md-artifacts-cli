@@ -4,16 +4,16 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use mda_core::hash::ContentHash;
 use mda_core::model::{ArtifactModel, ModelBlock, PayloadKind};
 use mda_core::multi_index::safe_rel_path;
 use mda_core::naming::{MAX_NAME_BYTES, NameError, node_ext, node_stem, slugify, validate_stem};
 use mda_core::registry::{ArtifactType, OutputNameKey};
 use mda_core::serialize::serialize;
-use mda_vault::{contain, content_hash, create_new};
+use mda_vault::adapters::Containment;
 
 use crate::artifact::{bad_path, check_dirs_at, generic_type, no_dot_below_root, segments};
 use crate::artifact_write::{map_serialize, max_bytes};
-use crate::error::vault_error_at;
 use crate::index::{BatchResponse, MAX_STEPS, StepResult, limit_error, path_error};
 use crate::location::{Place, map, physical};
 use crate::write_file::{WriteFileResponse, exists_actual};
@@ -70,7 +70,9 @@ pub fn create(
     let (place, root) = (&r.place, &r.place.root);
     no_dot_below_root(place, &r.rel, &req.dir)?;
     check_dirs_at(place, below)?;
-    contain(root, Path::new(&r.rel)).map_err(|e| vault_error_at(e, root, &req.dir))?;
+    Containment::new(root.clone())
+        .resolve(Path::new(&r.rel))
+        .map_err(|e| cx.services.errors.at_virtual(e, root, &req.dir))?;
 
     // Derive, build and serialize every file before the first write: a late rejection leaves nothing.
     let mut used = HashSet::new();
@@ -90,6 +92,7 @@ pub fn create(
         serialize(&index_model(t, &links), max_bytes()).map_err(|e| map_serialize(e, &path))?;
     files.push((String::new(), path, text));
 
+    let store = cx.services.stores.store(root);
     let results = files
         .into_iter()
         .map(|(rel_path, path, text)| {
@@ -98,11 +101,11 @@ pub fn create(
                 Err(e) => return StepResult::skipped(rel_path, e),
             };
             let rel = Path::new(&phys);
-            match create_new(root, rel, text.as_bytes()) {
+            match store.create_new(rel, text.as_bytes()) {
                 Ok(()) => StepResult::written(
                     rel_path,
                     WriteFileResponse {
-                        hash: content_hash(text.as_bytes()),
+                        hash: ContentHash::of(text.as_bytes()).as_str().to_owned(),
                         path,
                         warnings: vec![],
                         contains_escape: false,

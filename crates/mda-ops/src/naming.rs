@@ -7,9 +7,9 @@ use mda_core::registry::ArtifactType;
 
 use mda_core::naming::output_name;
 
+use crate::OpError;
 use crate::artifact::{load_at, locate_generic};
 use crate::write_file::check_whole_file;
-use crate::{Ctx, OpError};
 
 /// `naming.check` params: `fileName` (a stem, without `.md`) is checked as given; absent, the default
 /// stem is derived from `title`. `type` is validated and does not change the rule today.
@@ -42,7 +42,7 @@ impl crate::command::OpRun for CheckRequest {
         self: Box<Self>,
         cx: &crate::command::ExecutionContext<'_>,
     ) -> Result<serde_json::Value, crate::OpError> {
-        crate::command::respond(check(cx.ctx, *self))
+        crate::command::respond(check(cx, *self))
     }
 }
 
@@ -69,11 +69,11 @@ pub struct CheckResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, naming::{check, CheckRequest}};
+/// use mda_ops::{Ctx, command::with_ctx, naming::{check, CheckRequest}};
 /// let req: CheckRequest = serde_json::from_value(serde_json::json!({"type": "Snippet"})).unwrap();
-/// let _ = check(&Ctx::new(None), req);
+/// let _ = with_ctx(&Ctx::new(None), |cx| check(cx, req));
 /// ```
-pub fn check(_ctx: &Ctx, req: CheckRequest) -> Result<CheckResponse, OpError> {
+pub fn check(_cx: &ExecutionContext<'_>, req: CheckRequest) -> Result<CheckResponse, OpError> {
     let file_name = match req.file_name {
         Some(f) => f,
         None => mda_core::naming::default_stem(req.title.as_deref().unwrap_or("")),

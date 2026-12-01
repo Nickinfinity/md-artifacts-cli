@@ -78,8 +78,7 @@ impl crate::command::OpRun for PrefillRequest {
 /// assert!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| prefill::prefill(cx, req)).is_ok());
 /// ```
 pub fn prefill(cx: &ExecutionContext<'_>, req: PrefillRequest) -> Result<ArtifactModel, OpError> {
-    let ctx = cx.ctx;
-    let _ = ctx; // pure: no vault, no I/O
+    let _ = cx; // pure: no vault, no I/O
     generic_type(req.artifact_type)?;
     let name = req.file_name.as_deref();
     if req.text.len() > MAX_PREFILL_BYTES {

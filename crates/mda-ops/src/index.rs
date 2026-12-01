@@ -8,10 +8,9 @@ use mda_core::model::ParsedArtifact;
 use mda_core::multi_index::{RelPathError, dest_candidates, is_index, plan_links, safe_rel_path};
 use mda_core::parse::{decode, parse_from_content};
 use mda_core::render::{Values, Warning, check_values};
-use mda_vault::{Root, contain, read_bounded};
+use mda_vault::{Root, adapters::Containment};
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic, refuse_no_payload};
-use crate::error::vault_error_at;
 use crate::write_file::{WriteFileResponse, check_whole_file, emit_whole_file};
 use crate::{OpError, error};
 
@@ -268,7 +267,7 @@ pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse,
     if lp.steps.len() + lp.rejected.len() > MAX_LINKS {
         return Err(limit_error("links", MAX_LINKS));
     }
-    let (ir, dir) = index_root(&r)?;
+    let (ir, dir) = index_root(cx, &r)?;
     let mut skips: HashMap<String, Option<OpError>> = HashMap::new();
     let steps = lp
         .steps
@@ -277,7 +276,7 @@ pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse,
             let skip = skips
                 .entry(s.rel_path.clone())
                 .or_insert_with(|| {
-                    read_linked(root, &ir, dir, &s.rel_path)
+                    read_linked(cx, root, &ir, dir, &s.rel_path)
                         .and_then(|p| check_whole_file(&p))
                         .err()
                 })
@@ -313,25 +312,36 @@ fn check_index(p: &ParsedArtifact, path: &str) -> Result<(), OpError> {
 
 /// A `Root` on the index's own directory (🔒 R-22): a symlink inside it reaching another vault folder
 /// is contained to the vault but not to here. Returns the root and the virtual `index_dir`.
-fn index_root(r: &crate::location::Resolved) -> Result<(Root, &str), OpError> {
+fn index_root<'r>(
+    cx: &ExecutionContext<'_>,
+    r: &'r crate::location::Resolved,
+) -> Result<(Root, &'r str), OpError> {
     let (root, pdir) = (&r.place.root, r.rel.rsplit_once('/').map_or("", |(d, _)| d));
     let vdir = r.virt.rsplit_once('/').map_or("", |(d, _)| d);
-    let real = contain(root, Path::new(pdir)).map_err(|e| vault_error_at(e, root, vdir))?;
-    let ir = Root::new(&real).map_err(|e| vault_error_at(e, root, vdir))?;
+    let at = |e| cx.services.errors.at_virtual(e, root, vdir);
+    let real = Containment::new(root.clone())
+        .resolve(Path::new(pdir))
+        .map_err(at)?;
+    let ir = Root::new(&real).map_err(at)?;
     Ok((ir, vdir))
 }
 
 /// Read and parse one linked file through the index-dir root; errors map against the vault root so
 /// params stay vault-relative.
 fn read_linked(
+    cx: &ExecutionContext<'_>,
     root: &Root,
     ir: &Root,
     index_dir: &str,
     rel: &str,
 ) -> Result<ParsedArtifact, OpError> {
     let virt = format!("{index_dir}/{rel}");
-    let bytes = read_bounded(ir, Path::new(rel), MAX_ARTIFACT_BYTES)
-        .map_err(|e| vault_error_at(e, root, &virt))?;
+    let bytes = cx
+        .services
+        .stores
+        .store(ir)
+        .read(Path::new(rel), MAX_ARTIFACT_BYTES)
+        .map_err(|e| cx.services.errors.at_virtual(e, root, &virt))?;
     let content = decode(&bytes);
     let parsed = parse_from_content(&content, &virt);
     refuse_no_payload(&parsed, &content, &virt)?;
@@ -360,10 +370,11 @@ pub fn run(cx: &ExecutionContext<'_>, req: RunRequest) -> Result<BatchResponse, 
         return Err(limit_error("steps", MAX_STEPS));
     }
     check_values(&req.values)?;
-    let ws = Root::new(Path::new(&req.workspace_root)).map_err(OpError::from)?;
+    let ws =
+        Root::new(Path::new(&req.workspace_root)).map_err(|e| cx.services.errors.rootless(e))?;
     let idx = load_at(cx, &r)?.artifact;
     check_index(&idx, &req.path)?;
-    let (ir, dir) = index_root(&r)?;
+    let (ir, dir) = index_root(cx, &r)?;
     // ponytail: total work per run ~ 1 000 x (1 MiB read + <= 1 MiB render + write) ~ 3 GiB worst case -- add a run-wide byte budget if a real client needs it
     let results = req
         .steps
@@ -387,7 +398,7 @@ fn step(
     values: &Values,
 ) -> Result<WriteFileResponse, OpError> {
     let rel = safe_rel_path(&s.rel_path).map_err(|e| path_error(e, &s.rel_path))?;
-    let p = read_linked(root, ir, dir, &rel).map_err(|e| echo_path(e, &s.rel_path))?;
+    let p = read_linked(cx, root, ir, dir, &rel).map_err(|e| echo_path(e, &s.rel_path))?;
     emit_whole_file(
         cx,
         ws,

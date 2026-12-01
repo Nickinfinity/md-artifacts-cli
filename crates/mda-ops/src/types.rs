@@ -3,11 +3,14 @@
 //! disabling never deletes it (V-11). Ports the settings panel's type toggles minus the delete.
 
 use mda_core::registry::TypeInfo;
-use mda_vault::config::{read_vault_config, write_vault_config};
-use mda_vault::{DirState, create_type_dir, dir_state};
+use std::path::Path;
+
+use mda_core::hash::ContentHash;
+use mda_core::ports::{ConfigScope, DirState};
+use mda_vault::Root;
+use mda_vault::config::{VAULT_FILE, VaultConfig};
 
 use crate::artifact::TreeError;
-use crate::error::vault_error;
 use crate::error::{ARTIFACT_BAD_PATH, CONFIG_LOCATION_CONFLICT, CONFIG_LOCATION_INVALID};
 use crate::location::{
     LocationSpec, LocationView, check_location, persist_location, place_for, resolve,
@@ -136,11 +139,10 @@ fn row(cx: &ExecutionContext<'_>, t: &TypeInfo) -> Result<TypeRow, OpError> {
         Err(e) => return Err(e),
     };
     let root = &place.root;
-    let cfg = read_vault_config(root).map_err(|e| vault_error(e, root))?;
-    let dir_exists = place
-        .base
-        .as_deref()
-        .is_none_or(|b| dir_state(root, b) == DirState::Present);
+    let cfg = read_vault_config(cx, root)?;
+    let dir_exists = place.base.as_deref().is_none_or(|b| {
+        cx.services.stores.store(root).dir_state(Path::new(b)) == DirState::Present
+    });
     Ok(TypeRow {
         artifact_type: t.artifact_type,
         dir: t.dir,
@@ -168,17 +170,17 @@ pub fn set_enabled(
 ) -> Result<SetEnabledResponse, OpError> {
     let place = resolve(cx, req.artifact_type)?;
     let root = &place.root;
-    let err = |e| vault_error(e, root);
+    let err = |e| cx.services.errors.at_root(e, root);
     // Read first: a corrupt file refuses before any directory is made.
-    let mut cfg = read_vault_config(root).map_err(err)?;
+    let mut cfg = read_vault_config(cx, root)?;
     // Create before writing: a refused mkdir must not leave an enabled type with no directory.
     // Disable is a config write only; nothing here removes a path (V-11).
     let created = match (&place.base, req.enabled) {
-        (Some(b), true) => create_type_dir(root, b).map_err(err)?,
+        (Some(b), true) => create_type_dir(cx, root, b)?,
         _ => false,
     };
     cfg.set_enabled(req.artifact_type, req.enabled);
-    write_vault_config(root, &cfg).map_err(err)?;
+    write_vault_config(cx, root, &cfg).map_err(err)?;
     Ok(SetEnabledResponse {
         artifact_type: req.artifact_type,
         enabled: req.enabled,
@@ -231,15 +233,98 @@ pub fn set_location(
     let place = place_for(cx, t, loc.as_ref())?;
     if let Some(b) = &place.base {
         let root = &place.root;
-        let enabled = read_vault_config(root)
-            .map_err(|e| vault_error(e, root))?
-            .enabled(t);
-        if enabled == Some(true) {
-            create_type_dir(root, b).map_err(|e| vault_error(e, root))?;
+        if read_vault_config(cx, root)?.enabled(t) == Some(true) {
+            create_type_dir(cx, root, b)?;
         }
     }
-    persist_location(&dir, cfg, t, loc)?;
+    persist_location(cx, &dir, cfg, t, loc)?;
     Ok(SetLocationResponse {
         location: LocationView::of(&place),
     })
+}
+
+/// The vault file of `root` through the services' `ConfigStore` (missing = empty), parsed and
+/// validated by the config model; every failure is `at_root`.
+pub(crate) fn read_vault_config(
+    cx: &ExecutionContext<'_>,
+    root: &Root,
+) -> Result<VaultConfig, OpError> {
+    let errors = &cx.services.errors;
+    match cx.services.stores.config(root).read(ConfigScope::Vault) {
+        Ok(None) => Ok(VaultConfig::default()),
+        Ok(Some((bytes, _))) => VaultConfig::parse(&bytes, &root.path().join(VAULT_FILE))
+            .map_err(|e| errors.at_root(e, root)),
+        Err(e) => Err(errors.at_root(e, root)),
+    }
+}
+
+/// Write the vault file through the `ConfigStore` (hash-checked with `cfg.hash`).
+fn write_vault_config(
+    cx: &ExecutionContext<'_>,
+    root: &Root,
+    cfg: &VaultConfig,
+) -> Result<(), mda_core::ports::StoreError> {
+    let bytes = cfg.to_bytes(&root.path().join(VAULT_FILE))?;
+    cx.services.stores.config(root).write(
+        ConfigScope::Vault,
+        &bytes,
+        cfg.hash.as_deref().map(ContentHash::from_hex).as_ref(),
+    )
+}
+
+/// Create the type dir `dir` (one level, create-only) through the `PathProvisioner`; `true` when
+/// it was created.
+pub(crate) fn create_type_dir(
+    cx: &ExecutionContext<'_>,
+    root: &Root,
+    dir: &str,
+) -> Result<bool, OpError> {
+    cx.services
+        .stores
+        .provisioner(root)
+        .create_dir(Path::new(dir))
+        .map_err(|e| cx.services.errors.at_root(e, root))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::{Services, StoreFactory, memory::MemoryStoreFactory};
+    use crate::session::Session;
+    use crate::{Ctx, Root};
+    use mda_core::ports::ConfigScope;
+
+    /// `types.list` reads the vault file through the services' `ConfigStore`, not the disk.
+    #[test]
+    fn list_reads_the_services_vault_config() {
+        let dir = std::env::temp_dir().join(format!("mda-types-unit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let root = Root::new(&dir).unwrap();
+        let factory = MemoryStoreFactory::default();
+        factory
+            .config(&root)
+            .write(
+                ConfigScope::Vault,
+                b"[types.Snippet]\nenabled = true\n",
+                None,
+            )
+            .unwrap();
+        let services = Services::new(
+            Box::new(factory),
+            Box::new(MemoryStoreFactory::default()),
+            None,
+        );
+        let ctx = Ctx::new(Some(root));
+        let session = Session::from_ctx(&ctx);
+        let cx = ExecutionContext {
+            ctx: &ctx,
+            session: &session,
+            services: &services,
+        };
+        let rows = list(&cx, ListTypesRequest {}).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+        // the dir `Snippets/` does not exist anywhere: only the config says enabled
+        assert_eq!(rows[0].enabled, Some(true));
+        assert_eq!(rows[0].dir_exists, Some(false));
+    }
 }

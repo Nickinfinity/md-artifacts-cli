@@ -5,13 +5,13 @@
 use crate::command::ExecutionContext;
 use std::path::Path;
 
+use mda_core::hash::ContentHash;
 use mda_core::model::ParsedArtifact;
 use mda_core::naming::output_name;
 use mda_core::render::{Values, Warning, check_values, render_artifact};
-use mda_vault::{Root, VaultError, content_hash, create_new, replace};
+use mda_vault::{Root, VaultError};
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic, segments};
-use crate::error::vault_error;
 use crate::render::render_error;
 use crate::{OpError, error};
 
@@ -95,17 +95,20 @@ pub fn write_file(
     }
     check_dest(&req.dest_dir)?;
     check_values(&req.values)?;
-    let ws = Root::new(Path::new(&req.workspace_root)).map_err(OpError::from)?;
+    let ws =
+        Root::new(Path::new(&req.workspace_root)).map_err(|e| cx.services.errors.rootless(e))?;
     let p = load_at(cx, &r)?.artifact;
-    emit_whole_file(
+    emit(
         cx,
-        &ws,
-        &req.dest_dir,
-        &p,
-        req.block,
-        req.file_name.as_deref(),
-        &req.values,
-        req.expected_hash.as_deref(),
+        &WholeFile {
+            ws: &ws,
+            dest_dir: &req.dest_dir,
+            artifact: &p,
+            block: req.block,
+            file_name: req.file_name.as_deref(),
+            values: &req.values,
+            expected: req.expected_hash.as_deref(),
+        },
     )
 }
 
@@ -128,10 +131,53 @@ pub(crate) fn check_whole_file(p: &ParsedArtifact) -> Result<(), OpError> {
     Ok(())
 }
 
-/// The reusable core: type checks, output name, render, then an atomic write inside `ws`. Also the
-/// per-step writer of `index.run`, so the `destDir` rule lives here and cannot be bypassed.
-// 8 args: `cx` joins the seven only so `exists_actual` can read through the store; T4.9 (group A)
-// moves this writer onto `cx.services.sinks` and reshapes the signature.
+/// One whole-file emission: where it goes and what is rendered. Pattern: Parameter Object (Value
+/// Object) — replaces the seven loose arguments of the old `emit_whole_file`.
+///
+/// # Examples
+pub(crate) struct WholeFile<'a> {
+    pub ws: &'a Root,
+    pub dest_dir: &'a str,
+    pub artifact: &'a ParsedArtifact,
+    pub block: Option<usize>,
+    pub file_name: Option<&'a str>,
+    pub values: &'a Values,
+    pub expected: Option<&'a str>,
+}
+
+/// The reusable core: type checks, output name, render, then an atomic write inside `ws` through
+/// the workspace sink. Also the per-step writer of `index.run`, so the `destDir` rule lives here
+/// and cannot be bypassed.
+pub(crate) fn emit(
+    cx: &ExecutionContext<'_>,
+    w: &WholeFile<'_>,
+) -> Result<WriteFileResponse, OpError> {
+    check_whole_file(w.artifact)?;
+    let name = output_name(w.artifact, w.file_name)?;
+    let rel = dest_rel(w.dest_dir, &name)?;
+    let out = render_artifact(w.artifact, w.block, None, w.values).map_err(render_error)?;
+    let bytes = out.output.as_bytes();
+    let path = Path::new(&rel);
+    let sink = cx.services.sinks.sink(w.ws);
+    match w.expected {
+        None => sink
+            .create_new(path, bytes)
+            .map_err(|e| exists_actual(cx, w.ws, path, &rel, e))?,
+        Some(h) => sink
+            .replace(path, bytes, &ContentHash::from_hex(h), MAX_ARTIFACT_BYTES)
+            .map_err(|e| cx.services.errors.at_root(e, w.ws))?,
+    }
+    Ok(WriteFileResponse {
+        path: rel,
+        hash: ContentHash::of(bytes).as_str().to_owned(),
+        warnings: out.warnings,
+        contains_escape: out.contains_escape,
+    })
+}
+
+/// `emit` with the loose argument list, for `index.run` (group B) until it builds a `WholeFile`;
+/// deleted with that move.
+// 8 args only because `cx` joins the old seven; the wrapper dies with its last caller.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn emit_whole_file(
     cx: &ExecutionContext<'_>,
@@ -143,24 +189,18 @@ pub(crate) fn emit_whole_file(
     values: &Values,
     expected: Option<&str>,
 ) -> Result<WriteFileResponse, OpError> {
-    check_whole_file(p)?;
-    let name = output_name(p, file_name)?;
-    let rel = dest_rel(dest_dir, &name)?;
-    let out = render_artifact(p, block, None, values).map_err(render_error)?;
-    let bytes = out.output.as_bytes();
-    let path = Path::new(&rel);
-    match expected {
-        None => create_new(ws, path, bytes).map_err(|e| exists_actual(cx, ws, path, &rel, e))?,
-        Some(h) => {
-            replace(ws, path, bytes, h, MAX_ARTIFACT_BYTES).map_err(|e| vault_error(e, ws))?;
-        }
-    }
-    Ok(WriteFileResponse {
-        path: rel,
-        hash: content_hash(bytes),
-        warnings: out.warnings,
-        contains_escape: out.contains_escape,
-    })
+    emit(
+        cx,
+        &WholeFile {
+            ws,
+            dest_dir,
+            artifact: p,
+            block,
+            file_name,
+            values,
+            expected,
+        },
+    )
 }
 
 fn check_dest(dest_dir: &str) -> Result<(), OpError> {

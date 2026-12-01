@@ -6,18 +6,17 @@ use crate::command::ExecutionContext;
 use std::path::Path;
 
 use mda_core::error::Refusal;
+use mda_core::hash::ContentHash;
 use mda_core::model::ArtifactModel;
 use mda_core::parse::{decode, parse_from_content};
 use mda_core::patch::{CodeTarget, FmField, PatchError, patch_code, patch_field};
 use mda_core::serialize::{SerializeError, serialize};
-use mda_vault::{content_hash, create_new, delete as vault_delete, replace};
 
 use crate::artifact::{
-    MAX_ARTIFACT_BYTES, bad_path, check_dirs_at, locate, locate_generic, mid_dirs,
-    refuse_no_payload, segments,
+    MAX_ARTIFACT_BYTES, bad_path, check_dirs, locate, locate_generic, mid_dirs, refuse_no_payload,
+    segments,
 };
 use crate::artifact_rewrite::{read_checked_at, rewrite_at};
-use crate::error::vault_error_at;
 use crate::write_file::exists_actual;
 use crate::{OpError, error};
 
@@ -251,7 +250,7 @@ pub(crate) fn not_serializable(r: Refusal) -> OpError {
 
 pub(crate) fn written(path: String, text: &str) -> WriteResponse {
     WriteResponse {
-        hash: content_hash(text.as_bytes()),
+        hash: ContentHash::of(text.as_bytes()).as_str().to_owned(),
         path,
     }
 }
@@ -275,12 +274,15 @@ pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResp
     // D-7/D-8: only the last segment's stem is name-checked, and only on a new name; new
     // directory segments (D-28) are checked first.
     let segs = segments(&req.path).map_err(|()| bad_path(&req.path))?;
-    check_dirs_at(&r.place, mid_dirs(&segs))?;
+    check_dirs(cx, &r.place, mid_dirs(&segs))?;
     let file = req.path.rsplit('/').next().unwrap_or_default();
     mda_core::naming::validate_stem(file.strip_suffix(".md").unwrap_or(file))?;
     let text = serialize(&req.model, max_bytes()).map_err(|e| map_serialize(e, &req.path))?;
     let rel = Path::new(&r.rel);
-    create_new(root, rel, text.as_bytes())
+    cx.services
+        .stores
+        .store(root)
+        .create_new(rel, text.as_bytes())
         .map_err(|e| exists_actual(cx, root, rel, &req.path, e))?;
     Ok(written(req.path, &text))
 }
@@ -382,14 +384,16 @@ pub fn patch(cx: &ExecutionContext<'_>, req: PatchRequest) -> Result<WriteRespon
     // Written without a BOM, as `update` and Obsidian write (decision #36).
     let out = patched;
     too_large(&req.path, out.len())?;
-    replace(
-        root,
-        Path::new(&r.rel),
-        out.as_bytes(),
-        &req.expected_hash,
-        MAX_ARTIFACT_BYTES,
-    )
-    .map_err(|e| vault_error_at(e, root, &req.path))?;
+    cx.services
+        .stores
+        .store(root)
+        .replace(
+            Path::new(&r.rel),
+            out.as_bytes(),
+            &ContentHash::from_hex(&req.expected_hash),
+            MAX_ARTIFACT_BYTES,
+        )
+        .map_err(|e| cx.services.errors.at_virtual(e, root, &req.path))?;
     Ok(written(req.path, &out))
 }
 
@@ -406,13 +410,15 @@ pub fn patch(cx: &ExecutionContext<'_>, req: PatchRequest) -> Result<WriteRespon
 pub fn delete(cx: &ExecutionContext<'_>, req: DeleteRequest) -> Result<DeleteResponse, OpError> {
     let r = locate(cx, &req.path)?;
     let root = &r.place.root;
-    vault_delete(
-        root,
-        Path::new(&r.rel),
-        &req.expected_hash,
-        MAX_ARTIFACT_BYTES,
-    )
-    .map_err(|e| vault_error_at(e, root, &req.path))?;
+    cx.services
+        .stores
+        .store(root)
+        .delete(
+            Path::new(&r.rel),
+            &ContentHash::from_hex(&req.expected_hash),
+            MAX_ARTIFACT_BYTES,
+        )
+        .map_err(|e| cx.services.errors.at_virtual(e, root, &req.path))?;
     Ok(DeleteResponse { path: req.path })
 }
 

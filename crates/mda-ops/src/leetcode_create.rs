@@ -8,7 +8,6 @@ use mda_core::leetcode::{
     LeetCodeDifficulty, LeetcodeType, SkeletonInput, skeleton, validate_tag, validate_title,
 };
 use mda_core::naming::validate_stem;
-use mda_vault::create_new;
 
 use crate::artifact::{bad_path, check_dirs_at, leetcode_path, locate, mid_dirs, segments};
 use crate::artifact_write::{WriteResponse, too_large, written};
@@ -102,7 +101,10 @@ pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResp
     let text = skeleton(&req.into());
     too_large(&path, text.len())?;
     let rel = Path::new(&r.rel);
-    create_new(&r.place.root, rel, text.as_bytes())
+    cx.services
+        .stores
+        .store(&r.place.root)
+        .create_new(rel, text.as_bytes())
         .map_err(|e| exists_actual(cx, &r.place.root, rel, &path, e))?;
     Ok(written(path, &text))
 }
@@ -140,5 +142,26 @@ mod tests {
         assert_eq!(err.params["max"], MAX_ARTIFACT_BYTES.to_string());
         assert!(err.params["size"].parse::<u64>().unwrap() > MAX_ARTIFACT_BYTES);
         assert!(!file && !dir_made);
+    }
+
+    /// W4c1: create lands in the injected store, not on disk (the `Ctx` root is an empty vault).
+    #[test]
+    fn create_writes_through_the_store() {
+        use mda_core::ports::ArtifactReader;
+        crate::services::memory::run("lc-create", |cx, store| {
+            let req = CreateRequest {
+                path: "LeetCode/two-sum.md".into(),
+                title: "Two Sum".into(),
+                leetcode_type: LeetcodeType::Function,
+                difficulty: LeetCodeDifficulty::Easy,
+                algorithm: None,
+                tags: None,
+            };
+            let r = create(cx, req).unwrap();
+            let bytes = store
+                .read(Path::new("LeetCode/two-sum.md"), 1 << 20)
+                .unwrap();
+            assert_eq!(r.hash, mda_core::hash::ContentHash::of(&bytes).as_str());
+        });
     }
 }

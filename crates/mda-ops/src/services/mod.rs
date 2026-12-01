@@ -7,8 +7,10 @@ pub mod memory;
 
 use std::path::PathBuf;
 
-use mda_core::ports::{ArtifactStore, ConfigStore, FileWriter, VaultWalk};
-use mda_vault::adapters::{Containment, FsArtifactStore, FsConfigStore, FsFileWriter, FsVaultWalk};
+use mda_core::ports::{ArtifactStore, ConfigStore, FileWriter, PathProvisioner, VaultWalk};
+use mda_vault::adapters::{
+    Containment, FsArtifactStore, FsConfigStore, FsFileWriter, FsPathProvisioner, FsVaultWalk,
+};
 
 use crate::error::ErrorTranslator;
 use crate::{Ctx, Root};
@@ -27,6 +29,8 @@ pub trait StoreFactory {
     fn walker(&self, roots: &[Root]) -> Box<dyn VaultWalk>;
     /// The vault-scope config store of `root` (follows `vault.use` / `select`).
     fn config(&self, root: &Root) -> Box<dyn ConfigStore>;
+    /// The create-only folder maker contained to `root` (type dirs).
+    fn provisioner(&self, root: &Root) -> Box<dyn PathProvisioner>;
 }
 
 /// Makes the writer for a client's workspace root, per request. Pattern: Factory Method.
@@ -64,6 +68,10 @@ impl StoreFactory for FsStoreFactory {
 
     fn config(&self, root: &Root) -> Box<dyn ConfigStore> {
         Box::new(FsConfigStore::vault(root.clone()))
+    }
+
+    fn provisioner(&self, root: &Root) -> Box<dyn PathProvisioner> {
+        Box::new(FsPathProvisioner::new(Containment::new(root.clone())))
     }
 }
 

@@ -153,16 +153,10 @@ pub fn read_machine(dir: &Path) -> Result<MachineConfig, VaultError> {
 /// write_machine(std::path::Path::new("/tmp/mda-cfg"), &MachineConfig::default()).unwrap();
 /// ```
 pub fn write_machine(dir: &Path, cfg: &MachineConfig) -> Result<(), VaultError> {
-    let mut table = cfg.rest.clone();
-    if let Some(d) = &cfg.default {
-        table.insert("default".into(), d.clone().into());
-    }
-    table.insert("vaults".into(), cfg.vaults.clone().into());
-    let path = dir.join(MACHINE_FILE);
-    let text = serialize(&table, &path)?;
+    let text = cfg.to_bytes(&dir.join(MACHINE_FILE))?;
     FsConfigStore::machine(dir.to_path_buf()).write(
         ConfigScope::Machine,
-        text.as_bytes(),
+        &text,
         cfg.hash.as_deref().map(ContentHash::from_hex).as_ref(),
     )
 }
@@ -196,10 +190,10 @@ pub fn read_vault_config(root: &Root) -> Result<VaultConfig, VaultError> {
 /// write_vault_config(&root, &VaultConfig::default()).unwrap();
 /// ```
 pub fn write_vault_config(root: &Root, cfg: &VaultConfig) -> Result<(), VaultError> {
-    let text = serialize(&cfg.table, &root.path().join(VAULT_FILE))?;
+    let text = cfg.to_bytes(&root.path().join(VAULT_FILE))?;
     FsConfigStore::vault(root.clone()).write(
         ConfigScope::Vault,
-        text.as_bytes(),
+        &text,
         cfg.hash.as_deref().map(ContentHash::from_hex).as_ref(),
     )
 }
@@ -222,6 +216,24 @@ fn parse_table(bytes: &[u8], path: &Path) -> Result<(toml::Table, ContentHash), 
 }
 
 impl MachineConfig {
+    /// The file's bytes (`default`, `vaults`, every other key kept); `path` names the file in
+    /// `ConfigInvalid`. A caller writes them through `ConfigStore::write` with `hash`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_vault::config::MachineConfig;
+    /// let b = MachineConfig::default().to_bytes(std::path::Path::new("/c/config.toml")).unwrap();
+    /// assert_eq!(b, b"vaults = []\n");
+    /// ```
+    pub fn to_bytes(&self, path: &Path) -> Result<Vec<u8>, VaultError> {
+        let mut table = self.rest.clone();
+        if let Some(d) = &self.default {
+            table.insert("default".into(), d.clone().into());
+        }
+        table.insert("vaults".into(), self.vaults.clone().into());
+        Ok(serialize(&table, path)?.into_bytes())
+    }
     /// Parse and validate machine-file bytes (spec §12.1); `path` names the file in
     /// `ConfigInvalid`. `hash` is the hash of `bytes`.
     ///
@@ -241,6 +253,20 @@ impl MachineConfig {
 }
 
 impl VaultConfig {
+    /// The file's bytes (the whole table, unknown keys kept); `path` names the file in
+    /// `ConfigInvalid`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_vault::config::VaultConfig;
+    /// let b = VaultConfig::default().to_bytes(std::path::Path::new("/v/.mda/config.toml")).unwrap();
+    /// assert!(b.is_empty());
+    /// ```
+    pub fn to_bytes(&self, path: &Path) -> Result<Vec<u8>, VaultError> {
+        Ok(serialize(&self.table, path)?.into_bytes())
+    }
+
     /// Parse and validate vault-file bytes (`types` a table of tables whose `enabled` is a bool);
     /// `path` names the file in `ConfigInvalid`. `hash` is the hash of `bytes`.
     ///

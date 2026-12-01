@@ -3,15 +3,13 @@
 //! `plan` writes nothing; `apply` re-walks the source, checks it against the plan, and only then
 //! writes. Non-`.md` entries are left behind (warned); a crashed move is not resumed (D-18).
 
-use mda_core::registry::ArtifactType;
-use mda_vault::content_hash;
-
 use crate::OpError;
 use crate::location::{
     LocationSpec, LocationView, check_location, persist_location, place_for, resolve,
 };
 use crate::scope::FileRef;
 use crate::vault::machine;
+use mda_core::registry::ArtifactType;
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 
@@ -124,11 +122,11 @@ pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse,
     let loc = req.to.to_location(t)?;
     check_location(cx, &cfg, t, loc.as_ref())?;
     let target = place_for(cx, t, loc.as_ref())?;
-    let (files, left) = shared::walk_source(t, &resolve(cx, t)?)?;
+    let (files, left) = shared::walk_source(cx, t, &resolve(cx, t)?)?;
     let mut conflicts = Vec::new();
     for s in &files {
         let clash = match shared::target_rel(t, &target, &s.virt) {
-            Ok(rel) => shared::occupied(&target, &rel, &s.virt)?,
+            Ok(rel) => shared::occupied(cx, &target, &rel, &s.virt)?,
             Err(e) if e.code == crate::error::MOVE_BAD_PATH => true,
             Err(e) => return Err(e),
         };
@@ -142,7 +140,7 @@ pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse,
             .iter()
             .map(|s| FileRef {
                 path: s.virt.clone(),
-                hash: content_hash(&s.bytes),
+                hash: shared::hash_of(&s.bytes),
             })
             .collect(),
         conflicts,
@@ -169,19 +167,19 @@ pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<ApplyRespon
     let src = resolve(cx, t)?; // kept: after the switch `resolve` points at the target
     apply::overlap(&src, &target)?;
     apply::bounds(t, &req.files)?;
-    let (files, left) = shared::walk_source(t, &src)?;
+    let (files, left) = shared::walk_source(cx, t, &src)?;
     apply::matches_plan(&files, &req.files)?;
     let rels = files
         .iter()
         .map(|s| shared::target_rel(t, &target, &s.virt))
         .collect::<Result<Vec<_>, _>>()?;
-    let made = apply::copy_verified(&target, &files, &rels)?;
-    if let Err(e) = persist_location(&dir, cfg, t, loc) {
-        apply::rollback(&target, &made);
+    let made = apply::copy_verified(cx, &target, &files, &rels)?;
+    if let Err(e) = persist_location(cx, &dir, cfg, t, loc) {
+        apply::rollback(cx, &target, &made);
         return Err(e);
     }
     let mut warnings: Vec<OpError> = shared::left_warning(left).into_iter().collect();
-    warnings.extend(apply::delete_sources(&src, &files));
+    warnings.extend(apply::delete_sources(cx, &src, &files));
     Ok(ApplyResponse {
         moved: files.len(),
         location: LocationView::of(&target),

@@ -4,17 +4,16 @@
 use std::path::Path;
 
 use mda_core::error::{NotSerializableReason, Refused};
+use mda_core::hash::ContentHash;
 use mda_core::leetcode::{
     AttemptEntry, Discriminator, LeetCodeStatus, OutcomeExpect, discriminator, insert_solved_meta,
     outcome_guard, parse, patch_status, prepend_attempt, validate_language,
 };
 use mda_core::parse::decode;
-use mda_vault::{content_hash, replace};
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, leetcode_path, locate};
 use crate::artifact_rewrite::read_checked_at;
 use crate::artifact_write::{WriteResponse, too_large, written};
-use crate::error::vault_error_at;
 use crate::{OpError, error};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
@@ -173,7 +172,7 @@ pub fn record_outcome(
     if solved.is_none() && attempt.is_none() && status == before.status {
         return Ok(WriteResponse {
             path: r.virt,
-            hash: content_hash(&bytes),
+            hash: ContentHash::of(&bytes).as_str().to_owned(),
         });
     }
     let mut out = text;
@@ -194,13 +193,51 @@ pub fn record_outcome(
     };
     outcome_guard(&before, &parse(&out), &want).map_err(refuse)?;
     too_large(&r.virt, out.len())?;
-    replace(
-        &r.place.root,
-        Path::new(&r.rel),
-        out.as_bytes(),
-        &req.expected_hash,
-        MAX_ARTIFACT_BYTES,
-    )
-    .map_err(|e| vault_error_at(e, &r.place.root, &r.virt))?;
+    cx.services
+        .stores
+        .store(&r.place.root)
+        .replace(
+            Path::new(&r.rel),
+            out.as_bytes(),
+            &ContentHash::from_hex(&req.expected_hash),
+            MAX_ARTIFACT_BYTES,
+        )
+        .map_err(|e| cx.services.errors.at_virtual(e, &r.place.root, &r.virt))?;
     Ok(written(r.virt, &out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mda_core::hash::ContentHash;
+    use mda_core::leetcode::{LeetCodeDifficulty, LeetcodeType, SkeletonInput, skeleton};
+    use mda_core::ports::{ArtifactReader, FileWriter};
+
+    /// W4c1: the hash-checked replace goes through the injected store.
+    #[test]
+    fn record_outcome_replaces_through_the_store() {
+        crate::services::memory::run("lc-outcome", |cx, store| {
+            let text = skeleton(&SkeletonInput {
+                title: "T".into(),
+                leetcode_type: LeetcodeType::Function,
+                difficulty: LeetCodeDifficulty::Easy,
+                algorithm: None,
+                tags: vec![],
+            });
+            let p = Path::new("LeetCode/t.md");
+            store.create_new(p, text.as_bytes()).unwrap();
+            let req = RecordOutcomeRequest {
+                path: "LeetCode/t.md".into(),
+                expected_hash: ContentHash::of(text.as_bytes()).as_str().into(),
+                status: LeetCodeStatus::Solved,
+                language: "python".into(),
+                solved: None,
+                attempt: None,
+            };
+            let r = record_outcome(cx, req).unwrap();
+            let now = store.read(p, 1 << 20).unwrap();
+            assert_ne!(now, text.as_bytes());
+            assert_eq!(r.hash, ContentHash::of(&now).as_str());
+        });
+    }
 }

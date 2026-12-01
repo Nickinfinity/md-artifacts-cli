@@ -181,9 +181,8 @@ impl crate::command::OpRun for TextRequest {
 /// assert!(!mda_ops::command::with_ctx(&Ctx::new(None), |cx| render::text(cx, req)).unwrap().contains_escape);
 /// ```
 pub fn text(cx: &ExecutionContext<'_>, req: TextRequest) -> Result<Rendered, OpError> {
-    let ctx = cx.ctx;
-    // Pure: no vault, so no `root_of`. Same gates and order as `artifact.render`.
-    let _ = ctx;
+    // Pure: no vault. Same gates and order as `artifact.render`.
+    let _ = cx;
     if req.text.len() as u64 > MAX_ARTIFACT_BYTES {
         return Err(OpError::new(error::FILE_TOO_LARGE)
             .with("path", "")

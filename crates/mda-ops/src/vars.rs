@@ -5,12 +5,12 @@
 use crate::command::ExecutionContext;
 use std::path::Path;
 
+use mda_core::hash::ContentHash;
 use mda_core::model::ArtifactModel;
 use mda_core::naming::{default_stem, validate_stem};
 use mda_core::parse::text::js_trim;
 use mda_core::serialize::serialize;
 use mda_core::variables::{self, EditError};
-use mda_vault::{content_hash, create_new};
 
 use crate::artifact::{
     artifact_path, bad_path, check_dirs_at, locate, no_dot_below_root, segments,
@@ -77,8 +77,12 @@ pub(crate) fn create_variables_file(
         format!("{}/{stem}.md", at.rel)
     };
     let (root, rel) = (&at.place.root, Path::new(&phys));
-    create_new(root, rel, text.as_bytes()).map_err(|e| exists_actual(cx, root, rel, &path, e))?;
-    let hash = content_hash(text.as_bytes());
+    cx.services
+        .stores
+        .store(root)
+        .create_new(rel, text.as_bytes())
+        .map_err(|e| exists_actual(cx, root, rel, &path, e))?;
+    let hash = ContentHash::of(text.as_bytes()).as_str().to_owned();
     Ok(WriteResponse { path, hash })
 }
 
@@ -268,4 +272,21 @@ pub fn var_delete(
 /// The directory segments below the type dir of `dir`'s segments (all of them; `dir` has no file).
 fn mid_dirs_of<'a>(segs: &'a [&'a str]) -> &'a [&'a str] {
     segs.get(1..).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mda_core::ports::ArtifactReader;
+
+    #[test]
+    fn file_new_writes_through_the_store() {
+        crate::services::memory::run("vars-file-new", |cx, store| {
+            let req: NewFileRequest =
+                serde_json::from_value(serde_json::json!({"title": "Dev"})).unwrap();
+            let got = file_new(cx, req).unwrap();
+            let bytes = store.read(Path::new("Variables/dev.md"), 1 << 20).unwrap();
+            assert_eq!(got.hash, mda_core::hash::ContentHash::of(&bytes).as_str());
+        });
+    }
 }

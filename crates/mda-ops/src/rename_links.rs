@@ -5,19 +5,22 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use mda_core::hash::ContentHash;
 use mda_core::multi_index::{is_index, plan_links, rewrite_links};
 use mda_core::parse::{decode, parse_from_content};
 use mda_core::patch::patch_index_body;
+use mda_core::ports::{StoreError, WalkMode};
 use mda_core::registry::type_for_dir;
-use mda_vault::{VaultError, contain, content_hash, replace, walk_md};
 
 use crate::OpError;
-use crate::artifact::MAX_ARTIFACT_BYTES;
+use crate::artifact::{MAX_ARTIFACT_BYTES, canonical};
 use crate::artifact_rename::UpdatedIndex;
-use crate::error::{
-    RENAME_INDEX_LINK, RENAME_LINK_UPDATE_FAILED, RENAME_LINKS_UNCHECKED, vault_error,
-};
+use crate::command::ExecutionContext;
+use crate::error::{RENAME_INDEX_LINK, RENAME_LINK_UPDATE_FAILED, RENAME_LINKS_UNCHECKED};
 use crate::location::{Place, map};
+
+/// A scan visitor: one `.md` file's virtual-less physical path and its bytes or read error.
+type Visit<'v> = dyn FnMut(&str, Result<Vec<u8>, StoreError>) + 'v;
 
 /// One linking index found by the scan: its bytes as read (the write's hash check), the distinct raw
 /// links to the old path, and how many link steps match (undeduped: it sizes the rewrite).
@@ -52,19 +55,18 @@ fn start(place: &Place) -> &str {
 
 /// One `rename.index_link` per (index, link) under `old`'s type directory that resolves to `old`;
 /// a walk that stops early appends one `rename.links_unchecked`.
-pub(crate) fn index_links_to(place: &Place, old: &str) -> Vec<OpError> {
+pub(crate) fn index_links_to(cx: &ExecutionContext<'_>, place: &Place, old: &str) -> Vec<OpError> {
     let Some((dir, _)) = old.split_once('/') else {
         return vec![];
     };
-    warnings(collect(place, old, dir, |visit| {
-        walk_md(&place.root, &[start(place)], MAX_ARTIFACT_BYTES, visit)
-    }))
+    warnings(collect(cx, place, old, dir, |visit| walk(cx, place, visit)))
 }
 
 /// With `updateLinks`: rewrite the links to `old` in every linking index (spec §14.3). Returns the warnings
 /// and the indexes updated. The rename has already happened; nothing here undoes it. The scan finishes
 /// before the first write.
 pub(crate) fn update_index_links(
+    cx: &ExecutionContext<'_>,
     place: &Place,
     old: &str,
     new: &str,
@@ -72,10 +74,22 @@ pub(crate) fn update_index_links(
     let Some((dir, _)) = old.split_once('/') else {
         return (vec![], vec![]);
     };
-    let scan = collect(place, old, dir, |visit| {
-        walk_md(&place.root, &[start(place)], MAX_ARTIFACT_BYTES, visit)
-    });
-    apply(place, old, new, scan)
+    let scan = collect(cx, place, old, dir, |visit| walk(cx, place, visit));
+    apply(cx, place, old, new, scan)
+}
+
+/// The bounded `.md` walk of the place's start through the services' walker.
+fn walk(cx: &ExecutionContext<'_>, place: &Place, visit: &mut Visit<'_>) -> Result<(), StoreError> {
+    cx.services
+        .stores
+        .walker(std::slice::from_ref(&place.root))
+        .walk(
+            &[(0, start(place))],
+            MAX_ARTIFACT_BYTES,
+            WalkMode::List,
+            &mut |_, rel, r| visit(rel, r),
+        )
+        .map(|_| ())
 }
 
 /// A hit's `rename.index_link` warnings.
@@ -95,7 +109,13 @@ fn warnings(scan: Scan) -> Vec<OpError> {
 
 /// Rewrite every hit; a failed one stays byte-identical and warns `rename.link_update_failed` then its
 /// `rename.index_link` rows. `rename.links_unchecked` stays last (D-35).
-fn apply(place: &Place, old: &str, new: &str, scan: Scan) -> (Vec<OpError>, Vec<UpdatedIndex>) {
+fn apply(
+    cx: &ExecutionContext<'_>,
+    place: &Place,
+    old: &str,
+    new: &str,
+    scan: Scan,
+) -> (Vec<OpError>, Vec<UpdatedIndex>) {
     let (mut out, mut done) = (Vec::new(), Vec::new());
     // The moved file is skipped by canonical identity (right on case-insensitive and -sensitive
     // filesystems alike). A `contain` error means "not the moved file": `rewrite_one`'s own pin
@@ -103,12 +123,12 @@ fn apply(place: &Place, old: &str, new: &str, scan: Scan) -> (Vec<OpError>, Vec<
     let root = &place.root;
     let moved = type_for_dir(new.split('/').next().unwrap_or_default())
         .and_then(|t| map(t, place, new).ok())
-        .and_then(|p| contain(root, Path::new(&p)).ok());
+        .and_then(|p| canonical(root, Path::new(&p)).ok());
     for hit in &scan.hits {
-        if moved.is_some() && contain(root, Path::new(&hit.phys)).ok() == moved {
+        if moved.is_some() && canonical(root, Path::new(&hit.phys)).ok() == moved {
             continue;
         }
-        match rewrite_one(place, hit, old, new) {
+        match rewrite_one(cx, place, hit, old, new) {
             Ok(row) => done.push(row),
             Err(reason) => {
                 out.push(
@@ -135,6 +155,7 @@ fn strip_prefix_ci<'a>(s: &'a str, p: &str) -> Option<&'a str> {
 
 /// Rewrite one index in place; the `Err` is the D-36 `reason`.
 fn rewrite_one(
+    cx: &ExecutionContext<'_>,
     place: &Place,
     hit: &Hit,
     old: &str,
@@ -167,35 +188,38 @@ fn rewrite_one(
     // Pin: an in-vault symlink to another type dir must not be written through.
     let root = &place.root;
     match (
-        contain(root, Path::new(start(place))),
-        contain(root, Path::new(&hit.phys)),
+        canonical(root, Path::new(start(place))),
+        canonical(root, Path::new(&hit.phys)),
     ) {
         (Ok(d), Ok(f)) if f.starts_with(&d) => {}
         _ => return Err("not_patchable"),
     }
-    replace(
-        root,
-        Path::new(&hit.phys),
-        out.as_bytes(),
-        &content_hash(&hit.bytes),
-        MAX_ARTIFACT_BYTES,
-    )
-    .map_err(|e| match e {
-        VaultError::Conflict { .. } | VaultError::NotFound { .. } => "conflict",
-        _ => "write_failed",
-    })?;
+    cx.services
+        .stores
+        .store(root)
+        .replace(
+            Path::new(&hit.phys),
+            out.as_bytes(),
+            &ContentHash::of(&hit.bytes),
+            MAX_ARTIFACT_BYTES,
+        )
+        .map_err(|e| match e {
+            StoreError::Conflict { .. } | StoreError::NotFound { .. } => "conflict",
+            _ => "write_failed",
+        })?;
     Ok(UpdatedIndex {
         path: hit.rel.clone(),
-        hash: content_hash(out.as_bytes()),
+        hash: ContentHash::of(out.as_bytes()).as_str().to_owned(),
     })
 }
 
 /// The scan over any walker (the seam lets a test inject a walk error after some files).
 fn collect(
+    cx: &ExecutionContext<'_>,
     place: &Place,
     old: &str,
     dir: &str,
-    walker: impl FnOnce(&mut dyn FnMut(&str, Result<Vec<u8>, VaultError>)) -> Result<(), VaultError>,
+    walker: impl FnOnce(&mut Visit<'_>) -> Result<(), StoreError>,
 ) -> Scan {
     let mut scan = Scan {
         hits: Vec::new(),
@@ -209,7 +233,7 @@ fn collect(
     let Some(ty_dir) = type_for_dir(dir).map(|t| t.info().dir) else {
         return scan;
     };
-    let mut visit = |phys: &str, res: Result<Vec<u8>, VaultError>| {
+    let mut visit = |phys: &str, res: Result<Vec<u8>, StoreError>| {
         let Some(rel) = to_virt(place, ty_dir, phys) else {
             return;
         };
@@ -247,9 +271,9 @@ fn collect(
     };
     if let Err(e) = walker(&mut visit) {
         let mut w = OpError::new(RENAME_LINKS_UNCHECKED);
-        if matches!(e, VaultError::Limit { .. }) {
+        if matches!(e, StoreError::Limit { .. }) {
             // Same params as `walk.limit`: one mapping only.
-            w.params = vault_error(e, root).params;
+            w.params = cx.services.errors.at_root(e, root).params;
         }
         scan.unchecked = Some(w);
     }

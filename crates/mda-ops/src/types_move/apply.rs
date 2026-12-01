@@ -4,13 +4,16 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use mda_vault::{Root, VaultError, content_hash, create_new, delete, read_bounded};
+use mda_core::hash::ContentHash;
+use mda_core::ports::StoreError;
 
-use super::shared::Src;
+use super::shared::{Src, hash_of};
+use crate::Root;
 use crate::artifact::{MAX_ARTIFACT_BYTES, artifact_path, bad_path};
+use crate::command::ExecutionContext;
 use crate::error::{
     FILE_CONFLICT, MOVE_OVERLAP, MOVE_PLAN_STALE, MOVE_SOURCE_KEPT, MOVE_TARGET_EXISTS,
-    OP_BAD_REQUEST, vault_error_at,
+    OP_BAD_REQUEST,
 };
 use crate::location::Place;
 use crate::scope::{FileRef, MAX_APPLY_FILES};
@@ -61,7 +64,7 @@ pub(super) fn matches_plan(files: &[Src], planned: &[FileRef]) -> Result<(), OpE
         return Err(OpError::new(MOVE_PLAN_STALE).with("path", *p));
     }
     for s in files {
-        let actual = content_hash(&s.bytes);
+        let actual = hash_of(&s.bytes);
         match want.get(s.virt.as_str()) {
             Some(h) if *h == actual => {}
             Some(h) => return Err(conflict(&s.virt, h, &actual)),
@@ -81,37 +84,41 @@ fn conflict(virt: &str, expected: &str, actual: &str) -> OpError {
 /// Copy every retained buffer (never overwriting), then read each copy back and compare its hash.
 /// On any failure this call's copies are removed.
 pub(super) fn copy_verified(
+    cx: &ExecutionContext<'_>,
     target: &Place,
     files: &[Src],
     rels: &[String],
 ) -> Result<Vec<(String, String)>, OpError> {
     let mut made: Vec<(String, String)> = Vec::new();
-    let res = copy_all(target, files, rels, &mut made);
+    let res = copy_all(cx, target, files, rels, &mut made);
     if res.is_err() {
-        undo(&target.root, &made);
+        undo(cx, &target.root, &made);
     }
     res.map(|()| made)
 }
 
 fn copy_all(
+    cx: &ExecutionContext<'_>,
     target: &Place,
     files: &[Src],
     rels: &[String],
     made: &mut Vec<(String, String)>,
 ) -> Result<(), OpError> {
+    let store = cx.services.stores.store(&target.root);
     for (s, rel) in files.iter().zip(rels) {
-        match create_new(&target.root, Path::new(rel), &s.bytes) {
-            Ok(()) => made.push((rel.clone(), content_hash(&s.bytes))),
-            Err(VaultError::Exists { .. }) => {
+        match store.create_new(Path::new(rel), &s.bytes) {
+            Ok(()) => made.push((rel.clone(), hash_of(&s.bytes))),
+            Err(StoreError::Exists { .. }) => {
                 return Err(OpError::new(MOVE_TARGET_EXISTS).with("path", s.virt.as_str()));
             }
-            Err(e) => return Err(vault_error_at(e, &target.root, &s.virt)),
+            Err(e) => return Err(cx.services.errors.at_virtual(e, &target.root, &s.virt)),
         }
     }
     for ((rel, hash), s) in made.iter().zip(files) {
-        let back = read_bounded(&target.root, Path::new(rel), MAX_ARTIFACT_BYTES)
-            .map_err(|e| vault_error_at(e, &target.root, &s.virt))?;
-        let actual = content_hash(&back);
+        let back = store
+            .read(Path::new(rel), MAX_ARTIFACT_BYTES)
+            .map_err(|e| cx.services.errors.at_virtual(e, &target.root, &s.virt))?;
+        let actual = hash_of(&back);
         if actual != *hash {
             return Err(conflict(&s.virt, hash, &actual));
         }
@@ -121,32 +128,36 @@ fn copy_all(
 
 /// Delete this call's copies, hash-checked. A copy that cannot be removed stays (logged).
 // ponytail: a stuck copy is only logged; an error carries no warnings — add a channel if it bites
-fn undo(root: &Root, made: &[(String, String)]) {
+fn undo(cx: &ExecutionContext<'_>, root: &Root, made: &[(String, String)]) {
+    let store = cx.services.stores.store(root);
     for (rel, hash) in made {
-        if let Err(e) = delete(root, Path::new(rel), hash, MAX_ARTIFACT_BYTES) {
+        let hash = ContentHash::from_hex(hash);
+        if let Err(e) = store.delete(Path::new(rel), &hash, MAX_ARTIFACT_BYTES) {
             log::warn!("move: copy {rel} left in place: {e}");
         }
     }
 }
 
 /// After the switch: delete each source, hash-checked. A failure is a `move.source_kept` warning.
-pub(super) fn delete_sources(src: &Place, files: &[Src]) -> Vec<OpError> {
+pub(super) fn delete_sources(
+    cx: &ExecutionContext<'_>,
+    src: &Place,
+    files: &[Src],
+) -> Vec<OpError> {
+    let store = cx.services.stores.store(&src.root);
     files
         .iter()
         .filter(|s| {
-            delete(
-                &src.root,
-                Path::new(&s.rel),
-                &content_hash(&s.bytes),
-                MAX_ARTIFACT_BYTES,
-            )
-            .is_err()
+            let hash = ContentHash::of(&s.bytes);
+            store
+                .delete(Path::new(&s.rel), &hash, MAX_ARTIFACT_BYTES)
+                .is_err()
         })
         .map(|s| OpError::new(MOVE_SOURCE_KEPT).with("path", s.virt.as_str()))
         .collect()
 }
 
 /// Undo hook for the caller when the machine-file write fails.
-pub(super) fn rollback(target: &Place, made: &[(String, String)]) {
-    undo(&target.root, made);
+pub(super) fn rollback(cx: &ExecutionContext<'_>, target: &Place, made: &[(String, String)]) {
+    undo(cx, &target.root, made);
 }

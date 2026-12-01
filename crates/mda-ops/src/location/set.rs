@@ -6,7 +6,7 @@ use crate::command::ExecutionContext;
 use std::path::Path;
 
 use mda_core::registry::ArtifactType;
-use mda_vault::config::{MachineConfig, write_machine};
+use mda_vault::config::MachineConfig;
 use mda_vault::{Location, Where, set_location};
 
 use super::Place;
@@ -135,11 +135,12 @@ pub(crate) fn place_for(
 /// Store `loc` for `t` in `cfg` (one `read_plain` read, its hash kept) and write the machine file:
 /// hash-checked (`file.conflict` on a race), unknown keys kept.
 pub(crate) fn persist_location(
+    cx: &ExecutionContext<'_>,
     dir: &Path,
     mut cfg: MachineConfig,
     t: ArtifactType,
     loc: Option<Location>,
 ) -> Result<(), OpError> {
-    set_location(&mut cfg, t, loc)?;
-    Ok(write_machine(dir, &cfg)?)
+    set_location(&mut cfg, t, loc).map_err(|e| cx.services.errors.rootless(e))?;
+    crate::vault::write_machine_file(cx, dir, &cfg)
 }
