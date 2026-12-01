@@ -1,11 +1,12 @@
 //! The one logger: `--debug[=trace]`, `MDA_LOG`, `--log-file`. Never stdout. Stub landed by
 //! H0.0b; T0.6 implements it.
 
-use std::fs::{File, OpenOptions};
-use std::io::Write;
+pub mod sink;
+
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use sink::{FileLogSink, LogSink, StderrLogSink};
 
 /// How much to log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,22 +38,11 @@ pub fn level_from(flag: Option<&str>, env: Option<&str>) -> DebugLevel {
     }
 }
 
-/// Where lines go. Never stdout: it carries protocol bytes in `serve`.
-enum Sink {
-    Stderr,
-    File(File),
-}
-
-struct Logger(Mutex<Sink>);
+struct Logger(Box<dyn LogSink>);
 
 impl Logger {
     fn write_line(&self, line: &str) {
-        let mut sink = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        // A failing log write must not take the process down: drop the line.
-        let _ = match &mut *sink {
-            Sink::Stderr => writeln!(std::io::stderr(), "{line}"),
-            Sink::File(f) => writeln!(f, "{line}"),
-        };
+        self.0.write(line);
     }
 }
 
@@ -76,16 +66,6 @@ impl log::Log for Logger {
     fn flush(&self) {}
 }
 
-fn open_log(p: &Path) -> std::io::Result<File> {
-    let mut o = OpenOptions::new();
-    o.create(true).append(true);
-    // Trace logs can hold secrets. ponytail: mode applies on creation only; an existing
-    // file keeps its mode — chmod it too if that ever matters.
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    o.open(p)
-}
-
 /// Install the global logger, writing to stderr or `log_file`, never stdout.
 ///
 /// `Off` installs nothing and never opens `log_file`. At `Trace` the first line
@@ -102,11 +82,11 @@ pub fn init(level: DebugLevel, log_file: Option<&Path>) -> Result<(), DebugError
         DebugLevel::Debug => log::LevelFilter::Debug,
         DebugLevel::Trace => log::LevelFilter::Trace,
     };
-    let sink = match log_file {
-        Some(p) => Sink::File(open_log(p).map_err(|e| DebugError::Io(e.kind()))?),
-        None => Sink::Stderr,
+    let sink: Box<dyn LogSink> = match log_file {
+        Some(p) => Box::new(FileLogSink::new(p).map_err(|e| DebugError::Io(e.kind()))?),
+        None => Box::new(StderrLogSink),
     };
-    let logger = Logger(Mutex::new(sink));
+    let logger = Logger(sink);
     if level == DebugLevel::Trace {
         logger.write_line(&format!(
             "{} WARN mda::debug trace output may include secrets (variable values, file contents)",

@@ -1,0 +1,138 @@
+//! Commands: every op is a request struct that knows its name and class ([`OpMeta`]) and how to run
+//! ([`OpRun`]); executors and policies see it as an [`OpCommand`]. Built in W1 beside today's
+//! `registry.rs` path; wired in W2.
+
+use serde_json::Value;
+
+use crate::{Ctx, OpError, error};
+
+pub mod catalog;
+pub mod factory;
+
+/// Pattern: Command (static metadata). Not object safe on purpose: the registry reads it without an
+/// instance.
+///
+/// # Examples
+///
+/// ```
+/// use mda_ops::command::{OpClass, OpMeta};
+/// struct Ping;
+/// impl OpMeta for Ping { const NAME: &'static str = "t.ping"; const CLASS: OpClass = OpClass::Read; }
+/// assert_eq!(Ping::NAME, "t.ping");
+/// ```
+pub trait OpMeta {
+    /// The registered dotted name.
+    const NAME: &'static str;
+    /// What the op may touch.
+    const CLASS: OpClass;
+}
+
+/// Pattern: Command (execution). Takes ownership: op fns consume their request (decision D-10).
+///
+/// # Examples
+///
+/// ```
+/// use mda_ops::command::{ExecutionContext, OpRun, respond};
+/// struct Ping;
+/// impl OpRun for Ping {
+///     fn execute(self: Box<Self>, _cx: &ExecutionContext<'_>) -> Result<serde_json::Value, mda_ops::OpError> {
+///         respond(Ok("pong"))
+///     }
+/// }
+/// let ctx = mda_ops::Ctx::new(None);
+/// let v = Box::new(Ping).execute(&ExecutionContext { ctx: &ctx }).unwrap();
+/// assert_eq!(v, "pong");
+/// ```
+pub trait OpRun {
+    /// Run the op against the session.
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, OpError>;
+}
+
+/// Pattern: Command (the object every executor and policy sees). Blanket-implemented: name and class
+/// have one source.
+///
+/// # Examples
+///
+/// ```
+/// use mda_ops::command::{ExecutionContext, OpClass, OpCommand, OpMeta, OpRun, respond};
+/// struct Ping;
+/// impl OpMeta for Ping { const NAME: &'static str = "t.ping"; const CLASS: OpClass = OpClass::Read; }
+/// impl OpRun for Ping {
+///     fn execute(self: Box<Self>, _cx: &ExecutionContext<'_>) -> Result<serde_json::Value, mda_ops::OpError> {
+///         respond(Ok(1))
+///     }
+/// }
+/// let cmd: Box<dyn OpCommand> = Box::new(Ping);
+/// assert_eq!((cmd.name(), cmd.class()), ("t.ping", OpClass::Read));
+/// let ctx = mda_ops::Ctx::new(None);
+/// assert_eq!(cmd.execute(&ExecutionContext { ctx: &ctx }).unwrap(), 1);
+/// ```
+pub trait OpCommand {
+    /// The registered dotted name.
+    fn name(&self) -> &'static str;
+    /// What the op may touch.
+    fn class(&self) -> OpClass;
+    /// Run the op against the session.
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, OpError>;
+}
+
+impl<T: OpMeta + OpRun> OpCommand for T {
+    fn name(&self) -> &'static str {
+        T::NAME
+    }
+    fn class(&self) -> OpClass {
+        T::CLASS
+    }
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, OpError> {
+        OpRun::execute(self, cx)
+    }
+}
+
+/// Pattern: Value Object (metadata). Internal until the W3b format commit (D-14); snake_case on the
+/// wire (D-15).
+///
+/// # Examples
+///
+/// ```
+/// use mda_ops::command::OpClass;
+/// assert_eq!(serde_json::to_value(OpClass::VaultWrite).unwrap(), "vault_write");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpClass {
+    /// Reads only.
+    Read,
+    /// Writes inside the vault.
+    VaultWrite,
+    /// Writes under a client-given workspace root.
+    WorkspaceWrite,
+    /// Changes engine configuration or the session vault.
+    Config,
+}
+
+/// Maps an op's typed response to JSON (`op.internal` on failure) so no `execute` repeats it.
+///
+/// # Examples
+///
+/// ```
+/// let v = mda_ops::command::respond::<u8>(Ok(7)).unwrap();
+/// assert_eq!(v, 7);
+/// ```
+pub fn respond<R: serde::Serialize>(r: Result<R, OpError>) -> Result<Value, OpError> {
+    serde_json::to_value(r?).map_err(|_| OpError::new(error::OP_INTERNAL))
+}
+
+/// Pattern: Value Object (execution context). W1: wraps today's `Ctx` (single-threaded; never hold a
+/// `borrow()` across a call). W4b replaces it.
+///
+/// # Examples
+///
+/// ```
+/// let ctx = mda_ops::Ctx::new(None);
+/// let cx = mda_ops::command::ExecutionContext { ctx: &ctx };
+/// assert!(cx.ctx.root.borrow().is_none());
+/// ```
+pub struct ExecutionContext<'a> {
+    /// Today's session context.
+    pub ctx: &'a Ctx,
+}

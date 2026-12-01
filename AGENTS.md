@@ -3,6 +3,11 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-11-30): W1 of plan `refactoring-reformat` landed (MAC-33) — seam, behaviour-neutral**: `mda-core/src/names.rs`
+> (name catalogue + `prop_key`), `mda-ops/src/command/` (`OpMeta`/`OpRun` → `OpCommand`, `OpClass`, `ExecutionContext`, `respond`,
+> `CommandFactory`, `OpCatalog`), `executor/` (`CoreExecutor`, `GuardedExecutor`, `Policy`: `AllowAll`/`AllOf`/`AnyOf`), `client/`
+> (`EngineClient`, `LoggingClient`), `mda/src/debug/sink.rs` (`LogSink`), `cli/output/` (`OutputFormatter`), `serve/{codec,session}.rs`
+> (`FrameCodec`, `RpcSession`); built beside today's `dispatch` path, nothing wired yet (W2); protocol 2.6, engine 0.16.0.
 > **Status (2026-11-25): W8 of plan `type-locations-leetcode` done (MAC-31) — agent client trials**: cold `claude -p` sonnet
 > clients, given only the format spec, PROTOCOL and `--help`, recreate real exercises through `mda`; first run 81/118, after one
 > fix loop the minimum final set (all 22 project exercises, function regression, README probe, 11 variations, 3 other-leg) is
@@ -113,6 +118,39 @@ over RPC or only through MCP is a defect.
 
 ---
 
+## Refactoring goal (current major work, decided 2026-11-30)
+
+This is a **major refactoring** of the engine (and of both VS Code extensions) to create a **highly
+decoupled project based on an OOP approach** (Rust traits and structs), with **reusable code**,
+**design-pattern oriented**, following the **SOLID** and **DRY** principles. **Every piece of design and
+code must follow this approach.** It applies the new artifact file format at the same time.
+
+- **Patterns everywhere:** every trait and struct names its pattern role in its doc comment
+  (`Pattern: <name> (<role>)`); plain data is a Value Object or a DTO. Each seam uses its pattern
+  (Command per op, Adapter per outside edge, Strategy / Bridge for varying behaviour, Proxy for access,
+  Decorator for safe-to-omit cross-cutting concerns, Facade per use-case, Composition Root for wiring).
+- **Keep the design:** the class map is the design. Do not replace traits and structs with enums or free
+  functions to save code; the size of the change does not matter. Minimal code applies only **inside** a
+  class's body.
+- **SOLID:** small role traits (e.g. `ArtifactReader` / `FileWriter` / `ArtifactMover`), constructor
+  injection from one Composition Root, no Service Locator, no global mutable state.
+- **DRY:** one class owns each behaviour (one rewrite path with `DocumentEdit`s, one `FileWriter`, one
+  `PathProvisioner`, one `VaultWalk`, one name-rule set); the format lives only in the engine.
+- **Security stays inside the adapters:** containment, limits and the content-hash check are
+  collaborators inside the `Fs…` adapters, never removable decorators.
+- **No old format:** no code reads, detects, converts or tolerates the old format; no compatibility with
+  protocol 2.x clients.
+- **Waves:** each wave is a behaviour-neutral **seam commit** (classes introduced over today's code; the
+  gate, every conformance and op case, `scripts/vault_parity.py` and the LeetCode round trip unchanged),
+  then the **format commit** through those classes.
+
+The design lives in the Obsidian vault (`MD_Artifacts/Future_Features/Refactoring_&_Reformat/`:
+`Class_Map`, `Design_Diagrams`, `Engine_Design_Patterns`, `Design_Review`, `Refactoring_Approach`, and the
+spec drafts); the plan in `docs/plans/refactoring-reformat/`. **Trust the tree over this section** where
+they disagree, as for the rest of this file.
+
+---
+
 ## Branching and pull requests
 
 **Work happens on `feature/<slug>`. Pull requests target `develop`, never `main`.** `main` is the
@@ -169,6 +207,7 @@ md-artifacts-cli/
 │   │       ├── serialize/     # THE .md emitter: mod.rs · payload.rs (flags, bare bodies; W7c) · guard.rs (round-trip guard, from_parsed)
 │   │       ├── patch.rs       # surgical in-place edits
 │   │       ├── render/        # token substitution + the directive engine (paths, each/end, join, limits)
+│   │       ├── names.rs       # THE name catalogue: type / folder names, frontmatter keys, new-format prefixes, `prop_key` (W1; literals move in W2a, W5–W7)
 │   │       ├── naming.rs      # output names, the vault stem rule, dir segments, default stem (§14.1); naming/{slug,reserved}.rs
 │   │       ├── multi_index.rs # index links, safe_rel_path (rejection authority)
 │   │       ├── varset/        # shapes, sub-sets, search text; score.rs: scoring, order, apply (W5b)
@@ -192,6 +231,9 @@ md-artifacts-cli/
 │   │       ├── lib.rs         # PROTOCOL constant, re-exports (Ctx, OpSpec, OpError, dispatch, Root)
 │   │       ├── registry.rs    # Ctx, OpSpec, dispatch, the typed adapter
 │   │       ├── ops_list.rs    # THE registration list: one line per op
+│   │       ├── command/       # OpMeta + OpRun → OpCommand, OpClass, ExecutionContext, `respond`; factory.rs (CommandFactory), catalog.rs (OpCatalog) (W1; wired W2)
+│   │       ├── executor/      # OpExecutor, Policy, Caller; direct.rs (CoreExecutor), guarded.rs (GuardedExecutor), policy.rs (AllowAll, AllOf, AnyOf) (W1)
+│   │       ├── client/        # EngineClient port; logging.rs (LoggingClient decorator: the op log lines) (W1)
 │   │       ├── error.rs       # OpError { code, params } — the ONLY error shape clients see
 │   │       ├── artifact_write.rs · artifact_rewrite.rs  # create/update/patch/delete · the one rewrite path (`prepare`, `rewrite`)
 │   │       ├── artifact_rename.rs · rename_links.rs  # artifact.rename · index links to a path (warnings, `updateLinks`)
@@ -206,9 +248,9 @@ md-artifacts-cli/
 │   │   └── src/
 │   │       ├── main.rs        # 3 lines: `mda::cli::run()`
 │   │       ├── lib.rs         # pub mod cli · serve · debug
-│   │       ├── cli/           # clap derive, one enum per ops group (`artifact.rs`, `index.rs`, `vault.rs`, `vars.rs`, `varsets.rs`, `migrate.rs`; English table `english.rs`), `mda call`; human printer + --json; exit codes
-│   │       ├── serve/         # NDJSON JSON-RPC server: framing, handshake, dispatch via the op registry
-│   │       └── debug.rs       # the one logger (stderr or --log-file)
+│   │       ├── cli/           # clap derive, one enum per ops group (`artifact.rs`, `index.rs`, `vault.rs`, `vars.rs`, `varsets.rs`, `migrate.rs`; English table `english.rs`), `mda call`; human printer + --json; exit codes; output/ (OutputFormatter: HumanFormatter, JsonFormatter; W1)
+│   │       ├── serve/         # NDJSON JSON-RPC server: framing, handshake, dispatch via the op registry; codec.rs (FrameCodec), session.rs (RpcSession: AwaitingInit, Ready) (W1; wired W2)
+│   │       └── debug/         # the one logger (stderr or --log-file); sink.rs (LogSink port: StderrLogSink, FileLogSink; W1)
 │   ├── mda-tui/               # RESERVED — created by the TUI plan. ratatui/crossterm live only here
 │   └── mda-mcp/               # RESERVED — created by the MCP plan
 ├── spec/                      # ARTIFACT_FILE_FORMAT.md (on-disk format) · PROTOCOL.md (wire protocol 2.6) — orchestrator-owned
@@ -397,7 +439,7 @@ through a `serve` NDJSON session (asserting every stdout line is JSON).
 `--debug` (op names, durations, result codes, paths touched) or `--debug=trace` (also full requests and
 responses, and protocol frames in `serve`) on every command, `serve` included; `MDA_LOG=debug|trace`
 does the same; `--log-file <path>` writes there instead of stderr. **Never stdout.** The library crates
-log through the `log` facade; `mda/src/debug.rs` is the one logger. 🔒 `debug` never logs variable
+log through the `log` facade; `mda/src/debug/` is the one logger. 🔒 `debug` never logs variable
 values or file contents (they can be secrets); `trace` does, and its first line says so. The VS Code
 extension enables it with a setting and shows the engine's stderr in an Output channel.
 

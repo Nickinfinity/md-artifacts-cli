@@ -9,6 +9,7 @@ pub mod leetcode;
 pub mod migrate;
 pub mod model;
 pub mod multi_index;
+pub mod names;
 pub mod naming;
 pub mod parse;
 pub mod patch;

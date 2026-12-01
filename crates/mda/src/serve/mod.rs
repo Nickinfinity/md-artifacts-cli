@@ -2,7 +2,9 @@
 //! everything is written through the single `out` writer and flushed per message; frames are
 //! logged at `trace` only (they carry params, which may be secrets).
 
+pub mod codec;
 mod framing;
+pub mod session;
 
 pub use framing::MAX_LINE_BYTES;
 

@@ -164,8 +164,7 @@ pub fn typed<Req: serde::de::DeserializeOwned, Resp: serde::Serialize>(
     }
     let req = serde_json::from_value(params)
         .map_err(|e| OpError::new(error::OP_BAD_REQUEST).with("reason", e.to_string()))?;
-    let resp = f(ctx, req)?;
-    serde_json::to_value(resp).map_err(|_| OpError::new(error::OP_INTERNAL))
+    crate::command::respond(f(ctx, req))
 }
 
 /// Check that op names are unique and sorted (so the list is binary-searchable and diffable).
@@ -176,17 +175,5 @@ pub fn typed<Req: serde::de::DeserializeOwned, Resp: serde::Serialize>(
 /// assert!(mda_ops::check_names(mda_ops::ops()).is_ok());
 /// ```
 pub fn check_names(list: &[OpSpec]) -> Result<(), String> {
-    for (a, b) in list
-        .iter()
-        .zip(list.iter().skip(1))
-        .map(|(a, b)| (a.name, b.name))
-    {
-        if a == b {
-            return Err(format!("duplicate op name: {a}"));
-        }
-        if a > b {
-            return Err(format!("ops not sorted: {a} before {b}"));
-        }
-    }
-    Ok(())
+    crate::command::factory::check_names(list.iter().map(|o| o.name))
 }

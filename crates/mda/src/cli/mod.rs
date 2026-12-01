@@ -18,6 +18,7 @@ mod input;
 mod leetcode;
 mod migrate;
 mod naming;
+pub mod output;
 pub mod print;
 mod types;
 mod types_move;
