@@ -10,6 +10,8 @@ use mda_core::ports::{ArtifactStore, ConfigStore, FileWriter, VaultWalk, WalkCap
 
 use crate::Root;
 use crate::services::{FileSinkFactory, StoreFactory};
+#[cfg(test)]
+use crate::{Ctx, command::ExecutionContext, services::Services, session::Session};
 
 /// Hands out one `MemoryArtifactStore` per root (the same one every time), so a test seeds a root
 /// and the op reads it. Pattern: Abstract Factory (test double).
@@ -67,4 +69,33 @@ impl FileSinkFactory for MemoryStoreFactory {
     fn sink(&self, workspace: &Root) -> Box<dyn FileWriter> {
         Box::new(self.seed(workspace))
     }
+}
+
+/// Test support: an `ExecutionContext` whose stores are in memory (W4c0), so a hub that still read
+/// the filesystem through `Ctx` answers `NotFound`.
+/// Run `f` with a vault R (a real empty temp dir) whose store is the seeded memory store.
+#[cfg(test)]
+pub(crate) fn run<T>(
+    name: &str,
+    f: impl FnOnce(&ExecutionContext<'_>, &Rc<MemoryArtifactStore>) -> T,
+) -> T {
+    let dir = std::env::temp_dir().join(format!("mda-mem-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let root = Root::new(&dir).unwrap();
+    let factory = MemoryStoreFactory::default();
+    let store = factory.seed(&root);
+    let sinks = MemoryStoreFactory::default();
+    let services = Services::new(Box::new(factory), Box::new(sinks), None);
+    let ctx = Ctx::new(Some(root));
+    let session = Session::from_ctx(&ctx);
+    let out = f(
+        &ExecutionContext {
+            ctx: &ctx,
+            session: &session,
+            services: &services,
+        },
+        &store,
+    );
+    let _ = std::fs::remove_dir_all(dir);
+    out
 }

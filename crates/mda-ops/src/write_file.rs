@@ -8,10 +8,10 @@ use std::path::Path;
 use mda_core::model::ParsedArtifact;
 use mda_core::naming::output_name;
 use mda_core::render::{Values, Warning, check_values, render_artifact};
-use mda_vault::{Root, VaultError, content_hash, create_new, read_bounded, replace};
+use mda_vault::{Root, VaultError, content_hash, create_new, replace};
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic, segments};
-use crate::error::{vault_error, vault_error_at};
+use crate::error::vault_error;
 use crate::render::render_error;
 use crate::{OpError, error};
 
@@ -96,8 +96,9 @@ pub fn write_file(
     check_dest(&req.dest_dir)?;
     check_values(&req.values)?;
     let ws = Root::new(Path::new(&req.workspace_root)).map_err(OpError::from)?;
-    let p = load_at(&r)?.artifact;
+    let p = load_at(cx, &r)?.artifact;
     emit_whole_file(
+        cx,
         &ws,
         &req.dest_dir,
         &p,
@@ -129,7 +130,11 @@ pub(crate) fn check_whole_file(p: &ParsedArtifact) -> Result<(), OpError> {
 
 /// The reusable core: type checks, output name, render, then an atomic write inside `ws`. Also the
 /// per-step writer of `index.run`, so the `destDir` rule lives here and cannot be bypassed.
+// 8 args: `cx` joins the seven only so `exists_actual` can read through the store; T4.9 (group A)
+// moves this writer onto `cx.services.sinks` and reshapes the signature.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn emit_whole_file(
+    cx: &ExecutionContext<'_>,
     ws: &Root,
     dest_dir: &str,
     p: &ParsedArtifact,
@@ -145,7 +150,7 @@ pub(crate) fn emit_whole_file(
     let bytes = out.output.as_bytes();
     let path = Path::new(&rel);
     match expected {
-        None => create_new(ws, path, bytes).map_err(|e| exists_actual(ws, path, &rel, e))?,
+        None => create_new(ws, path, bytes).map_err(|e| exists_actual(cx, ws, path, &rel, e))?,
         Some(h) => {
             replace(ws, path, bytes, h, MAX_ARTIFACT_BYTES).map_err(|e| vault_error(e, ws))?;
         }
@@ -179,16 +184,17 @@ pub(crate) fn dest_rel(dest_dir: &str, name: &str) -> Result<String, OpError> {
 
 /// Map a create-time vault error: `file.exists` also carries `actual`, the hash of the file in the
 /// way, so a client can retry as a replace. The `path` param names the virtual path `virt` (D-1).
-pub(crate) fn exists_actual(root: &Root, rel: &Path, virt: &str, e: VaultError) -> OpError {
-    let exists = matches!(e, VaultError::Exists { .. });
-    let op = vault_error_at(e, root, virt);
-    if !exists {
-        return op;
-    }
-    match read_bounded(root, rel, MAX_ARTIFACT_BYTES) {
-        Ok(b) => op.with("actual", content_hash(&b)),
-        Err(_) => op,
-    }
+pub(crate) fn exists_actual(
+    cx: &ExecutionContext<'_>,
+    root: &Root,
+    rel: &Path,
+    virt: &str,
+    e: VaultError,
+) -> OpError {
+    let store = cx.services.stores.store(root);
+    cx.services
+        .errors
+        .exists_actual(&*store, root, rel, virt, e)
 }
 
 #[cfg(test)]

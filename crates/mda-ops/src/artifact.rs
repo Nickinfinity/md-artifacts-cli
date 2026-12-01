@@ -4,19 +4,18 @@
 use crate::command::ExecutionContext;
 use std::path::Path;
 
+use mda_core::hash::ContentHash;
 use mda_core::model::{ParsedArtifact, PayloadKind};
 use mda_core::naming::{NameError, validate_dir_segment};
 use mda_core::parse::{decode, has_code_fence, parse_from_content};
 use mda_core::registry::{ArtifactType, Format, type_for_dir};
-use mda_vault::{
-    DirState, Root, VaultError, contain, content_hash, dir_state, list_dir, read_bounded,
-};
+use mda_vault::{DirState, Root, VaultError, contain, dir_state, list_dir};
 
 use crate::error::vault_error_at;
 use crate::location::{Place, Resolved, physical, resolve};
 use crate::{OpError, error};
 
-/// Largest artifact file read (checked by `read_bounded` before reading).
+/// Largest artifact file read (checked by the store before reading).
 pub const MAX_ARTIFACT_BYTES: u64 = 1 << 20;
 
 /// `artifact.read` params: a vault-relative POSIX path `<TypeDir>/<rel>.md`.
@@ -220,20 +219,6 @@ pub(crate) fn mid_dirs<'a>(segs: &'a [&'a str]) -> &'a [&'a str] {
         .map_or(&[], |(_, m)| m)
 }
 
-/// The session vault (owned: `select`/`use` may switch it); else the deferred default error
-/// (`vault.unavailable` / `config.invalid`, V-3); else `vault.not_selected`.
-pub(crate) fn root_of(cx: &ExecutionContext<'_>) -> Result<Root, OpError> {
-    let ctx = cx.ctx;
-    if let Some(r) = ctx.root.borrow().as_ref() {
-        return Ok(r.clone());
-    }
-    Err(ctx
-        .default_error
-        .borrow()
-        .clone()
-        .unwrap_or_else(|| OpError::new(error::VAULT_NOT_SELECTED)))
-}
-
 /// The artifact path rule (before any I/O): `<TypeDir>/<rel>.md`, every segment valid. Returns the
 /// type of the directory the path is in.
 pub(crate) fn artifact_path(p: &str) -> Result<ArtifactType, OpError> {
@@ -319,22 +304,25 @@ pub(crate) fn refuse_no_payload(
 
 /// Read and parse one artifact on a resolved location: reads the physical `rel`, parses (types)
 /// and names errors by the virtual path.
-pub(crate) fn load_at(r: &Resolved) -> Result<ReadResponse, OpError> {
-    let bytes = read_at(r)?;
+pub(crate) fn load_at(cx: &ExecutionContext<'_>, r: &Resolved) -> Result<ReadResponse, OpError> {
+    let bytes = read_at(cx, r)?;
     let content = decode(&bytes);
     let artifact = parse_from_content(&content, &r.virt);
     refuse_no_payload(&artifact, &content, &r.virt)?;
     Ok(ReadResponse {
         artifact,
-        hash: content_hash(&bytes),
+        hash: ContentHash::of(&bytes).as_str().to_owned(),
     })
 }
 
 /// The raw bytes of one file on a resolved location: bounded by `MAX_ARTIFACT_BYTES` before
 /// reading, contained, errors named by the virtual path. One read serves both hash and parse.
-pub(crate) fn read_at(r: &Resolved) -> Result<Vec<u8>, OpError> {
-    read_bounded(&r.place.root, Path::new(&r.rel), MAX_ARTIFACT_BYTES)
-        .map_err(|e| vault_error_at(e, &r.place.root, &r.virt))
+pub(crate) fn read_at(cx: &ExecutionContext<'_>, r: &Resolved) -> Result<Vec<u8>, OpError> {
+    cx.services
+        .stores
+        .store(&r.place.root)
+        .read(Path::new(&r.rel), MAX_ARTIFACT_BYTES)
+        .map_err(|e| cx.services.errors.at_virtual(e, &r.place.root, &r.virt))
 }
 
 /// `artifact.read`: parse one artifact file.
@@ -347,7 +335,7 @@ pub(crate) fn read_at(r: &Resolved) -> Result<Vec<u8>, OpError> {
 /// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| artifact::read(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn read(cx: &ExecutionContext<'_>, req: ReadRequest) -> Result<ReadResponse, OpError> {
-    load_at(&locate_generic(cx, &req.path)?)
+    load_at(cx, &locate_generic(cx, &req.path)?)
 }
 
 /// `artifact.tree`: one level of a type directory.
@@ -390,7 +378,7 @@ pub fn tree(cx: &ExecutionContext<'_>, req: TreeRequest) -> Result<TreeResponse,
         .files
         .iter()
         .filter(|f| visible(f))
-        .map(|f| tree_file(ty, &place, &rel, &virt, f))
+        .map(|f| tree_file(cx, ty, &place, &rel, &virt, f))
         .collect();
     Ok(TreeResponse {
         dirs: listing.dirs.into_iter().filter(visible).collect(),
@@ -398,7 +386,14 @@ pub fn tree(cx: &ExecutionContext<'_>, req: TreeRequest) -> Result<TreeResponse,
     })
 }
 
-fn tree_file(ty: ArtifactType, place: &Place, rel: &str, virt: &str, file: &str) -> TreeFile {
+fn tree_file(
+    cx: &ExecutionContext<'_>,
+    ty: ArtifactType,
+    place: &Place,
+    rel: &str,
+    virt: &str,
+    file: &str,
+) -> TreeFile {
     let path = format!("{virt}/{file}");
     let name = file.strip_suffix(".md").unwrap_or(file).to_owned();
     let phys = if rel.is_empty() {
@@ -413,9 +408,9 @@ fn tree_file(ty: ArtifactType, place: &Place, rel: &str, virt: &str, file: &str)
         virt: path.clone(),
     };
     if ty.info().format == Format::LeetCode {
-        return leetcode_row(&r, path, name);
+        return leetcode_row(cx, &r, path, name);
     }
-    match load_at(&r).map(|r| r.artifact) {
+    match load_at(cx, &r).map(|r| r.artifact) {
         Ok(a) => TreeFile {
             path,
             name,
@@ -443,8 +438,8 @@ fn err_row(path: String, name: String, code: &'static str) -> TreeFile {
 
 /// A LeetCode row: `read_at` bytes (bounded), decoded, then the frontmatter-only `summary`;
 /// a non-exercise carries only the error (no title/tags leak).
-fn leetcode_row(r: &Resolved, path: String, name: String) -> TreeFile {
-    let src = match read_at(r) {
+fn leetcode_row(cx: &ExecutionContext<'_>, r: &Resolved, path: String, name: String) -> TreeFile {
+    let src = match read_at(cx, r) {
         Ok(b) => decode(&b),
         Err(e) => return err_row(path, name, e.code),
     };

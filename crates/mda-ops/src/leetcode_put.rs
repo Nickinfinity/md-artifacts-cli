@@ -109,7 +109,7 @@ pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteRespon
             (assemble(&req.exercise, req.layout.as_deref()), None)
         }
         Some(h) => {
-            let bytes = read_checked_at(&r, h)?;
+            let bytes = read_checked_at(cx, &r, h)?;
             let text = decode(&bytes);
             if discriminator(&text) != Discriminator::Exact {
                 return Err(OpError::new(error::LEETCODE_NOT_EXERCISE).with("path", r.virt));
@@ -131,7 +131,7 @@ pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteRespon
         Some(h) => replace(&r.place.root, rel, out.as_bytes(), &h, MAX_ARTIFACT_BYTES)
             .map_err(|e| vault_error_at(e, &r.place.root, &r.virt))?,
         None => create_new(&r.place.root, rel, out.as_bytes())
-            .map_err(|e| exists_actual(&r.place.root, rel, &req.path, e))?,
+            .map_err(|e| exists_actual(cx, &r.place.root, rel, &req.path, e))?,
     }
     Ok(written(r.virt, &out))
 }

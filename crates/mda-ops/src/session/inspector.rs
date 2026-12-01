@@ -5,12 +5,12 @@ use std::path::Path;
 use mda_core::registry::TYPES;
 use mda_vault::{DirState, VaultError, dir_state, validate_vault};
 
-use crate::error::shown;
+use crate::error::{ErrorTranslator, shown};
 use crate::vault::{DirRow, InspectResponse};
 use crate::{OpError, Root};
 
-/// Read-only report on a folder; mirrors `vault::inspect` (a test pins equality until W4c moves
-/// callers). Pattern: Facade (use-case `vault.inspect`).
+/// Read-only report on a folder: the one body of `vault.inspect` (`vault::inspect` delegates).
+/// Pattern: Facade (use-case `vault.inspect`).
 ///
 /// # Examples
 ///
@@ -27,14 +27,15 @@ impl VaultInspector {
     /// Report on `path`: not a vault is a report (`false`), other refusals are errors.
     pub fn inspect(&self, path: &Path) -> Result<InspectResponse, OpError> {
         if !path.is_absolute() {
-            return Err(
-                OpError::new(crate::error::OP_BAD_REQUEST).with("reason", "path must be absolute")
-            );
+            return Err(crate::vault::not_absolute());
         }
         let (root, is_vault) = match validate_vault(path) {
             Ok(r) => (r, true),
-            Err(VaultError::NotObsidian { .. }) => (Root::new(path)?, false),
-            Err(e) => return Err(e.into()),
+            Err(VaultError::NotObsidian { .. }) => (
+                Root::new(path).map_err(|e| ErrorTranslator.rootless(e))?,
+                false,
+            ),
+            Err(e) => return Err(ErrorTranslator.rootless(e)),
         };
         let dirs: Vec<DirRow> = TYPES
             .iter()
@@ -62,11 +63,9 @@ impl VaultInspector {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Ctx;
-    use crate::vault::{InspectRequest, inspect};
 
     #[test]
-    fn equals_vault_inspect() {
+    fn reports_bare_folder_vault_and_refusals() {
         let base = std::env::temp_dir().join(format!("mda-inspector-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let bare = base.join("bare");
@@ -74,23 +73,25 @@ mod tests {
         std::fs::create_dir_all(&bare).unwrap();
         std::fs::create_dir_all(v.join(".obsidian")).unwrap();
         std::fs::create_dir_all(v.join("Snippets")).unwrap();
-        let missing = base.join("missing");
-        for p in [bare, v, missing, "rel".into()] {
-            let old = inspect(
-                &Ctx::new(None),
-                InspectRequest {
-                    path: p.display().to_string(),
-                },
-            );
-            let new = VaultInspector.inspect(&p);
-            assert_eq!(
-                old.map(|r| serde_json::to_string(&r).unwrap())
-                    .map_err(|e| format!("{e:?}")),
-                new.map(|r| serde_json::to_string(&r).unwrap())
-                    .map_err(|e| format!("{e:?}")),
-                "{p:?}"
-            );
-        }
+        assert!(!VaultInspector.inspect(&bare).unwrap().is_obsidian_vault);
+        let r = VaultInspector.inspect(&v).unwrap();
+        assert!(r.is_obsidian_vault);
+        assert!(
+            r.dirs
+                .iter()
+                .any(|d| d.dir == "Snippets" && d.state == DirState::Present)
+        );
+        assert_eq!(
+            VaultInspector
+                .inspect(&base.join("missing"))
+                .unwrap_err()
+                .code,
+            "path.not_found"
+        );
+        assert_eq!(
+            VaultInspector.inspect(Path::new("rel")).unwrap_err().code,
+            "op.bad_request"
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 }

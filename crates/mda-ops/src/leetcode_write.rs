@@ -156,7 +156,7 @@ pub fn record_outcome(
     }
     leetcode_path(&req.path)?;
     let r = locate(cx, &req.path)?;
-    let bytes = read_checked_at(&r, &req.expected_hash)?;
+    let bytes = read_checked_at(cx, &r, &req.expected_hash)?;
     let text = decode(&bytes);
     if discriminator(&text) != Discriminator::Exact {
         return Err(OpError::new(error::LEETCODE_NOT_EXERCISE).with("path", r.virt));

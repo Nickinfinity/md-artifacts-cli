@@ -172,22 +172,19 @@ mod tests {
     }
 
     #[test]
-    fn root_matches_root_of_for_every_state() {
+    fn root_gives_the_root_or_why_not() {
         let root = Root::new(&std::env::temp_dir()).unwrap();
+        let active = Session::from_ctx(&Ctx::new(Some(root.clone())));
+        assert_eq!(active.root().unwrap().path(), root.path());
+        let none = Session::from_ctx(&Ctx::new(None));
+        assert_eq!(
+            none.root().unwrap_err().code,
+            crate::error::VAULT_NOT_SELECTED
+        );
+        let ctx = Ctx::new(None);
         let stale = OpError::new(crate::error::VAULT_UNAVAILABLE).with("path", "p");
-        let cases = [Ctx::new(Some(root)), Ctx::new(None), {
-            let c = Ctx::new(None);
-            *c.default_error.borrow_mut() = Some(stale);
-            c
-        }];
-        for ctx in &cases {
-            let new = Session::from_ctx(ctx)
-                .root()
-                .map(|r| r.path().to_path_buf());
-            let old = crate::command::with_ctx(ctx, crate::artifact::root_of)
-                .map(|r| r.path().to_path_buf());
-            assert_eq!(new, old);
-        }
+        *ctx.default_error.borrow_mut() = Some(stale.clone());
+        assert_eq!(Session::from_ctx(&ctx).root().unwrap_err(), stale);
     }
 
     #[test]

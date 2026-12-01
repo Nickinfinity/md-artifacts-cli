@@ -13,10 +13,9 @@ use crate::artifact::{
     no_dot_below_root, segments,
 };
 use crate::artifact_rewrite::prepare_at;
-use crate::error::{vault_error, vault_error_at};
+use crate::error::vault_error_at;
 use crate::location::{Resolved, map};
 use crate::rename_links::{index_links_to, update_index_links};
-use crate::write_file::exists_actual;
 use crate::{OpError, error};
 
 /// `artifact.rename` params: the file at `path` (hash `expectedHash`) moves to `newPath` in the same
@@ -141,12 +140,12 @@ pub fn rename(cx: &ExecutionContext<'_>, req: RenameRequest) -> Result<RenameRes
                 None,
                 MAX_ARTIFACT_BYTES,
             )
-            .map_err(|e| rename_err(root, &r, &new_rel, new, e))?;
+            .map_err(|e| rename_err(cx, root, &r, &new_rel, new, e))?;
             req.expected_hash
         }
         Some(model) => {
             // Same guards as `artifact.update`; type mismatch names the old path, as there.
-            let text = prepare_at(&r, new, &req.expected_hash, |_| {
+            let text = prepare_at(cx, &r, new, &req.expected_hash, |_| {
                 if t == model.artifact_type {
                     Ok(model)
                 } else {
@@ -161,7 +160,7 @@ pub fn rename(cx: &ExecutionContext<'_>, req: RenameRequest) -> Result<RenameRes
                 Some(text.as_bytes()),
                 MAX_ARTIFACT_BYTES,
             )
-            .map_err(|e| rename_err(root, &r, &new_rel, new, e))?;
+            .map_err(|e| rename_err(cx, root, &r, &new_rel, new, e))?;
             content_hash(text.as_bytes())
         }
     };
@@ -180,19 +179,16 @@ pub fn rename(cx: &ExecutionContext<'_>, req: RenameRequest) -> Result<RenameRes
 
 /// A `rename_new` error with virtual paths (D-1): `Exists` names the target (plus `actual`); any
 /// other error names the target when it carries the target's physical path, else the source.
-fn rename_err(root: &Root, r: &Resolved, new_rel: &str, new: &str, e: VaultError) -> OpError {
-    if matches!(e, VaultError::Exists { .. }) {
-        return exists_actual(root, Path::new(new_rel), new, e);
-    }
-    let op = vault_error(e, root);
-    let virt = if op.params.get("path").is_some_and(|p| p == new_rel) {
-        new
-    } else {
-        &r.virt
-    };
-    let mut op = op;
-    if let Some(p) = op.params.get_mut("path") {
-        virt.clone_into(p);
-    }
-    op
+fn rename_err(
+    cx: &ExecutionContext<'_>,
+    root: &Root,
+    r: &Resolved,
+    new_rel: &str,
+    new: &str,
+    e: VaultError,
+) -> OpError {
+    let store = cx.services.stores.store(root);
+    cx.services
+        .errors
+        .renamed(&*store, root, &r.virt, new_rel, new, e)
 }

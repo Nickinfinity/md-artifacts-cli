@@ -2,9 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::OpError;
 use crate::command::catalog::OpCatalog;
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, factory, respond};
-use crate::{Ctx, OpError};
 
 /// `system.version` takes no params.
 #[derive(Deserialize)]
@@ -18,7 +18,7 @@ impl OpMeta for VersionRequest {
 
 impl OpRun for VersionRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(version(cx.ctx, *self))
+        respond(version(cx, *self))
     }
 }
 
@@ -41,7 +41,7 @@ impl OpMeta for ListOpsRequest {
 
 impl OpRun for ListOpsRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(list_ops(cx.ctx, *self))
+        respond(list_ops(cx, *self))
     }
 }
 
@@ -64,10 +64,13 @@ pub struct OpInfo {
 /// # Examples
 ///
 /// ```
-/// let v = mda_ops::system::version(&mda_ops::Ctx::new(None), mda_ops::system::VersionRequest {}).unwrap();
+/// let v = mda_ops::command::with_ctx(&mda_ops::Ctx::new(None), |cx| mda_ops::system::version(cx, mda_ops::system::VersionRequest {})).unwrap();
 /// assert_eq!(v.protocol, mda_ops::PROTOCOL);
 /// ```
-pub fn version(_ctx: &Ctx, _req: VersionRequest) -> Result<VersionResponse, OpError> {
+pub fn version(
+    _cx: &ExecutionContext<'_>,
+    _req: VersionRequest,
+) -> Result<VersionResponse, OpError> {
     Ok(VersionResponse {
         engine: env!("CARGO_PKG_VERSION").to_owned(),
         protocol: crate::PROTOCOL.to_owned(),
@@ -80,10 +83,13 @@ pub fn version(_ctx: &Ctx, _req: VersionRequest) -> Result<VersionResponse, OpEr
 /// # Examples
 ///
 /// ```
-/// let r = mda_ops::system::list_ops(&mda_ops::Ctx::new(None), mda_ops::system::ListOpsRequest {}).unwrap();
+/// let r = mda_ops::command::with_ctx(&mda_ops::Ctx::new(None), |cx| mda_ops::system::list_ops(cx, mda_ops::system::ListOpsRequest {})).unwrap();
 /// assert_eq!(r.ops.len(), mda_ops::ops().len());
 /// ```
-pub fn list_ops(_ctx: &Ctx, _req: ListOpsRequest) -> Result<ListOpsResponse, OpError> {
+pub fn list_ops(
+    _cx: &ExecutionContext<'_>,
+    _req: ListOpsRequest,
+) -> Result<ListOpsResponse, OpError> {
     let ops = OpCatalog::new(factory())
         .list()
         .into_iter()

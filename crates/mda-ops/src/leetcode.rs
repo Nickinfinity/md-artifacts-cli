@@ -71,7 +71,7 @@ pub struct ReadResponse {
 pub fn read(cx: &ExecutionContext<'_>, req: ReadRequest) -> Result<ReadResponse, OpError> {
     leetcode_path(&req.path)?;
     let r = locate(cx, &req.path)?;
-    let bytes = read_at(&r)?;
+    let bytes = read_at(cx, &r)?;
     let hash = content_hash(&bytes);
     let text = decode(&bytes);
     if !is_exercise(&text) {

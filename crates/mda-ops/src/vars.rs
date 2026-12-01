@@ -41,7 +41,7 @@ fn edit(
     if artifact_path(path)? != ArtifactType::Variables {
         return Err(bad_path(path));
     }
-    rewrite_at(&locate(cx, path)?, hash, |cur| {
+    rewrite_at(cx, &locate(cx, path)?, hash, |cur| {
         if cur.frontmatter.artifact_type != ArtifactType::Variables {
             return Err(bad_path(path));
         }
@@ -77,7 +77,7 @@ pub(crate) fn create_variables_file(
         format!("{}/{stem}.md", at.rel)
     };
     let (root, rel) = (&at.place.root, Path::new(&phys));
-    create_new(root, rel, text.as_bytes()).map_err(|e| exists_actual(root, rel, &path, e))?;
+    create_new(root, rel, text.as_bytes()).map_err(|e| exists_actual(cx, root, rel, &path, e))?;
     let hash = content_hash(text.as_bytes());
     Ok(WriteResponse { path, hash })
 }

@@ -8,11 +8,11 @@ use mda_core::parse::{decode, parse_from_content};
 use mda_core::registry::ArtifactType;
 use std::path::Path;
 
-use mda_vault::{Root, contain, walk_md_multi};
+use mda_core::ports::{StoreError, WalkMode};
+use mda_vault::Root;
 
 use crate::OpError;
 use crate::artifact::MAX_ARTIFACT_BYTES;
-use crate::error::{vault_error, vault_error_at};
 use crate::location::{Place, resolve};
 
 /// One `.md` under `Variables/`: its virtual path and its parse, or the read error (virtual params).
@@ -34,29 +34,45 @@ pub(crate) fn to_virtual(ty: ArtifactType, base: Option<&str>, rel: &str) -> Str
 /// Walk the given places with one shared budget (`walk.limit` refuses the call); `visit(virtual
 /// path, bytes or the virtual-path error)`. A root place starts at exactly `""`.
 pub(crate) fn walk_places(
+    cx: &ExecutionContext<'_>,
     places: &[(ArtifactType, Place)],
     mut visit: impl FnMut(&str, Result<Vec<u8>, OpError>),
 ) -> Result<(), OpError> {
     let Some((_, first)) = places.first() else {
         return Ok(());
     };
-    let starts: Vec<(&Root, &str)> = places
+    let errors = &cx.services.errors;
+    let starts: Vec<(usize, &str)> = places
         .iter()
-        .map(|(_, p)| (&p.root, p.base.as_deref().unwrap_or("")))
+        .enumerate()
+        .map(|(i, (_, p))| (i, p.base.as_deref().unwrap_or("")))
         .collect();
     // A start that escapes its vault fails here, named by its own type dir (never the first
-    // place's root or a physical path).
+    // place's root or a physical path). `len` contains first, so only containment can say
+    // `OutsideRoot`; a missing or non-file start is the walk's own empty case.
     for ((ty, p), (_, start)) in places.iter().zip(&starts) {
-        contain(&p.root, Path::new(start))
-            .map_err(|e| vault_error_at(e, &p.root, ty.info().dir))?;
+        let outside = cx.services.stores.store(&p.root).len(Path::new(start));
+        if let Err(e @ StoreError::OutsideRoot { .. }) = outside {
+            return Err(errors.at_virtual(e, &p.root, ty.info().dir));
+        }
     }
-    walk_md_multi(&starts, MAX_ARTIFACT_BYTES, |i, rel, res| {
-        let Some((ty, p)) = places.get(i) else { return };
-        let virt = to_virtual(*ty, p.base.as_deref(), rel);
-        let res = res.map_err(|e| vault_error_at(e, &p.root, &virt));
-        visit(&virt, res);
-    })
-    .map_err(|e| vault_error(e, &first.root))
+    let roots: Vec<Root> = places.iter().map(|(_, p)| p.root.clone()).collect();
+    cx.services
+        .stores
+        .walker(&roots)
+        .walk(
+            &starts,
+            MAX_ARTIFACT_BYTES,
+            WalkMode::List,
+            &mut |i, rel, res| {
+                let Some((ty, p)) = places.get(i) else { return };
+                let virt = to_virtual(*ty, p.base.as_deref(), rel);
+                let res = res.map_err(|e| errors.at_virtual(e, &p.root, &virt));
+                visit(&virt, res);
+            },
+        )
+        .map(|_| ())
+        .map_err(|e| errors.at_root(e, &first.root))
 }
 
 /// Resolve each type once, then [`walk_places`].
@@ -69,7 +85,7 @@ pub(crate) fn walk_types(
         .iter()
         .map(|t| Ok((*t, resolve(cx, *t)?)))
         .collect::<Result<Vec<_>, OpError>>()?;
-    walk_places(&places, visit)
+    walk_places(cx, &places, visit)
 }
 
 /// Walk the Variables place: Variables files parsed, other `.md` dropped, read failures kept as
@@ -77,27 +93,31 @@ pub(crate) fn walk_types(
 /// type).
 pub(crate) fn scan(cx: &ExecutionContext<'_>) -> Result<Vec<Scanned>, OpError> {
     let place = resolve(cx, ArtifactType::Variables)?;
-    scan_place(place)
+    scan_place(cx, place)
 }
 
-fn scan_place(place: Place) -> Result<Vec<Scanned>, OpError> {
+fn scan_place(cx: &ExecutionContext<'_>, place: Place) -> Result<Vec<Scanned>, OpError> {
     let mut out = Vec::new();
-    walk_places(&[(ArtifactType::Variables, place)], |virt, res| match res {
-        Ok(bytes) => {
-            let file = parse_from_content(&decode(&bytes), virt);
-            // A frontmatter-less `.md` defaults to Variables by its dir (`artifact.read` parity).
-            if file.frontmatter.artifact_type == ArtifactType::Variables {
-                out.push(Scanned {
-                    path: virt.to_owned(),
-                    file: Ok(file),
-                });
+    walk_places(
+        cx,
+        &[(ArtifactType::Variables, place)],
+        |virt, res| match res {
+            Ok(bytes) => {
+                let file = parse_from_content(&decode(&bytes), virt);
+                // A frontmatter-less `.md` defaults to Variables by its dir (`artifact.read` parity).
+                if file.frontmatter.artifact_type == ArtifactType::Variables {
+                    out.push(Scanned {
+                        path: virt.to_owned(),
+                        file: Ok(file),
+                    });
+                }
             }
-        }
-        Err(e) => out.push(Scanned {
-            path: virt.to_owned(),
-            file: Err(e),
-        }),
-    })?;
+            Err(e) => out.push(Scanned {
+                path: virt.to_owned(),
+                file: Err(e),
+            }),
+        },
+    )?;
     Ok(out)
 }
 
@@ -105,6 +125,14 @@ fn scan_place(place: Place) -> Result<Vec<Scanned>, OpError> {
 mod tests {
     use super::*;
     use std::fs;
+
+    use crate::Ctx;
+    use crate::command::with_ctx;
+
+    /// Run `f` on a bridge `ExecutionContext` (the walk reads `cx.services`, not the session).
+    fn on_fs<R>(f: impl FnOnce(&ExecutionContext<'_>) -> R) -> R {
+        with_ctx(&Ctx::new(None), f)
+    }
 
     fn vault(name: &str) -> (std::path::PathBuf, Root) {
         let p = std::env::temp_dir().join(format!("mda-scan-{}-{name}", std::process::id()));
@@ -129,9 +157,14 @@ mod tests {
         )
         .unwrap();
         fs::write(v.join("bare.md"), "```yaml VKs\nVK-x: 1\n```\n").unwrap();
-        let got = scan_place(Place {
-            root: root.clone(),
-            base: Some("Variables".into()),
+        let got = on_fs(|cx| {
+            scan_place(
+                cx,
+                Place {
+                    root: root.clone(),
+                    base: Some("Variables".into()),
+                },
+            )
         })
         .unwrap();
         let paths: Vec<_> = got.iter().map(|s| s.path.as_str()).collect();
@@ -148,9 +181,14 @@ mod tests {
         fs::write(p.join("outside/s.md"), "MARKER").unwrap();
         std::os::unix::fs::symlink(p.join("outside/s.md"), p.join("vault/Variables/leak.md"))
             .unwrap();
-        let got = scan_place(Place {
-            root: root.clone(),
-            base: Some("Variables".into()),
+        let got = on_fs(|cx| {
+            scan_place(
+                cx,
+                Place {
+                    root: root.clone(),
+                    base: Some("Variables".into()),
+                },
+            )
         })
         .unwrap();
         assert_eq!(got.len(), 1);
@@ -185,13 +223,15 @@ mod tests {
             ),
         ];
         let mut seen = Vec::new();
-        walk_places(&places, |v, _| seen.push(v.to_owned())).unwrap();
+        on_fs(|cx| walk_places(cx, &places, |v, _| seen.push(v.to_owned()))).unwrap();
         assert_eq!(seen, ["Variables/v.md", "Templates/t.md"]);
         // a root place: start "" and a virtual dir prefix
         let rootp = Place { root, base: None };
         let mut seen = Vec::new();
-        walk_places(&[(ArtifactType::Snippet, rootp)], |v, _| {
-            seen.push(v.to_owned())
+        on_fs(|cx| {
+            walk_places(cx, &[(ArtifactType::Snippet, rootp)], |v, _| {
+                seen.push(v.to_owned())
+            })
         })
         .unwrap();
         assert!(seen.contains(&"Snippets/Lib/t.md".to_owned()), "{seen:?}");
@@ -214,7 +254,7 @@ mod tests {
             },
         )];
         let mut seen = Vec::new();
-        walk_places(&places, |v, _| seen.push(v.to_owned())).unwrap();
+        on_fs(|cx| walk_places(cx, &places, |v, _| seen.push(v.to_owned()))).unwrap();
         assert!(seen.iter().all(|v| !v.contains("secret")), "{seen:?}");
         let _ = fs::remove_dir_all(p);
     }
@@ -228,9 +268,14 @@ mod tests {
         }
         fs::create_dir_all(&d).unwrap();
         fs::write(d.join("x.md"), "").unwrap();
-        let e = scan_place(Place {
-            root: root.clone(),
-            base: Some("Variables".into()),
+        let e = on_fs(|cx| {
+            scan_place(
+                cx,
+                Place {
+                    root: root.clone(),
+                    base: Some("Variables".into()),
+                },
+            )
         })
         .err()
         .unwrap();

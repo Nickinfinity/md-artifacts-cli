@@ -117,7 +117,7 @@ pub struct Match {
 /// assert_eq!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| match_(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn match_(cx: &ExecutionContext<'_>, req: MatchRequest) -> Result<MatchResponse, OpError> {
-    let art = load_at(&locate_generic(cx, &req.path)?)?.artifact;
+    let art = load_at(cx, &locate_generic(cx, &req.path)?)?.artifact;
     let (code, vars) = select_block(&art, req.block).map_err(render_error)?;
     let names = variable_names(code, vars);
     // Built once per call: every candidate is scored against these maps, never the artifact's lists.
@@ -179,7 +179,7 @@ pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<Applied, Op
         return Err(bad_path(&req.path));
     }
     check_values(&req.values)?;
-    let p = load_at(&locate(cx, &req.path)?)?.artifact;
+    let p = load_at(cx, &locate(cx, &req.path)?)?.artifact;
     if p.frontmatter.artifact_type != ArtifactType::Variables {
         return Err(bad_path(&req.path));
     }

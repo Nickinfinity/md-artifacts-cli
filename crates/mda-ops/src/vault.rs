@@ -4,14 +4,18 @@
 
 use std::path::{Path, PathBuf};
 
+use mda_core::ports::ConfigStore;
 use mda_core::registry::TYPES;
-use mda_vault::config::{MACHINE_FILE, MAX_VAULTS, MachineConfig, read_machine, write_machine};
-use mda_vault::{DirState, VaultError, create_type_dir, dir_state, validate_vault};
+use mda_vault::adapters::FsConfigStore;
+use mda_vault::config::{MACHINE_FILE, MAX_VAULTS, MachineConfig, write_machine};
+use mda_vault::{DirState, create_type_dir, dir_state, validate_vault};
 
 use crate::error::{shown, vault_error};
+use crate::location::resolver::LocationResolver;
 use crate::{ArtifactType, Ctx, OpError, Root, Source, error};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use crate::session::inspector::VaultInspector;
 
 impl OpMeta for ConfigGetRequest {
     const NAME: &'static str = "config.get";
@@ -31,7 +35,7 @@ impl OpMeta for InspectRequest {
 
 impl OpRun for InspectRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<serde_json::Value, OpError> {
-        respond(inspect(cx.ctx, *self))
+        respond(inspect(cx, *self))
     }
 }
 
@@ -201,7 +205,7 @@ fn load_default(ctx: &Ctx) {
     let cfg = match read_plain(dir) {
         Ok(c) => c,
         Err(e) => {
-            ctx.default_error.replace(Some(e.into()));
+            ctx.default_error.replace(Some(e));
             return;
         }
     };
@@ -215,7 +219,7 @@ fn load_default(ctx: &Ctx) {
     }
 }
 
-fn not_absolute() -> OpError {
+pub(crate) fn not_absolute() -> OpError {
     OpError::new(error::OP_BAD_REQUEST).with("reason", "path must be absolute")
 }
 
@@ -228,8 +232,16 @@ fn canon(r: &Root) -> String {
 /// The machine file with every stored path in plain form (D-33), duplicates dropped: an old
 /// `\\?\C:\v` entry then equals `canon()`, and no `\\?\` reaches a client. The hash is the file's,
 /// so the next write (which stores the plain form) is still conflict-checked.
-pub(crate) fn read_plain(dir: &Path) -> Result<MachineConfig, VaultError> {
-    read_machine(dir).map(plainify)
+pub(crate) fn read_plain(dir: &Path) -> Result<MachineConfig, OpError> {
+    read_via(&FsConfigStore::machine(dir.to_path_buf()), dir)
+}
+
+/// The machine file via the one reader (`LocationResolver::read_machine`), then plain form.
+fn read_via(store: &dyn ConfigStore, dir: &Path) -> Result<MachineConfig, OpError> {
+    Ok(plainify(LocationResolver::read_machine(
+        Some(store),
+        Some(dir),
+    )?))
 }
 
 /// `read_plain`'s pure part: plain form on `default` and `vaults`, first occurrence wins.
@@ -248,12 +260,10 @@ fn plainify(mut cfg: MachineConfig) -> MachineConfig {
 
 /// The machine config dir and its parsed file; no dir at all is `config.invalid` with `path: ""`.
 pub(crate) fn machine(cx: &ExecutionContext<'_>) -> Result<(PathBuf, MachineConfig), OpError> {
-    let ctx = cx.ctx;
-    let dir = ctx
-        .config_dir
-        .clone()
-        .ok_or_else(|| OpError::new(error::CONFIG_INVALID).with("path", ""))?;
-    let cfg = read_plain(&dir)?;
+    let no_dir = || OpError::new(error::CONFIG_INVALID).with("path", "");
+    let dir = cx.session.config_dir().ok_or_else(no_dir)?.to_path_buf();
+    let store = cx.services.machine.as_deref().ok_or_else(no_dir)?;
+    let cfg = read_via(store, &dir)?;
     Ok((dir, cfg))
 }
 
@@ -310,40 +320,14 @@ pub fn open_vault(path: &Path) -> Result<Root, OpError> {
 ///
 /// ```
 /// use mda_ops::{Ctx, vault::{inspect, InspectRequest}};
-/// let r = inspect(&Ctx::new(None), InspectRequest { path: "/nonexistent-mda-doc".into() });
+/// let r = mda_ops::command::with_ctx(&Ctx::new(None), |cx| inspect(cx, InspectRequest { path: "/nonexistent-mda-doc".into() }));
 /// assert!(r.is_err());
 /// ```
-pub fn inspect(_ctx: &Ctx, req: InspectRequest) -> Result<InspectResponse, OpError> {
-    let path = Path::new(&req.path);
-    if !path.is_absolute() {
-        return Err(not_absolute());
-    }
-    // A folder without `.obsidian` is a report (`false`), not an error; the other refusals are.
-    let (root, is_vault) = match validate_vault(path) {
-        Ok(r) => (r, true),
-        Err(VaultError::NotObsidian { .. }) => (Root::new(path)?, false),
-        Err(e) => return Err(e.into()),
-    };
-    let dirs: Vec<DirRow> = TYPES
-        .iter()
-        .map(|t| DirRow {
-            artifact_type: t.artifact_type,
-            dir: t.dir,
-            state: dir_state(&root, t.dir),
-        })
-        .collect();
-    let missing_defaults = TYPES
-        .iter()
-        .zip(&dirs)
-        .filter(|(t, d)| t.default_enabled && d.state == DirState::Missing)
-        .map(|(t, _)| t.artifact_type)
-        .collect();
-    Ok(InspectResponse {
-        path: canon(&root),
-        is_obsidian_vault: is_vault,
-        dirs,
-        missing_defaults,
-    })
+pub fn inspect(
+    _cx: &ExecutionContext<'_>,
+    req: InspectRequest,
+) -> Result<InspectResponse, OpError> {
+    VaultInspector.inspect(Path::new(&req.path))
 }
 
 /// `vault.select`: validate, create default dirs, remember, make default, switch the session.
@@ -457,5 +441,35 @@ mod tests {
         assert_eq!(p.default.as_deref(), Some(r"C:\v"));
         // the verbatim-only name keeps its prefix (stripping would name a different directory)
         assert_eq!(p.vaults, vec![r"C:\v".to_owned(), r"\\?\C:\v.".to_owned()]);
+    }
+
+    #[test]
+    fn machine_reads_the_services_config_store_not_the_disk() {
+        use std::rc::Rc;
+
+        use mda_core::ports::memory::MemoryConfigStore;
+        use mda_core::ports::{ConfigScope, ConfigStore};
+
+        use crate::services::{Services, memory::MemoryStoreFactory};
+        use crate::session::{Session, SessionState};
+
+        let cfg = Rc::new(MemoryConfigStore::default());
+        cfg.write(ConfigScope::Machine, b"vaults = [\"/x\"]\n", None)
+            .unwrap();
+        let dir = PathBuf::from("/mda-no-such-config-dir");
+        let services = Services::new(
+            Box::new(MemoryStoreFactory::default()),
+            Box::new(MemoryStoreFactory::default()),
+            Some(Box::new(cfg)),
+        );
+        let session = Session::new(SessionState::NoVault, Some(dir.clone()));
+        let ctx = Ctx::new(None);
+        let cx = ExecutionContext {
+            ctx: &ctx,
+            session: &session,
+            services: &services,
+        };
+        let (d, c) = machine(&cx).unwrap();
+        assert_eq!((d, c.vaults), (dir, vec!["/x".to_owned()]));
     }
 }

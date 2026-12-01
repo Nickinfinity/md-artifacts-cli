@@ -108,7 +108,7 @@ pub fn create(
                         contains_escape: false,
                     },
                 ),
-                Err(e) => StepResult::skipped(rel_path, exists_actual(root, rel, &path, e)),
+                Err(e) => StepResult::skipped(rel_path, exists_actual(cx, root, rel, &path, e)),
             }
         })
         .collect();

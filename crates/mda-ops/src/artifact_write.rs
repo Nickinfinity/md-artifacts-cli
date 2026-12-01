@@ -280,7 +280,8 @@ pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResp
     mda_core::naming::validate_stem(file.strip_suffix(".md").unwrap_or(file))?;
     let text = serialize(&req.model, max_bytes()).map_err(|e| map_serialize(e, &req.path))?;
     let rel = Path::new(&r.rel);
-    create_new(root, rel, text.as_bytes()).map_err(|e| exists_actual(root, rel, &req.path, e))?;
+    create_new(root, rel, text.as_bytes())
+        .map_err(|e| exists_actual(cx, root, rel, &req.path, e))?;
     Ok(written(req.path, &text))
 }
 
@@ -302,7 +303,7 @@ pub fn update(cx: &ExecutionContext<'_>, req: UpdateRequest) -> Result<WriteResp
         expected_hash,
         model,
     } = req;
-    rewrite_at(&r, &expected_hash, |_| {
+    rewrite_at(cx, &r, &expected_hash, |_| {
         if t == model.artifact_type {
             Ok(model)
         } else {
@@ -352,7 +353,7 @@ pub fn patch(cx: &ExecutionContext<'_>, req: PatchRequest) -> Result<WriteRespon
         PatchEdit::Code { .. } => Some(CodeTarget::Single),
         _ => None,
     };
-    let bytes = read_checked_at(&r, &req.expected_hash)?;
+    let bytes = read_checked_at(cx, &r, &req.expected_hash)?;
     // Lossy like `update` and Obsidian's own save: invalid UTF-8 becomes U+FFFD (decision #35).
     let content = decode(&bytes);
     // D-12: a payload-less note is refused by every op that loads it, a surgical patch included.

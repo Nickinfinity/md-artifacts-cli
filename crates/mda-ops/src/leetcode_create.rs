@@ -103,7 +103,7 @@ pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResp
     too_large(&path, text.len())?;
     let rel = Path::new(&r.rel);
     create_new(&r.place.root, rel, text.as_bytes())
-        .map_err(|e| exists_actual(&r.place.root, rel, &path, e))?;
+        .map_err(|e| exists_actual(cx, &r.place.root, rel, &path, e))?;
     Ok(written(path, &text))
 }
 

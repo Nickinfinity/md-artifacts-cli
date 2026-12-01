@@ -1,7 +1,10 @@
 //! `ErrorTranslator`: the one mapping from the storage ports' `StoreError` to the wire `OpError`
 //! (W4a, §4.4 "error mapping"). Bodies: T4.4.
 
-use mda_core::ports::StoreError;
+use std::path::Path;
+
+use mda_core::hash::ContentHash;
+use mda_core::ports::{ArtifactReader, StoreError};
 use mda_vault::Root;
 
 use super::{
@@ -79,6 +82,81 @@ impl ErrorTranslator {
             virt.clone_into(p);
         }
         o
+    }
+
+    /// Map a create-time error: `file.exists` also carries `actual`, the hash of the file in the way
+    /// (read through `reader`, bounded), so a client can retry as a replace. `path` names `virt` (D-1).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_core::ports::FileWriter;
+    /// use mda_ops::{Root, error::ErrorTranslator, services::{StoreFactory, memory::MemoryStoreFactory}};
+    /// use mda_vault::VaultError;
+    /// let root = Root::new(&std::env::temp_dir()).unwrap();
+    /// let f = MemoryStoreFactory::default();
+    /// f.seed(&root).create_new("a.md".as_ref(), b"x").unwrap();
+    /// let e = VaultError::Exists { path: root.path().join("a.md") };
+    /// let o = ErrorTranslator.exists_actual(&*f.store(&root), &root, "a.md".as_ref(), "Snippets/a.md", e);
+    /// assert_eq!((o.code, o.params["path"].as_str()), ("file.exists", "Snippets/a.md"));
+    /// assert_eq!(o.params["actual"].len(), 64);
+    /// ```
+    pub fn exists_actual(
+        &self,
+        reader: &dyn ArtifactReader,
+        root: &Root,
+        rel: &Path,
+        virt: &str,
+        e: StoreError,
+    ) -> OpError {
+        let exists = matches!(e, StoreError::Exists { .. });
+        let op = self.at_virtual(e, root, virt);
+        if !exists {
+            return op;
+        }
+        match reader.read(rel, crate::artifact::MAX_ARTIFACT_BYTES) {
+            Ok(b) => op.with("actual", ContentHash::of(&b).as_str()),
+            Err(_) => op,
+        }
+    }
+
+    /// A `rename_new` error with virtual paths (D-1): `Exists` names the target (`new_virt`, plus
+    /// `actual`); any other error names the target when it carries the target's physical path
+    /// `new_rel`, else the source `src_virt`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_ops::{Root, error::ErrorTranslator, services::{StoreFactory, memory::MemoryStoreFactory}};
+    /// use mda_vault::VaultError;
+    /// let root = Root::new(&std::env::temp_dir()).unwrap();
+    /// let f = MemoryStoreFactory::default();
+    /// let e = VaultError::NotFound { path: root.path().join("Lib/b.md") };
+    /// let o = ErrorTranslator.renamed(&*f.store(&root), &root, "Snippets/a.md", "Lib/b.md", "Snippets/b.md", e);
+    /// assert_eq!(o.params["path"], "Snippets/b.md");
+    /// ```
+    pub fn renamed(
+        &self,
+        reader: &dyn ArtifactReader,
+        root: &Root,
+        src_virt: &str,
+        new_rel: &str,
+        new_virt: &str,
+        e: StoreError,
+    ) -> OpError {
+        if matches!(e, StoreError::Exists { .. }) {
+            return self.exists_actual(reader, root, Path::new(new_rel), new_virt, e);
+        }
+        let mut op = self.at_root(e, root);
+        let virt = if op.params.get("path").is_some_and(|p| p == new_rel) {
+            new_virt
+        } else {
+            src_virt
+        };
+        if let Some(p) = op.params.get_mut("path") {
+            virt.clone_into(p);
+        }
+        op
     }
 
     /// For root-less errors only (`Root::new` on the user's own `--vault`): the path is the user's.

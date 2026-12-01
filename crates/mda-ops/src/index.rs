@@ -251,7 +251,7 @@ pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse,
     } else {
         safe_rel_path(&req.mirror_from).map_err(|e| path_error(e, &req.mirror_from))?
     };
-    let idx = load_at(&r)?.artifact;
+    let idx = load_at(cx, &r)?.artifact;
     check_index(&idx, &req.path)?;
     let declared = idx.frontmatter.paths.as_deref().unwrap_or_default();
     if declared.len() > MAX_PATHS {
@@ -361,14 +361,14 @@ pub fn run(cx: &ExecutionContext<'_>, req: RunRequest) -> Result<BatchResponse, 
     }
     check_values(&req.values)?;
     let ws = Root::new(Path::new(&req.workspace_root)).map_err(OpError::from)?;
-    let idx = load_at(&r)?.artifact;
+    let idx = load_at(cx, &r)?.artifact;
     check_index(&idx, &req.path)?;
     let (ir, dir) = index_root(&r)?;
     // ponytail: total work per run ~ 1 000 x (1 MiB read + <= 1 MiB render + write) ~ 3 GiB worst case -- add a run-wide byte budget if a real client needs it
     let results = req
         .steps
         .iter()
-        .map(|s| match step(root, &ws, &ir, dir, s, &req.values) {
+        .map(|s| match step(cx, root, &ws, &ir, dir, s, &req.values) {
             Ok(w) => StepResult::written(s.rel_path.clone(), w),
             Err(e) => StepResult::skipped(s.rel_path.clone(), e),
         })
@@ -378,6 +378,7 @@ pub fn run(cx: &ExecutionContext<'_>, req: RunRequest) -> Result<BatchResponse, 
 
 /// One step; any error skips it, never the run.
 fn step(
+    cx: &ExecutionContext<'_>,
     root: &Root,
     ws: &Root,
     ir: &Root,
@@ -388,6 +389,7 @@ fn step(
     let rel = safe_rel_path(&s.rel_path).map_err(|e| path_error(e, &s.rel_path))?;
     let p = read_linked(root, ir, dir, &rel).map_err(|e| echo_path(e, &s.rel_path))?;
     emit_whole_file(
+        cx,
         ws,
         &s.dest_dir,
         &p,

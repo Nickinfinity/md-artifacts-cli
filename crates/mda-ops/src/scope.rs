@@ -50,4 +50,24 @@ mod tests {
         crate::command::with_ctx(&ctx, |cx| scope(cx, |_, _| n += 1)).unwrap();
         assert_eq!(n, 26);
     }
+
+    #[test]
+    fn scope_walks_the_memory_stores_not_the_disk() {
+        use mda_core::ports::FileWriter;
+        crate::services::memory::run("scope", |cx, store| {
+            for p in ["Snippets/a.md", "Commands/b.md"] {
+                store.create_new(p.as_ref(), b"x").unwrap();
+            }
+            let mut seen = Vec::new();
+            scope(cx, |p, r| seen.push((p.to_owned(), r.unwrap()))).unwrap();
+            seen.sort();
+            assert_eq!(
+                seen,
+                [
+                    ("Commands/b.md".to_owned(), b"x".to_vec()),
+                    ("Snippets/a.md".to_owned(), b"x".to_vec())
+                ]
+            );
+        });
+    }
 }

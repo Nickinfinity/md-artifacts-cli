@@ -1,16 +1,18 @@
 //! `LocationResolver` (W4b): virtual `<TypeDir>/<rel>` ⟷ physical, through each type's
 //! machine-file location (spec §15). Declared by O4b.0 (with `TypeLocation`, the moved `Place`);
-//! the mapping moves here in T4.6.
+//! the mapping moves here in T4.6; W4c0 made it the one body (`location::{resolve, physical}` delegate).
 
 use std::path::Path;
 
 use mda_core::ports::{ConfigScope, ConfigStore};
 use mda_core::registry::{ArtifactType, TYPES, type_for_dir};
+use mda_vault::adapters::Containment;
 use mda_vault::config::{MACHINE_FILE, MachineConfig};
-use mda_vault::{Where, location, plain_path, validate_vault};
+use mda_vault::{Location, Where, location, plain_path, set_location, validate_vault};
 
-use super::{DEFAULT, Eff, Resolved, clash, pinned};
+use super::{Resolved, map};
 use crate::artifact::{bad_path, segments};
+use crate::error::ErrorTranslator;
 use crate::{OpError, Root, error};
 
 /// A type's resolved place: its vault and the base directory inside it (`None` = vault root).
@@ -27,6 +29,60 @@ use crate::{OpError, Root, error};
 pub struct TypeLocation {
     pub root: Root,
     pub base: Option<String>,
+}
+
+/// The default location: the session vault, the registry dir (unpinned).
+const DEFAULT: Location = Location {
+    vault: None,
+    place: Where::Default,
+};
+
+/// A type's effective location: its vault and where inside it.
+struct Eff {
+    root: Root,
+    place: Where,
+}
+
+impl Eff {
+    /// The directory below the vault root, `None` at a root location.
+    fn dir(&self, t: ArtifactType) -> Option<&str> {
+        match &self.place {
+            Where::Default => Some(t.info().dir),
+            Where::Dir(d) => Some(d),
+            Where::Root => None,
+        }
+    }
+}
+
+/// D-3: two types may not claim one vault+dir, and a root type has its vault alone. Directories
+/// compare canonically when both exist, else ASCII-lowercase (case-insensitive file systems).
+fn clash(a: &Eff, ta: ArtifactType, b: &Eff, tb: ArtifactType) -> bool {
+    if a.root.path() != b.root.path() {
+        return false;
+    }
+    let (Some(da), Some(db)) = (a.dir(ta), b.dir(tb)) else {
+        return true;
+    };
+    match (
+        a.root.path().join(da).canonicalize(),
+        b.root.path().join(db).canonicalize(),
+    ) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => da.eq_ignore_ascii_case(db),
+    }
+}
+
+/// D-5 b: after containment, the canonical first component below the root is the pinned dir.
+fn pinned(root: &Root, dir: &str) -> bool {
+    Containment::new(root.clone())
+        .resolve(Path::new(dir))
+        .is_ok_and(|full| {
+            full.strip_prefix(root.path())
+                .ok()
+                .and_then(|p| p.components().next())
+                .and_then(|c| c.as_os_str().to_str().map(str::to_owned))
+                .is_some_and(|c| c.eq_ignore_ascii_case(dir))
+        })
 }
 
 /// Maps virtual paths to places through the machine config, re-read on every call (as today).
@@ -58,28 +114,49 @@ impl<'a> LocationResolver<'a> {
 
     /// The machine file, parsed; absent or no store = defaults, corrupt = `config.invalid`.
     fn machine(&self) -> Result<MachineConfig, OpError> {
-        let Some(store) = self.cfg else {
+        Self::read_machine(self.cfg, self.config_dir)
+    }
+
+    /// THE machine-file read (also `vault::machine`): `store`'s bytes parsed, `dir` naming the file
+    /// in `config.invalid` (`None`: the bare `config.toml`).
+    pub(crate) fn read_machine(
+        store: Option<&dyn ConfigStore>,
+        dir: Option<&Path>,
+    ) -> Result<MachineConfig, OpError> {
+        let Some(store) = store else {
             return Ok(MachineConfig::default());
         };
-        match store.read(ConfigScope::Machine)? {
+        let errors = ErrorTranslator;
+        match store
+            .read(ConfigScope::Machine)
+            .map_err(|e| errors.rootless(e))?
+        {
             None => Ok(MachineConfig::default()),
-            Some((bytes, _)) => Ok(MachineConfig::parse(
+            Some((bytes, _)) => MachineConfig::parse(
                 &bytes,
-                &self
-                    .config_dir
-                    .map_or_else(|| MACHINE_FILE.into(), |d| d.join(MACHINE_FILE)),
-            )?),
+                &dir.map_or_else(|| MACHINE_FILE.into(), |d| d.join(MACHINE_FILE)),
+            )
+            .map_err(|e| errors.rootless(e)),
         }
     }
 
-    /// `t`'s effective location; `session` (root or the stored-default error, as `root_of` gives)
-    /// is read only when the type has no explicit vault.
+    /// `t`'s effective location from the already-read `cfg` (its table, else the default).
     fn eff(
         cfg: &MachineConfig,
         t: ArtifactType,
         session: Result<&Root, &OpError>,
     ) -> Result<Eff, OpError> {
-        let loc = location(cfg, t)?.unwrap_or(DEFAULT);
+        Self::eff_of(t, &location(cfg, t)?.unwrap_or(DEFAULT), session)
+    }
+
+    /// `t`'s effective location from a (stored or hypothetical) `loc`. An explicit vault must pass
+    /// `validate_vault` (canonical: the stored string is untrusted, D-5); else `session` (root or
+    /// the stored-default error, as `Session::root` gives) is read.
+    fn eff_of(
+        t: ArtifactType,
+        loc: &Location,
+        session: Result<&Root, &OpError>,
+    ) -> Result<Eff, OpError> {
         let root = match &loc.vault {
             Some(v) => validate_vault(&plain_path(Path::new(v))).map_err(|_| {
                 OpError::new(error::CONFIG_LOCATION_INVALID)
@@ -90,7 +167,41 @@ impl<'a> LocationResolver<'a> {
         };
         Ok(Eff {
             root,
-            place: loc.place,
+            place: loc.place.clone(),
+        })
+    }
+
+    /// D-3 for `t` at `mine` against every other type's effective location in `cfg` (defaults
+    /// included). An unreadable other type cannot be claimed against; it fails on its own ops.
+    fn conflicts(
+        cfg: &MachineConfig,
+        t: ArtifactType,
+        mine: &Eff,
+        session: Result<&Root, &OpError>,
+    ) -> Result<(), OpError> {
+        for o in TYPES.iter().map(|i| i.artifact_type).filter(|o| *o != t) {
+            if let Ok(theirs) = Self::eff(cfg, o, session)
+                && clash(mine, t, &theirs, o)
+            {
+                return Err(OpError::new(error::CONFIG_LOCATION_CONFLICT)
+                    .with("type", t.as_str())
+                    .with("other", o.as_str()));
+            }
+        }
+        Ok(())
+    }
+
+    /// The D-5 b pin on an explicit `dir`, then the place.
+    fn finish(t: ArtifactType, mine: Eff) -> Result<TypeLocation, OpError> {
+        if let Where::Dir(d) = &mine.place
+            && !pinned(&mine.root, d)
+        {
+            return Err(bad_path(t.info().dir));
+        }
+        let base = mine.dir(t).map(str::to_owned);
+        Ok(TypeLocation {
+            root: mine.root,
+            base,
         })
     }
 
@@ -111,26 +222,33 @@ impl<'a> LocationResolver<'a> {
     ) -> Result<TypeLocation, OpError> {
         let cfg = self.machine()?;
         let mine = Self::eff(&cfg, t, session)?;
-        for o in TYPES.iter().map(|i| i.artifact_type).filter(|o| *o != t) {
-            // An unreadable other type cannot be claimed against; it fails on its own ops.
-            if let Ok(theirs) = Self::eff(&cfg, o, session)
-                && clash(&mine, t, &theirs, o)
-            {
-                return Err(OpError::new(error::CONFIG_LOCATION_CONFLICT)
-                    .with("type", t.as_str())
-                    .with("other", o.as_str()));
-            }
-        }
-        if let Where::Dir(d) = &mine.place
-            && !pinned(&mine.root, d)
-        {
-            return Err(bad_path(t.info().dir));
-        }
-        let base = mine.dir(t).map(str::to_owned);
-        Ok(TypeLocation {
-            root: mine.root,
-            base,
-        })
+        Self::conflicts(&cfg, t, &mine, session)?;
+        Self::finish(t, mine)
+    }
+
+    /// Would `t` at `loc` (`None` = default) be a valid stored location? The shape (D-14 via
+    /// `set_location` on a clone), the vault (`validate_vault`), then D-3 against every other
+    /// type's effective location in `cfg`. Nothing is written.
+    pub(crate) fn check(
+        cfg: &MachineConfig,
+        t: ArtifactType,
+        loc: Option<&Location>,
+        session: Result<&Root, &OpError>,
+    ) -> Result<(), OpError> {
+        let mut shaped = cfg.clone();
+        set_location(&mut shaped, t, loc.cloned())?;
+        let mine = Self::eff_of(t, loc.unwrap_or(&DEFAULT), session)?;
+        Self::conflicts(&shaped, t, &mine, session)
+    }
+
+    /// The place `t` would have at `loc` (`None` = default): the D-5 guards on a hypothetical
+    /// location (vault validated, an explicit `dir` pinned). A not-yet-created dir passes.
+    pub(crate) fn place_at(
+        t: ArtifactType,
+        loc: Option<&Location>,
+        session: Result<&Root, &OpError>,
+    ) -> Result<TypeLocation, OpError> {
+        Self::finish(t, Self::eff_of(t, loc.unwrap_or(&DEFAULT), session)?)
     }
 
     /// Resolve the virtual path `virt` (first segment = a type dir) to its physical
@@ -160,7 +278,7 @@ impl<'a> LocationResolver<'a> {
                 e
             }
         })?;
-        let rel = super::map(ty, &place, virt)?;
+        let rel = map(ty, &place, virt)?;
         Ok(Resolved {
             ty,
             place,
@@ -177,7 +295,6 @@ mod tests {
     use mda_vault::adapters::FsConfigStore;
 
     use super::*;
-    use crate::Ctx;
 
     fn tmp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("mda-lr-{}-{name}", std::process::id()));
@@ -192,7 +309,7 @@ mod tests {
         v
     }
 
-    /// New resolver and old `location::physical` agree on `virt` (same fields or same error).
+    /// The resolver's answer for `virt` under machine `table` (`$OTHER` = a second vault).
     fn same(table: &str, virt: &str) -> Result<Resolved, OpError> {
         let base = tmp(&format!("{:x}", table.len() * 31 + virt.len()));
         let v = vault(&base, "v");
@@ -204,19 +321,6 @@ mod tests {
         let root = Root::new(&v).unwrap();
         let store = FsConfigStore::machine(cfg.clone());
         let new = LocationResolver::new(Some(&store), Some(&cfg)).physical(virt, Ok(&root));
-        let old_ctx = Ctx::new(Some(root)).with_config_dir(cfg);
-        let old = crate::command::with_ctx(&old_ctx, |cx| super::super::physical(cx, virt));
-        match (&new, &old) {
-            (Ok(n), Ok(o)) => {
-                assert_eq!(n.ty, o.ty);
-                assert_eq!(n.rel, o.rel);
-                assert_eq!(n.virt, o.virt);
-                assert_eq!(n.place.base, o.place.base);
-                assert_eq!(n.place.root.path(), o.place.root.path());
-            }
-            (Err(n), Err(o)) => assert_eq!((n.code, &n.params), (o.code, &o.params)),
-            _ => panic!("new {new:?} vs old {old:?}"),
-        }
         let _ = std::fs::remove_dir_all(&base);
         new
     }
@@ -232,6 +336,7 @@ mod tests {
     fn vault_form() {
         let r = same("[types.Snippet]\nvault = \"$OTHER\"\n", "Snippets/a.md").unwrap();
         assert!(r.place.root.path().ends_with("other"));
+        assert_eq!(r.place.base.as_deref(), Some("Snippets"));
         assert_eq!(r.rel, "Snippets/a.md");
     }
 
@@ -248,17 +353,13 @@ mod tests {
         let new = LocationResolver::new(Some(&store), Some(&cfg))
             .physical("Snippets/x/a.md", Ok(&root))
             .unwrap();
-        let old_ctx = Ctx::new(Some(root)).with_config_dir(cfg);
-        let old =
-            crate::command::with_ctx(&old_ctx, |cx| super::super::physical(cx, "Snippets/x/a.md"))
-                .unwrap();
         assert_eq!(new.rel, "Mine/x/a.md");
-        assert_eq!((new.rel, new.place.base), (old.rel, old.place.base));
+        assert_eq!(new.place.base.as_deref(), Some("Mine"));
         let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
-    fn dir_form_absent_dir_allowed_same_as_old() {
+    fn dir_form_absent_dir_allowed() {
         let r = same("[types.Snippet]\ndir = \"Nowhere\"\n", "Snippets/a.md").unwrap();
         assert_eq!(r.rel, "Nowhere/a.md");
     }
@@ -280,7 +381,7 @@ mod tests {
     }
 
     #[test]
-    fn clash_invalid_and_corrupt_match_old() {
+    fn clash_invalid_and_corrupt() {
         let e = same("[types.Snippet]\nroot = true\n", "Commands/a.md").unwrap_err();
         assert_eq!(e.code, "config.location_conflict");
         let e = same(
@@ -298,13 +399,13 @@ mod tests {
     }
 
     #[test]
-    fn corrupt_machine_file_same_error_as_old() {
+    fn corrupt_machine_file_same_error() {
         let e = same("vaults = 1\n", "Snippets/a.md").unwrap_err();
         assert_eq!(e.code, "config.invalid");
         assert!(e.params["path"].ends_with("config.toml") && e.params["path"].len() > 11);
     }
 
-    /// No session vault, a stored-default error: old and new agree for `t` with / without `vault =`.
+    /// No session vault, a stored-default error: for `t` with / without `vault =`.
     fn no_session(table: &str, virt: &str) -> Result<Resolved, OpError> {
         let base = tmp(&format!("ns{:x}", table.len()));
         let other = vault(&base, "other");
@@ -316,16 +417,8 @@ mod tests {
         )
         .unwrap();
         let err = OpError::new("vault.unavailable").with("path", "/gone");
-        let ctx = Ctx::new(None).with_config_dir(cfg.clone());
-        *ctx.default_error.borrow_mut() = Some(err.clone());
         let store = FsConfigStore::machine(cfg.clone());
         let new = LocationResolver::new(Some(&store), Some(&cfg)).physical(virt, Err(&err));
-        let old = crate::command::with_ctx(&ctx, |cx| super::super::physical(cx, virt));
-        match (&new, &old) {
-            (Ok(n), Ok(o)) => assert_eq!((&n.rel, &n.place.base), (&o.rel, &o.place.base)),
-            (Err(n), Err(o)) => assert_eq!((n.code, &n.params), (o.code, &o.params)),
-            _ => panic!("new {new:?} vs old {old:?}"),
-        }
         let _ = std::fs::remove_dir_all(&base);
         new
     }

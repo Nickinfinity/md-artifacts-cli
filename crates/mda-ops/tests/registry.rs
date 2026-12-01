@@ -114,15 +114,17 @@ fn error_wire_shape_and_vault_mapping() {
 
 #[test]
 fn system_ops() {
-    let v = system::version(&ctx(), system::VersionRequest {}).unwrap();
+    let v = mda_ops::command::with_ctx(&ctx(), |cx| system::version(cx, system::VersionRequest {}))
+        .unwrap();
     assert_eq!(v.protocol, mda_ops::PROTOCOL);
     assert_eq!(v.engine, env!("CARGO_PKG_VERSION"));
-    let names: Vec<String> = system::list_ops(&ctx(), system::ListOpsRequest {})
-        .unwrap()
-        .ops
-        .into_iter()
-        .map(|o| o.name)
-        .collect();
+    let names: Vec<String> =
+        mda_ops::command::with_ctx(&ctx(), |cx| system::list_ops(cx, system::ListOpsRequest {}))
+            .unwrap()
+            .ops
+            .into_iter()
+            .map(|o| o.name)
+            .collect();
     let want: Vec<&str> = ops().iter().map(|o| o.name).collect();
     assert_eq!(names, want);
 }

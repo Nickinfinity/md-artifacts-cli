@@ -9,7 +9,8 @@ use mda_core::registry::ArtifactType;
 use mda_vault::config::{MachineConfig, write_machine};
 use mda_vault::{Location, Where, set_location};
 
-use super::{DEFAULT, Place, conflicts, eff_of, finish};
+use super::Place;
+use super::resolver::LocationResolver;
 use crate::OpError;
 use crate::error::{self, shown};
 
@@ -115,10 +116,8 @@ pub(crate) fn check_location(
     t: ArtifactType,
     loc: Option<&Location>,
 ) -> Result<(), OpError> {
-    let mut shaped = cfg.clone();
-    set_location(&mut shaped, t, loc.cloned())?;
-    let mine = eff_of(cx, t, loc.unwrap_or(&DEFAULT))?;
-    conflicts(cx, &shaped, t, &mine)
+    let session = cx.session.root();
+    LocationResolver::check(cfg, t, loc, session.as_ref())
 }
 
 /// The place `t` would have at `loc` (`None` = default): the D-5 guards on a hypothetical
@@ -129,7 +128,8 @@ pub(crate) fn place_for(
     t: ArtifactType,
     loc: Option<&Location>,
 ) -> Result<Place, OpError> {
-    finish(t, eff_of(cx, t, loc.unwrap_or(&DEFAULT))?)
+    let session = cx.session.root();
+    LocationResolver::place_at(t, loc, session.as_ref())
 }
 
 /// Store `loc` for `t` in `cfg` (one `read_plain` read, its hash kept) and write the machine file:

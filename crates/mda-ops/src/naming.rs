@@ -144,7 +144,7 @@ pub struct OutputResponse {
 /// assert!(mda_ops::command::with_ctx(&Ctx::new(None), |cx| output(cx, req)).is_err());
 /// ```
 pub fn output(cx: &ExecutionContext<'_>, req: OutputRequest) -> Result<OutputResponse, OpError> {
-    let p = load_at(&locate_generic(cx, &req.path)?)?.artifact;
+    let p = load_at(cx, &locate_generic(cx, &req.path)?)?.artifact;
     check_whole_file(&p)?;
     let file_name = output_name(&p, req.file_name.as_deref())?;
     Ok(OutputResponse { file_name })

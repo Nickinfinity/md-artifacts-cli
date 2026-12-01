@@ -51,9 +51,11 @@ fn initialize_answers_protocol_and_engine() {
     assert_eq!(out.len(), 1);
     assert_eq!(out[0]["id"], 1);
     assert_eq!(out[0]["result"]["protocol"], "3.0");
-    let engine = mda_ops::system::version(&Ctx::new(None), mda_ops::system::VersionRequest {})
-        .unwrap()
-        .engine;
+    let engine = mda_ops::command::with_ctx(&Ctx::new(None), |cx| {
+        mda_ops::system::version(cx, mda_ops::system::VersionRequest {})
+    })
+    .unwrap()
+    .engine;
     assert_eq!(out[0]["result"]["engine"], engine);
     assert_eq!(out[0]["result"]["types"][0]["dir"], "Snippets");
     assert_eq!(out[0]["result"]["types"].as_array().unwrap().len(), 7);

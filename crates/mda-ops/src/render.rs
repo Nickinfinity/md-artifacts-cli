@@ -94,7 +94,7 @@ pub fn render(cx: &ExecutionContext<'_>, req: RenderRequest) -> Result<Rendered,
             .with("max", MAX_ARTIFACT_BYTES.to_string()));
     }
     check_values(&req.values)?;
-    let art = load_at(&r)?.artifact;
+    let art = load_at(cx, &r)?.artifact;
     let (body, vars) = select_block(&art, req.block).map_err(render_error)?;
     let code = req.code.as_deref().unwrap_or(body);
     if req.join.is_some() {
