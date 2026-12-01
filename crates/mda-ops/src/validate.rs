@@ -97,7 +97,7 @@ pub fn validate(ctx: &Ctx, req: ValidateRequest) -> Result<ValidateResponse, OpE
         truncated: false,
         issues: Vec::new(),
     };
-    crate::migrate::scope(ctx, |path, bytes| {
+    crate::scope::scope(ctx, |path, bytes| {
         out.files += 1;
         let found = match bytes {
             Ok(b) => issues_of(path, &b),

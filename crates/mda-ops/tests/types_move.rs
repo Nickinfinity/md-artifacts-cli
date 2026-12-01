@@ -8,7 +8,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use mda_ops::migrate::FileRef;
+use mda_ops::scope::FileRef;
 use mda_ops::types_move::{ApplyRequest, PlanRequest, apply, plan};
 use mda_ops::{Ctx, OpError, Root};
 use serde_json::{Value, json};

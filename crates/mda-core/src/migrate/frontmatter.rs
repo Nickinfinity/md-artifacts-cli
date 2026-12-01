@@ -1,9 +1,8 @@
 //! Frontmatter migration: the legacy `type:` line → `artifactType: <TypeName>` (spec §11.1).
 //! Ports `planFrontmatterRewrite` + `explainUnrecognisedFrontmatter` (`frontmatter-migration.service.ts`).
 
-use std::ops::Range;
-
 use super::Skip;
+use crate::parse::fm_lines::{lines, unquote};
 use crate::parse::text::js_trim;
 use crate::parse::{body_range, frontmatter_of, key_of};
 use crate::registry::{ArtifactType, TYPES};
@@ -123,29 +122,6 @@ fn legacy_type(v: &str) -> Option<ArtifactType> {
             ArtifactType::AIAgentsConfig => v == "agent",
             _ => t.as_str().to_ascii_lowercase() == v,
         })
-}
-
-/// `(absolute offset, text without `\n` and one trailing `\r`)` per line of `span` (TS `linesWithOffsets`).
-pub(crate) fn lines(content: &str, span: Range<usize>) -> Vec<(usize, &str)> {
-    let Some(block) = content.get(span.clone()) else {
-        return vec![];
-    };
-    let mut off = span.start;
-    block
-        .split_inclusive('\n')
-        .map(|l| {
-            let at = off;
-            off += l.len();
-            let l = l.strip_suffix('\n').unwrap_or(l);
-            (at, l.strip_suffix('\r').unwrap_or(l))
-        })
-        .collect()
-}
-
-/// TS `/^['"]|['"]$/g`: one quote off each end, independently.
-pub(crate) fn unquote(raw: &str) -> &str {
-    let r = raw.strip_prefix(['\'', '"']).unwrap_or(raw);
-    r.strip_suffix(['\'', '"']).unwrap_or(r)
 }
 
 /// RISK 1: only the type may change, compared on the frontmatter alone (the whole-file parse

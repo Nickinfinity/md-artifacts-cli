@@ -9,8 +9,8 @@ use super::bounds::{SectionBounds, section_bounds};
 use super::config::{CANONICAL_ORDER, top_level_key};
 use super::{AttemptEntry, LeetCodeStatus, resolve_lang_id};
 use crate::error::{BadField, NotSerializableReason as Why};
-use crate::migrate::frontmatter::lines;
 use crate::parse::body_range;
+use crate::parse::fm_lines::lines;
 use crate::parse::text::{compile, js_trim, js_trim_end};
 
 #[cfg(test)]

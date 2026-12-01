@@ -6,7 +6,7 @@ use std::path::Path;
 
 use mda_core::migrate::{Normalise, Skip, frontmatter, normalises};
 use mda_core::parse::decode;
-use mda_core::registry::{ArtifactType, TYPES};
+use mda_core::registry::ArtifactType;
 use mda_vault::{
     MAX_WALK_BYTES, Root, VaultError, WalkLimit, content_hash, file_len, read_bounded, replace,
 };
@@ -16,11 +16,9 @@ use crate::error::{
     FILE_CONFLICT, FILE_TOO_LARGE, MIGRATE_UP_TO_DATE, OP_BAD_REQUEST, vault_error_at,
 };
 use crate::location::{Place, map, resolve};
-use crate::vars::walk_types;
+pub use crate::scope::FileRef;
+use crate::scope::{MAX_APPLY_FILES, scope};
 use crate::{Ctx, OpError};
-
-/// Most entries one apply takes.
-pub const MAX_APPLY_FILES: usize = 10_000;
 
 /// Plan params: none (the scope is the whole vault, spec §11).
 ///
@@ -32,21 +30,6 @@ pub const MAX_APPLY_FILES: usize = 10_000;
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlanRequest {}
-
-/// One file to apply: its vault-relative path and the hash the plan read.
-///
-/// # Examples
-///
-/// ```
-/// let f: mda_ops::migrate::FileRef = serde_json::from_value(serde_json::json!({"path": "Snippets/a.md", "hash": "h"})).unwrap();
-/// assert_eq!(f.path, "Snippets/a.md");
-/// ```
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct FileRef {
-    pub path: String,
-    pub hash: String,
-}
 
 /// Apply params: the files to rewrite (≤ [`MAX_APPLY_FILES`]).
 ///
@@ -152,15 +135,6 @@ pub struct ApplyResponse {
     pub results: Vec<ApplyResult>,
     pub written: usize,
     pub skipped: usize,
-}
-
-/// Walk every type's location (spec §11, D-10) with one shared budget; visits carry virtual paths,
-/// per-file failures reach `visit`, caps refuse the call (`walk.limit`).
-pub(crate) fn scope(
-    ctx: &Ctx,
-    visit: impl FnMut(&str, Result<Vec<u8>, OpError>),
-) -> Result<(), OpError> {
-    walk_types(ctx, &TYPES.each_ref().map(|t| t.artifact_type), visit)
 }
 
 impl From<Skip> for OpError {

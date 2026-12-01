@@ -13,7 +13,7 @@ use crate::error::{
     OP_BAD_REQUEST, vault_error_at,
 };
 use crate::location::Place;
-use crate::migrate::{FileRef, MAX_APPLY_FILES};
+use crate::scope::{FileRef, MAX_APPLY_FILES};
 use crate::{ArtifactType, OpError};
 
 /// A target dir inside a root source in the same vault would be walked into itself.

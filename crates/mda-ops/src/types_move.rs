@@ -9,7 +9,7 @@ use mda_vault::content_hash;
 use crate::location::{
     LocationSpec, LocationView, check_location, persist_location, place_for, resolve,
 };
-use crate::migrate::FileRef;
+use crate::scope::FileRef;
 use crate::vault::machine;
 use crate::{Ctx, OpError};
 

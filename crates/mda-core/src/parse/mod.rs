@@ -4,6 +4,7 @@
 mod blocks;
 mod fence;
 pub mod flags;
+pub(crate) mod fm_lines;
 mod frontmatter;
 pub mod text;
 pub mod tokens;

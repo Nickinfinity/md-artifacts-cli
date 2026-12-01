@@ -10,7 +10,7 @@ pub(crate) use fm::parse_frontmatter;
 
 use super::config::{CANONICAL_ORDER, split_frontmatter, top_level_key};
 use super::{LeetCodeSummary, truncate_param};
-use crate::migrate::frontmatter::lines;
+use crate::parse::fm_lines::lines;
 use crate::parse::text::{js_lines, js_trim};
 use crate::parse::{body_range, key_of};
 

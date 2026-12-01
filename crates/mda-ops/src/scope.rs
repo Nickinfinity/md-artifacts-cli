@@ -1,0 +1,49 @@
+//! The shared vault walk over every type directory (`scope`), the file reference and the apply cap.
+
+use mda_core::registry::TYPES;
+
+use crate::vars::walk_types;
+use crate::{Ctx, OpError};
+
+/// Most entries one apply takes.
+pub const MAX_APPLY_FILES: usize = 10_000;
+
+/// One file to apply: its vault-relative path and the hash the plan read.
+///
+/// # Examples
+///
+/// ```
+/// let f: mda_ops::scope::FileRef = serde_json::from_value(serde_json::json!({"path": "Snippets/a.md", "hash": "h"})).unwrap();
+/// assert_eq!(f.path, "Snippets/a.md");
+/// ```
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FileRef {
+    pub path: String,
+    pub hash: String,
+}
+
+/// Walk every type's location (spec §11, D-10) with one shared budget; visits carry virtual paths,
+/// per-file failures reach `visit`, caps refuse the call (`walk.limit`).
+pub(crate) fn scope(
+    ctx: &Ctx,
+    visit: impl FnMut(&str, Result<Vec<u8>, OpError>),
+) -> Result<(), OpError> {
+    walk_types(ctx, &TYPES.each_ref().map(|t| t.artifact_type), visit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scope_visits_every_fixture_file() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../mda/tests/fixtures/vault");
+        let ctx = Ctx::new(Some(
+            mda_vault::Root::new(std::path::Path::new(root)).unwrap(),
+        ));
+        let mut n = 0;
+        scope(&ctx, |_, _| n += 1).unwrap();
+        assert_eq!(n, 26);
+    }
+}

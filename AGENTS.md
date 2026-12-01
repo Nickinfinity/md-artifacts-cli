@@ -206,7 +206,7 @@ md-artifacts-cli/
 │   │       ├── model/         # ParsedArtifact, Block, Var, Frontmatter, ArtifactType … (serde)
 │   │       ├── registry.rs    # THE artifact-type table (dir, contexts, writes_file, multi_block …)
 │   │       ├── language.rs    # language alias / fence / extension tables
-│   │       ├── parse/         # frontmatter · code fence · ## blocks · vars · tokens · flags
+│   │       ├── parse/         # frontmatter · code fence · ## blocks · vars · tokens · flags · fm_lines.rs (`lines`, `unquote`; W3a)
 │   │       │   └── text.rs    # JS string semantics (trim, line split) + decode
 │   │       ├── vks/           # {mod, control, yaml, value, emit}.rs — the vks codec (YAML only, read and emit; W7e)
 │   │       ├── serialize/     # THE .md emitter: mod.rs · payload.rs (flags, bare bodies; W7c) · guard.rs (round-trip guard, from_parsed)
@@ -248,6 +248,7 @@ md-artifacts-cli/
 │   │       ├── vars.rs        # vars.file/meta/subset/var edits (W5); vars/{requests,list,scan}.rs (W5b: list, search, the walk collector)
 │   │       ├── varsets.rs     # varsets.match / apply / save (W5b)
 │   │       ├── migrate.rs     # migrate.frontmatter.plan|apply over the shared walk (W6)
+│   │       ├── scope.rs       # THE shared walk over every type dir (`scope`), `FileRef`, `MAX_APPLY_FILES` (W3a)
 │   │       └── validate.rs    # vault.validate (W6)
 │   ├── mda/                   # lib + bin: `mda`
 │   │   └── src/
@@ -373,7 +374,7 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Variables-file edits (addressing, shape transitions, names) | `mda-core/src/variables.rs` |
 | The bounded walk (caps, symlink rule, starts) | `mda-vault/src/listing.rs` (`walk_md`) |
 | Migrations (frontmatter) | `mda-core/src/migrate/` |
-| The migration / validate scope walk | `mda-ops/src/migrate.rs` (`scope`) over `walk_md` |
+| The validate / type-move scope walk | `mda-ops/src/scope.rs` (`scope`) over `walk_md` |
 | Var-set scoring, apply, search text | `mda-core/src/varset/` |
 | LeetCode layout blocks (raw ranges, field mapping) | `mda-core/src/leetcode/layout/` (types: `leetcode/model/layout.rs`) |
 | LeetCode canonical emission, scalar quoting | `mda-core/src/leetcode/emit/` (`quote.rs` the only quoting) |
