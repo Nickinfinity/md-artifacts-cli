@@ -15,6 +15,8 @@ pub mod variables;
 pub use descriptor::{DeliveryKind, KindDescriptor};
 pub use registry::KindRegistry;
 
+use crate::model::PayloadKind;
+use crate::payload::PayloadFormat;
 use crate::properties::PropertySchema;
 
 /// One artifact type's behaviour. Pattern: Abstract Factory (each kind hands out its type's
@@ -31,4 +33,7 @@ pub trait ArtifactKind: Sync {
 
     /// The type's frontmatter keys (W6).
     fn props(&self) -> &'static dyn PropertySchema;
+
+    /// The format that carries the payload of a note of this type laid out as `layout` (W7, D-68).
+    fn payload(&self, layout: PayloadKind) -> &'static dyn PayloadFormat;
 }

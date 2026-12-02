@@ -2,12 +2,12 @@
 #![allow(clippy::indexing_slicing, clippy::unwrap_used)] // reason: test assertions index fixed shapes and unwrap known-good renders
 
 mod common;
+use mda_core::document::DocumentParser;
 use mda_core::error::{
     LimitExceeded, RENDER_NOT_SCALAR, RENDER_UNKNOWN_VAR, RenderLimit, VKS_BAD_KEY,
     VKS_CONTROL_CHAR, VKS_LIMIT,
 };
 use mda_core::model::ParsedVar;
-use mda_core::parse::parse_from_content;
 use mda_core::render::{
     MAX_OUTPUT_BYTES, RenderError, Values, Warning, check_values, render, render_artifact,
 };
@@ -297,7 +297,7 @@ fn artifact(blocks: usize) -> mda_core::model::ParsedArtifact {
             .map(|i| format!("## B{i}\n```sh\nblock{i} <VK-a>\n```\n"))
             .collect(),
     };
-    parse_from_content(
+    DocumentParser::new().parse(
         &format!("---\nMDArtifact_Type: Snippet\n---\n{body}"),
         "Snippets/a.md",
     )

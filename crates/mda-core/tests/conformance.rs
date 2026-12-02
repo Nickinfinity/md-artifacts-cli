@@ -2,7 +2,7 @@
 //! handler in `run_case`, not a change to the walker.
 #![allow(clippy::unwrap_used, clippy::expect_used)] // test file: a failing test is the point
 
-use mda_core::serialize::SerializeError;
+use mda_core::document::SerializeError;
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -67,7 +67,8 @@ fn run_parse(dir: &Path, c: &Case) -> Result<(), String> {
     };
     let io = |e: std::io::Error| format!("{}: {e}", c.id);
     let bytes = std::fs::read(dir.join(&c.input)).map_err(io)?;
-    let parsed = mda_core::parse::parse_from_content(&mda_core::parse::decode(&bytes), path);
+    let parsed =
+        mda_core::document::DocumentParser::new().parse(&mda_core::parse::decode(&bytes), path);
     let got = serde_json::to_value(parsed).map_err(|e| format!("{}: {e}", c.id))?;
     let want = std::fs::read_to_string(dir.join(exp)).map_err(io)?;
     let want: serde_json::Value =
@@ -88,7 +89,8 @@ fn run_serialize(dir: &Path, c: &Case) -> Result<(), String> {
     let model = std::fs::read_to_string(dir.join(&c.input)).map_err(io)?;
     let model: mda_core::model::ArtifactModel =
         serde_json::from_str(&model).map_err(|e| format!("{}: model: {e}", c.id))?;
-    let got = mda_core::serialize::serialize(&model, MAX)
+    let got = mda_core::document::DocumentWriter::new()
+        .write(&model, MAX)
         .map_err(|e| format!("{}: refused {e:?}", c.id))?;
     let want = std::fs::read_to_string(dir.join(exp)).map_err(io)?;
     same_lines(&c.id, &got, &want)
@@ -115,9 +117,10 @@ fn run_idempotent(dir: &Path, c: &Case) -> Result<(), String> {
     };
     let bytes = std::fs::read(dir.join(&c.input)).map_err(|e| format!("{}: {e}", c.id))?;
     let text = mda_core::parse::decode(&bytes);
-    let parsed = mda_core::parse::parse_from_content(&text, path);
-    let model = mda_core::serialize::from_parsed(&parsed);
-    let got = mda_core::serialize::serialize(&model, MAX)
+    let parsed = mda_core::document::DocumentParser::new().parse(&text, path);
+    let model = mda_core::document::DocumentMapper.model_of(&parsed);
+    let got = mda_core::document::DocumentWriter::new()
+        .write(&model, MAX)
         .map_err(|e| format!("{}: refused {e:?}", c.id))?;
     same_lines(&c.id, &got, &text)
 }
@@ -137,7 +140,8 @@ fn run_render(dir: &Path, c: &Case) -> Result<(), String> {
     };
     check_values(&values).map_err(|e| format!("{}: values: {}", c.id, e.code))?;
     let bytes = std::fs::read(dir.join(&c.input)).map_err(io)?;
-    let parsed = mda_core::parse::parse_from_content(&mda_core::parse::decode(&bytes), path);
+    let parsed =
+        mda_core::document::DocumentParser::new().parse(&mda_core::parse::decode(&bytes), path);
     let r = render_artifact(&parsed, c.block, None, &values)
         .map_err(|e| format!("{}: refused {e:?}", c.id))?;
     let got = serde_json::to_value(r).map_err(|e| format!("{}: {e}", c.id))?;
@@ -300,22 +304,24 @@ fn parse_cases_round_trip() {
     let (mut bad, mut seen) = (Vec::new(), Vec::new());
     for c in m.cases.iter().filter(|c| c.kind == "parse") {
         let content = mda_core::parse::decode(&std::fs::read(dir.join(&c.input)).unwrap());
-        let p = mda_core::parse::parse_from_content(&content, c.path.as_deref().unwrap());
+        let p =
+            mda_core::document::DocumentParser::new().parse(&content, c.path.as_deref().unwrap());
         if p.vars_error.is_some()
             || p.blocks.iter().any(|b| b.vars_error.is_some())
             || p.frontmatter.index == Some(true)
-            || mda_core::parse::is_flagged(&content)
+            || mda_core::document::DocumentParser::new().is_flagged(&content)
         {
             continue;
         }
-        let model = mda_core::serialize::from_parsed(&p);
-        if let Err(e) = mda_core::serialize::serialize(&model, MAX) {
+        let model = mda_core::document::DocumentMapper.model_of(&p);
+        if let Err(e) = mda_core::document::DocumentWriter::new().write(&model, MAX) {
             seen.push(c.id.as_str());
             let code = match &e {
                 SerializeError::Vars(v) => v.code,
                 SerializeError::Field { .. } => "artifact.unrepresentable",
                 SerializeError::Vks(_) => "vks.unrepresentable",
                 SerializeError::TooLarge { .. } => "file.too_large",
+                SerializeError::Unsupported(_) => "artifact.unsupported_type",
             };
             if !ROUND_TRIP_REFUSALS
                 .iter()

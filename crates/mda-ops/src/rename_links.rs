@@ -5,10 +5,11 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use mda_core::document::DocumentParser;
+use mda_core::document::Patcher;
 use mda_core::hash::ContentHash;
 use mda_core::multi_index::{is_index, plan_links, rewrite_links};
-use mda_core::parse::{decode, parse_from_content};
-use mda_core::patch::patch_index_body;
+use mda_core::parse::decode;
 use mda_core::ports::{StoreError, WalkMode};
 use mda_core::registry::type_for_dir;
 
@@ -181,9 +182,11 @@ fn rewrite_one(
         Some(rest) => ("\u{feff}", rest),
         None => ("", text),
     };
-    let code = parse_from_content(body, &hit.rel).code;
+    let code = DocumentParser::new().parse(body, &hit.rel).code;
     let new_code = rewrite_links(&code, from_rel, to_rel).map_err(|_| "unlinkable")?;
-    let patched = patch_index_body(body, &hit.rel, &new_code).map_err(|_| "not_patchable")?;
+    let patched = Patcher
+        .index_body(body, &hit.rel, &new_code)
+        .map_err(|_| "not_patchable")?;
     let out = format!("{bom}{patched}");
     // Pin: an in-vault symlink to another type dir must not be written through.
     let store = cx.services.stores.store(&place.root);
@@ -241,7 +244,7 @@ fn collect(
         if rel.eq_ignore_ascii_case(old) {
             return;
         }
-        let file = parse_from_content(&decode(&bytes), rel);
+        let file = DocumentParser::new().parse(&decode(&bytes), rel);
         if !is_index(&file.frontmatter) {
             return;
         }

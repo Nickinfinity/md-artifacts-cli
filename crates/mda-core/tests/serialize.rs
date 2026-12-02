@@ -5,12 +5,12 @@
 
 mod common;
 
+use mda_core::document::DocumentParser;
+use mda_core::document::{DocumentMapper, DocumentWriter, SerializeError};
 use mda_core::error::FieldReason;
 use mda_core::kinds::KindRegistry;
 use mda_core::model::{ArtifactModel, ParsedArtifact};
-use mda_core::parse::parse_from_content;
 use mda_core::registry::ArtifactType;
-use mda_core::serialize::{SerializeError, from_parsed, serialize};
 use mda_core::vks::emit_body;
 use serde_json::{Value, json};
 
@@ -21,11 +21,11 @@ fn model(v: Value) -> ArtifactModel {
 }
 
 fn ser(v: Value) -> String {
-    serialize(&model(v), MAX).unwrap()
+    DocumentWriter::new().write(&model(v), MAX).unwrap()
 }
 
 fn refused(v: Value) -> (String, FieldReason) {
-    match serialize(&model(v), MAX) {
+    match DocumentWriter::new().write(&model(v), MAX) {
         Err(SerializeError::Field { field, reason }) => (field, reason),
         other => panic!("expected Field, got {other:?}"),
     }
@@ -117,7 +117,7 @@ fn quoted_default_emits_tags_and_a_vars_fence() {
         ]),
         body(&m, 0)
     );
-    assert_eq!(serialize(&m, MAX).unwrap(), want);
+    assert_eq!(DocumentWriter::new().write(&m, MAX).unwrap(), want);
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn command_locked_language_is_bash_regardless_of_the_block() {
         ]),
         body(&m, 0)
     );
-    assert_eq!(serialize(&m, MAX).unwrap(), want);
+    assert_eq!(DocumentWriter::new().write(&m, MAX).unwrap(), want);
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn multi_block_has_no_top_level_language_or_fence() {
         body(&m, 0)
     );
     let want = format!("{head}{mid}{}```\n", body(&m, 1));
-    assert_eq!(serialize(&m, MAX).unwrap(), want);
+    assert_eq!(DocumentWriter::new().write(&m, MAX).unwrap(), want);
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn orphan_default_is_emitted() {
         "blocks":[{"language":"javascript","code":"console.log('no tokens here');",
             "vars":[{"name":"VK-extra","value":"hello"}]}]}),
     );
-    let out = serialize(&m, MAX).unwrap();
+    let out = DocumentWriter::new().write(&m, MAX).unwrap();
     assert!(out.ends_with(&format!("```\n\nvars:\n```yaml VKs\n{}```\n", body(&m, 0))));
 }
 
@@ -203,7 +203,7 @@ fn blank_scalar_emits_no_line() {
         json!({"artifactType":"Snippet","title":" \n ","description":"\n",
         "blocks":[{"heading":"","description":"","language":"javascript","code":"x","vars":[]}]}),
     );
-    let out = serialize(&m, MAX).unwrap();
+    let out = DocumentWriter::new().write(&m, MAX).unwrap();
     assert!(
         !out.contains("title:") && !out.contains("description:"),
         "{out}"
@@ -242,7 +242,7 @@ fn hostile_frontmatter_many_keys_last_duplicate_wins() {
     }
     fm.push_str("title: first\ntitle: last\n---\n\n```js\nx\n```\n");
     assert!(fm.len() < 1 << 20);
-    let p = parse_from_content(&fm, "Snippets/h.md");
+    let p = DocumentParser::new().parse(&fm, "Snippets/h.md");
     assert_eq!(p.frontmatter.title.as_deref(), Some("last"));
     assert_eq!(p.frontmatter.tags.as_deref(), Some(&["x".to_owned()][..]));
 }
@@ -257,9 +257,11 @@ const MULTI: &str = "---\nMDArtifact_Type: Snippet\ntitle: API URLs\ntags: [api,
 const ORPHAN: &str = "---\nMDArtifact_Type: Snippet\ntitle: O\n---\n\n```javascript\nconsole.log('no tokens here');\n```\n\nvars:\n```yaml VKs\nVK-extra: hello\n```\n";
 
 fn round_trip(src: &str, path: &str) -> (ParsedArtifact, ParsedArtifact, String) {
-    let p1 = parse_from_content(src, path);
-    let out = serialize(&from_parsed(&p1), MAX).unwrap();
-    (p1, parse_from_content(&out, path), out)
+    let p1 = DocumentParser::new().parse(src, path);
+    let out = DocumentWriter::new()
+        .write(&DocumentMapper.model_of(&p1), MAX)
+        .unwrap();
+    (p1, DocumentParser::new().parse(&out, path), out)
 }
 
 #[test]
@@ -282,13 +284,18 @@ fn command_normalises_to_bash_and_is_idempotent() {
     assert_eq!(p2.frontmatter.language.as_deref(), Some("bash"));
     assert_eq!(p2.code, p1.code);
     assert_eq!(p2.vars, p1.vars);
-    assert_eq!(serialize(&from_parsed(&p2), MAX).unwrap(), out);
+    assert_eq!(
+        DocumentWriter::new()
+            .write(&DocumentMapper.model_of(&p2), MAX)
+            .unwrap(),
+        out
+    );
 }
 
 // ── YAML safety, sub-sets, agents ────────────────────────────────────────────
 
 fn fm_of(v: Value, path: &str) -> ParsedArtifact {
-    parse_from_content(&ser(v), path)
+    DocumentParser::new().parse(&ser(v), path)
 }
 
 #[test]
@@ -322,7 +329,7 @@ fn empty_sub_set_survives_the_round_trip() {
     let out = ser(json!({"artifactType":"Variables","title":"Dev","blocks":[
         {"heading":"Alpha","vars":[{"name":"VK-a","value":"1"}]},
         {"heading":"Fresh"}]}));
-    let p = parse_from_content(&out, "Variables/dev.md");
+    let p = DocumentParser::new().parse(&out, "Variables/dev.md");
     let heads: Vec<_> = p.blocks.iter().map(|b| b.heading.as_str()).collect();
     assert_eq!(heads, ["Alpha", "Fresh"]);
     assert!(p.blocks[1].vars.is_empty());
@@ -333,10 +340,16 @@ fn one_headed_variables_block_keeps_its_heading_and_flat_stays_flat() {
     let out = ser(
         json!({"artifactType":"Variables","blocks":[{"heading":"Only","vars":[{"name":"VK-a","value":"1"}]}]}),
     );
-    assert_eq!(parse_from_content(&out, "Variables/v.md").blocks.len(), 1);
+    assert_eq!(
+        DocumentParser::new()
+            .parse(&out, "Variables/v.md")
+            .blocks
+            .len(),
+        1
+    );
     let flat =
         ser(json!({"artifactType":"Variables","blocks":[{"vars":[{"name":"VK-a","value":"1"}]}]}));
-    let p = parse_from_content(&flat, "Variables/v.md");
+    let p = DocumentParser::new().parse(&flat, "Variables/v.md");
     assert!(p.blocks.is_empty());
     assert_eq!(p.vars.len(), 1);
     assert_eq!(
@@ -383,7 +396,7 @@ fn empty_agent_keys_are_omitted() {
 #[test]
 fn newline_injection_in_provider_cannot_override_the_type() {
     let md = ser(agent(json!({"provider":"x\nMDArtifact_Type: Command"})));
-    let p = parse_from_content(&md, "AIAgentsInstructions/x.md");
+    let p = DocumentParser::new().parse(&md, "AIAgentsInstructions/x.md");
     assert_eq!(p.frontmatter.artifact_type.as_str(), "AIAgentsInstructions");
     assert!(!md.contains("\nMDArtifact_Type: Command"));
 }
@@ -396,7 +409,7 @@ fn a_field_of_another_kind_is_refused_not_dropped() {
         ("outputFileName", "o.txt"),
     ] {
         let m = model(agent(json!({ field: v })));
-        match serialize(&m, MAX) {
+        match DocumentWriter::new().write(&m, MAX) {
             Err(SerializeError::Field { field: f, reason }) => {
                 assert_eq!((f.as_str(), reason), (field, FieldReason::RoundTrip));
             }
@@ -410,9 +423,9 @@ fn all_ten_frontmatter_strings_round_trip() {
     let m = model(agent(
         json!({"description":"d","target":"AGENTS.md","tags":["a"]}),
     ));
-    let out = serialize(&m, MAX).unwrap();
+    let out = DocumentWriter::new().write(&m, MAX).unwrap();
     assert_eq!(
-        from_parsed(&parse_from_content(&out, "AIAgentsInstructions/x.md")),
+        DocumentMapper.model_of(&DocumentParser::new().parse(&out, "AIAgentsInstructions/x.md")),
         m
     );
 }
@@ -467,12 +480,14 @@ fn template_with_two_blocks_is_multi_block() {
 #[test]
 fn output_over_the_limit_is_too_large() {
     let m = model(json!({"artifactType":"Snippet","blocks":[{"code":"x"}]}));
-    assert!(matches!(serialize(&m, 10), Err(SerializeError::TooLarge { size }) if size > 10));
+    assert!(
+        matches!(DocumentWriter::new().write(&m, 10), Err(SerializeError::TooLarge { size }) if size > 10)
+    );
 }
 
 #[test]
 fn model_var_order_does_not_matter_and_locked_language_is_normalised() {
-    let ok = serialize(
+    let ok = DocumentWriter::new().write(
         &model(json!({"artifactType":"Snippet","blocks":[
             {"heading":"A","code":"<VK-a> <VK-b>","vars":[{"name":"VK-b","value":"2"},{"name":"VK-a","value":"1"}]},
             {"heading":"B","code":"z"}]})),
@@ -491,14 +506,14 @@ fn fuzzed_strings_never_panic() {
             json!({"artifactType":"Snippet","blocks":[{"heading":s,"code":"x"},{"heading":"b","description":s,"code":"y"}]}),
             json!({"artifactType":"Variables","blocks":[{"heading":s}]}),
         ] {
-            let _ = serialize(&model(v), MAX);
+            let _ = DocumentWriter::new().write(&model(v), MAX);
         }
     }
 }
 
 #[test]
 fn variables_block_language_is_normalised_away() {
-    let out = serialize(
+    let out = DocumentWriter::new().write(
         &model(
             json!({"artifactType":"Variables","blocks":[{"language":"x","vars":[{"name":"VK-a","value":"1"}]}]}),
         ),

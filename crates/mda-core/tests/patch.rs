@@ -2,9 +2,9 @@
 //! Rust-only cases for the patcher and `is_flagged`.
 mod common;
 
+use mda_core::document::DocumentParser;
+use mda_core::document::{CodeTarget, FmField, PatchError, Patcher};
 use mda_core::error::Refusal::{Flagged, NoFence, NoFrontmatter, Variables};
-use mda_core::parse::{is_flagged, parse_from_content};
-use mda_core::patch::{CodeTarget, FmField, PatchError, patch_code, patch_field};
 
 const P: &str = "Snippets/x.md";
 
@@ -13,7 +13,7 @@ fn j(lines: &[&str]) -> String {
 }
 
 fn field(content: &str, f: FmField, v: &str) -> Result<String, PatchError> {
-    patch_field(content, P, f, v)
+    Patcher.field(content, P, f, v)
 }
 
 fn multi(index: usize, heading: &str) -> CodeTarget {
@@ -108,7 +108,11 @@ fn colon_value_is_written_unquoted() {
         j(&["---", "type: snippet", "title: https://example.com", "---"])
     );
     assert_eq!(
-        parse_from_content(&out, P).frontmatter.title.as_deref(),
+        DocumentParser::new()
+            .parse(&out, P)
+            .frontmatter
+            .title
+            .as_deref(),
         Some("https://example.com")
     );
 }
@@ -173,7 +177,7 @@ fn single_replace_keeps_info_string() {
         "const z = 3;",
         "```",
     ]);
-    let out = patch_code(&c, P, &CodeTarget::Single, "const y = 2;\nconst z = 3;");
+    let out = Patcher.code(&c, P, &CodeTarget::Single, "const y = 2;\nconst z = 3;");
     assert_eq!(out, Ok(want));
 }
 
@@ -193,7 +197,7 @@ fn single_keeps_trailing_vars_section() {
     ]);
     let want = c.replace("echo <VK-message>", "printf <VK-message>");
     assert_eq!(
-        patch_code(&c, P, &CodeTarget::Single, "printf <VK-message>"),
+        Patcher.code(&c, P, &CodeTarget::Single, "printf <VK-message>"),
         Ok(want)
     );
 }
@@ -218,7 +222,7 @@ fn multi_patches_only_target() {
         "```",
     ]);
     let want = c.replace("https://api.example.com", "https://api.v2.example.com");
-    let out = patch_code(&c, P, &multi(1, "Production"), "https://api.v2.example.com");
+    let out = Patcher.code(&c, P, &multi(1, "Production"), "https://api.v2.example.com");
     assert_eq!(out, Ok(want));
 }
 
@@ -246,7 +250,7 @@ fn multi_keeps_per_block_vks() {
         "```",
     ]);
     let want = c.replace("http://localhost:<VK-PORT>", "http://127.0.0.1:<VK-PORT>");
-    let out = patch_code(
+    let out = Patcher.code(
         &c,
         P,
         &multi(0, "Development"),
@@ -268,7 +272,7 @@ fn unknown_heading_is_block_not_found() {
         "```",
     ]);
     assert_eq!(
-        patch_code(&c, P, &multi(0, "Nope"), "echo changed"),
+        Patcher.code(&c, P, &multi(0, "Nope"), "echo changed"),
         Err(PatchError::BlockNotFound(Some(0)))
     );
 }
@@ -277,8 +281,8 @@ fn unknown_heading_is_block_not_found() {
 fn round_trip_single() {
     let c = j(&["---", "---", "", "```python", "print(\"old\")", "```"]);
     let new = "print(\"new\")\nprint(\"line2\")";
-    let out = patch_code(&c, P, &CodeTarget::Single, new).unwrap();
-    assert_eq!(parse_from_content(&out, P).code, new);
+    let out = Patcher.code(&c, P, &CodeTarget::Single, new).unwrap();
+    assert_eq!(DocumentParser::new().parse(&out, P).code, new);
 }
 
 #[test]
@@ -297,8 +301,10 @@ fn round_trip_multi() {
         "echo prod",
         "```",
     ]);
-    let out = patch_code(&c, P, &multi(1, "Production"), "echo production-v2").unwrap();
-    let b = parse_from_content(&out, P).blocks;
+    let out = Patcher
+        .code(&c, P, &multi(1, "Production"), "echo production-v2")
+        .unwrap();
+    let b = DocumentParser::new().parse(&out, P).blocks;
     assert_eq!(
         (b[0].code.as_str(), b[1].code.as_str()),
         ("echo dev", "echo production-v2")
@@ -323,7 +329,11 @@ fn duplicate_title_last_wins_and_parse_sees_it() {
     let out = field(c, FmField::Title, "new").unwrap();
     assert_eq!(out, "---\ntitle: one\ntitle: new\n---\n");
     assert_eq!(
-        parse_from_content(&out, P).frontmatter.title.as_deref(),
+        DocumentParser::new()
+            .parse(&out, P)
+            .frontmatter
+            .title
+            .as_deref(),
         Some("new")
     );
 }
@@ -366,7 +376,7 @@ fn flagged_file_field_patch_is_byte_surgical_but_code_is_refused() {
         Ok("---\ntitle: b\n---\nnote\n%%oa:start%%\nhi\n%%oa:end%%\n".to_owned())
     );
     assert_eq!(
-        patch_code(c, P, &CodeTarget::Single, "x"),
+        Patcher.code(c, P, &CodeTarget::Single, "x"),
         Err(PatchError::Refused(Flagged))
     );
 }
@@ -375,12 +385,12 @@ fn flagged_file_field_patch_is_byte_surgical_but_code_is_refused() {
 fn code_with_backticks_is_unrepresentable() {
     let c = "---\n---\n```js\nx\n```\n";
     assert_eq!(
-        patch_code(c, P, &CodeTarget::Single, "a\n```\nb"),
+        Patcher.code(c, P, &CodeTarget::Single, "a\n```\nb"),
         Err(PatchError::Unrepresentable("code"))
     );
     let m = "## A\n```js\nx\n```\n## B\n```js\ny\n```\n";
     assert_eq!(
-        patch_code(m, P, &multi(0, "A"), "q ``` w"),
+        Patcher.code(m, P, &multi(0, "A"), "q ``` w"),
         Err(PatchError::Unrepresentable("code"))
     );
 }
@@ -390,10 +400,15 @@ fn block_code_cannot_smuggle_file_level_vars() {
     // W7e: no unfenced `vars:` section is read any more, so `vars:` lines in code stay code; a
     // defaults fence cannot be smuggled either (backticks are refused above).
     let m = "## A\n```js\nx\n```\n## B\n```js\ny\n```\n";
-    let out = patch_code(m, P, &multi(1, "B"), "vars:\nA=1").unwrap();
-    assert!(mda_core::parse::parse_from_content(&out, P).vars.is_empty());
+    let out = Patcher.code(m, P, &multi(1, "B"), "vars:\nA=1").unwrap();
+    assert!(
+        mda_core::document::DocumentParser::new()
+            .parse(&out, P)
+            .vars
+            .is_empty()
+    );
     assert_eq!(
-        patch_code(m, P, &multi(1, "B"), "a\n```yaml VKs\nA: 1"),
+        Patcher.code(m, P, &multi(1, "B"), "a\n```yaml VKs\nA: 1"),
         Err(PatchError::Unrepresentable("code"))
     );
 }
@@ -402,7 +417,7 @@ fn block_code_cannot_smuggle_file_level_vars() {
 fn variables_file_is_refused() {
     let c = "---\n---\n```js\nx\n```\n";
     assert_eq!(
-        patch_code(c, "Variables/v.md", &CodeTarget::Single, "y"),
+        Patcher.code(c, "Variables/v.md", &CodeTarget::Single, "y"),
         Err(PatchError::Refused(Variables))
     );
 }
@@ -411,11 +426,11 @@ fn variables_file_is_refused() {
 fn right_index_wrong_heading_and_bad_index() {
     let m = "## A\n```js\nx\n```\n## B\n```js\ny\n```\n";
     assert_eq!(
-        patch_code(m, P, &multi(1, "A"), "q"),
+        Patcher.code(m, P, &multi(1, "A"), "q"),
         Err(PatchError::BlockNotFound(Some(1)))
     );
     assert_eq!(
-        patch_code(m, P, &multi(9, "A"), "q"),
+        Patcher.code(m, P, &multi(9, "A"), "q"),
         Err(PatchError::BlockNotFound(Some(9)))
     );
 }
@@ -424,7 +439,7 @@ fn right_index_wrong_heading_and_bad_index() {
 fn single_body_edit_on_multi_block_file() {
     let m = "## A\n```js\nx\n```\n";
     assert_eq!(
-        patch_code(m, P, &CodeTarget::Single, "q"),
+        Patcher.code(m, P, &CodeTarget::Single, "q"),
         Err(PatchError::BlockNotFound(None))
     );
 }
@@ -433,7 +448,7 @@ fn single_body_edit_on_multi_block_file() {
 fn bare_body_template_is_no_fence() {
     let c = "---\nMDArtifact_Type: Template\n---\njust text <VK-a>\n";
     assert_eq!(
-        patch_code(c, "Templates/t.md", &CodeTarget::Single, "q"),
+        Patcher.code(c, "Templates/t.md", &CodeTarget::Single, "q"),
         Err(PatchError::Refused(NoFence))
     );
 }
@@ -442,12 +457,12 @@ fn bare_body_template_is_no_fence() {
 fn vks_only_fence_is_no_fence() {
     let c = "---\nMDArtifact_Type: Template\n---\n```yaml VKs\na: 1\n```\n";
     assert_eq!(
-        patch_code(c, "Templates/t.md", &CodeTarget::Single, "q"),
+        Patcher.code(c, "Templates/t.md", &CodeTarget::Single, "q"),
         Err(PatchError::Refused(NoFence))
     );
     let b = "## A\n```yaml VKs\na: 1\n```\n";
     assert_eq!(
-        patch_code(b, P, &multi(0, "A"), "q"),
+        Patcher.code(b, P, &multi(0, "A"), "q"),
         Err(PatchError::Refused(NoFence))
     );
 }
@@ -457,18 +472,18 @@ fn mid_line_fence_close_patches_the_parsers_span() {
     // The parser closes on the first ``` even mid-line: the span is `x`, not the next line.
     let c = "```js\nx```\nrest\n";
     assert_eq!(
-        patch_code(c, P, &CodeTarget::Single, "y"),
+        Patcher.code(c, P, &CodeTarget::Single, "y"),
         Ok("```js\ny\n```\nrest\n".into())
     );
 }
 
 #[test]
 fn is_flagged_cases() {
-    assert!(is_flagged("---\n---\n%%oa:start%%\nhi\n%%oa:end%%\n"));
-    assert!(!is_flagged("```\n%%oa:start%%\nhi\n%%oa:end%%\n```\n"));
+    assert!(DocumentParser::new().is_flagged("---\n---\n%%oa:start%%\nhi\n%%oa:end%%\n"));
+    assert!(!DocumentParser::new().is_flagged("```\n%%oa:start%%\nhi\n%%oa:end%%\n```\n"));
     // Flags in the frontmatter do not count: it is stripped first.
-    assert!(!is_flagged("---\nnote: %%oa:start%%\n---\nbody"));
-    assert!(!is_flagged(""));
+    assert!(!DocumentParser::new().is_flagged("---\nnote: %%oa:start%%\n---\nbody"));
+    assert!(!DocumentParser::new().is_flagged(""));
 }
 
 #[test]
@@ -477,15 +492,25 @@ fn fuzz_never_panics_and_ok_outputs_reparse() {
     for (i, s) in strings.iter().enumerate() {
         let other = &strings[(i + 1) % strings.len()];
         let mut outs = vec![
-            patch_field(s, P, FmField::Title, other),
-            patch_field(s, P, FmField::Description, other),
-            patch_code(s, P, &CodeTarget::Single, other),
-            patch_code(s, P, &multi(0, "A"), other),
-            patch_field(other, P, FmField::Title, s),
-            patch_code(other, P, &CodeTarget::Single, s),
+            Patcher.field(s, P, FmField::Title, other),
+            Patcher.field(s, P, FmField::Description, other),
+            Patcher.code(s, P, &CodeTarget::Single, other),
+            Patcher.code(s, P, &multi(0, "A"), other),
+            Patcher.field(other, P, FmField::Title, s),
+            Patcher.code(other, P, &CodeTarget::Single, s),
         ];
         for o in outs.drain(..).flatten() {
-            let _ = parse_from_content(&o, P);
+            let _ = DocumentParser::new().parse(&o, P);
         }
     }
+}
+
+#[test]
+fn variables_sets_single_is_refused_as_variables() {
+    let c =
+        "---\nMDArtifact_Type: Variables\ntitle: v\n---\n\n## Set\n\n```yaml VKs\nVK-a: x\n```\n";
+    assert_eq!(
+        Patcher.code(c, "Variables/v.md", &CodeTarget::Single, "x"),
+        Err(PatchError::Refused(Variables))
+    );
 }

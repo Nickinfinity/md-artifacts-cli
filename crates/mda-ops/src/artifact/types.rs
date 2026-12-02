@@ -70,7 +70,7 @@ impl crate::command::OpRun for TreeRequest {
 /// # Examples
 ///
 /// ```
-/// let a = mda_core::parse::parse_from_content("", "Snippets/a.md");
+/// let a = mda_core::document::DocumentParser::new().parse("", "Snippets/a.md");
 /// let r = mda_ops::artifact::ReadResponse { artifact: a, hash: "h".into() };
 /// let v = serde_json::to_value(&r).unwrap();
 /// assert_eq!(v["hash"], "h");

@@ -1,11 +1,11 @@
 //! `varsets.match` / `varsets.apply` / `varsets.save` (W5b, spec §13.3): rank Variables sub-sets
 //! against an artifact, apply one as a diff (nothing written), save values as a new Variables file.
 
+use mda_core::document::DocumentMapper;
 use mda_core::model::{ModelBlock, ParsedArtifact, ParsedVar};
 use mda_core::parse::text::js_trim;
 use mda_core::registry::ArtifactType;
 use mda_core::render::{Values, check_values, select_block, variable_names};
-use mda_core::serialize::from_parsed;
 use mda_core::variables::{SubsetRef, is_var_name, target};
 use mda_core::varset::{Applied, Profile, Score, order, subsets};
 
@@ -186,7 +186,7 @@ pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<Applied, Op
     if p.vars_error.is_some() || p.blocks.iter().any(|b| b.vars_error.is_some()) {
         return Err(OpError::new(error::ARTIFACT_VARS_INVALID).with("path", &req.path));
     }
-    let m = from_parsed(&p);
+    let m = DocumentMapper.model_of(&p);
     let i = target(&m, req.subset.as_ref())?;
     let vars = m
         .blocks

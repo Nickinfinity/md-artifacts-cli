@@ -3,12 +3,13 @@
 
 use std::path::Path;
 
+use mda_core::document::DocumentParser;
+use mda_core::document::DocumentWriter;
 use mda_core::error::Refusal;
 use mda_core::hash::ContentHash;
 use mda_core::model::{ArtifactModel, ParsedArtifact, PayloadKind};
-use mda_core::parse::{decode, parse_from_content};
+use mda_core::parse::decode;
 use mda_core::registry::ArtifactType;
-use mda_core::serialize::serialize;
 use mda_vault::Root;
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, refuse_no_payload};
@@ -76,7 +77,7 @@ fn prepare_in(
 ) -> Result<String, OpError> {
     let bytes = read_checked_in(cx, root, rel, src, expected)?;
     let content = decode(&bytes);
-    let cur = parse_from_content(&content, src);
+    let cur = DocumentParser::new().parse(&content, src);
     refuse_no_payload(&cur, &content, src)?;
     let flagged = cur.layout.payload == PayloadKind::Flags;
     let fm = &cur.frontmatter;
@@ -97,7 +98,9 @@ fn prepare_in(
     if paths && model.paths.is_empty() {
         return Err(not_serializable(Refusal::Index));
     }
-    serialize(&model, max_bytes()).map_err(|e| map_serialize(e, err_path))
+    DocumentWriter::new()
+        .write(&model, max_bytes())
+        .map_err(|e| map_serialize(e, err_path))
 }
 
 /// The one rewrite path (X-12): [`prepare_at`] then replace, on a resolved location (physical
@@ -137,9 +140,9 @@ fn rewrite_in(
 
 #[cfg(test)]
 mod tests {
+    use mda_core::document::DocumentMapper;
     use mda_core::hash::ContentHash;
     use mda_core::ports::{ArtifactReader, FileWriter};
-    use mda_core::serialize::from_parsed;
 
     use super::*;
     use crate::artifact::{ReadRequest, read};
@@ -172,14 +175,15 @@ mod tests {
                 .create_new("Snippets/a.md".as_ref(), NOTE.as_bytes())
                 .unwrap();
             let r = crate::artifact::locate_generic(cx, "Snippets/a.md").unwrap();
-            let e = rewrite_at(cx, &r, "stale", |cur| Ok(from_parsed(&cur))).unwrap_err();
+            let e =
+                rewrite_at(cx, &r, "stale", |cur| Ok(DocumentMapper.model_of(&cur))).unwrap_err();
             assert_eq!(
                 (e.code, e.params["path"].as_str()),
                 ("file.conflict", "Snippets/a.md")
             );
             let h = ContentHash::of(NOTE.as_bytes());
             rewrite_at(cx, &r, h.as_str(), |cur| {
-                let mut m = from_parsed(&cur);
+                let mut m = DocumentMapper.model_of(&cur);
                 m.title = "Changed".into();
                 Ok(m)
             })

@@ -1,10 +1,10 @@
 //! The canonical skeleton of a new exercise (W6 D-28; the bytes are `spec/LEETCODE_FILE_FORMAT.md` §3.8).
 
 use super::{LeetCodeDifficulty, LeetcodeType};
+use crate::document::writer::single_line;
 use crate::error::BadField;
 use crate::names;
 use crate::parse::text::js_trim;
-use crate::serialize::single_line;
 
 /// What `skeleton` needs; the op validates every field first (`validate_title`, `validate_tag`).
 ///
@@ -123,8 +123,8 @@ pub fn validate_tag(tag: &str) -> Result<(), BadField> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::document::writer::single_line;
     use crate::leetcode::{LeetCodeStatus, parse};
-    use crate::serialize::single_line;
 
     const TYPES: [LeetcodeType; 3] = [
         LeetcodeType::Function,

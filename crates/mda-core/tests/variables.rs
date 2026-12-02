@@ -2,10 +2,10 @@
 //! addressing (index + heading), shape transitions, validate-before-mutate, error order.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)] // reason: test helpers outside #[test] fns
 
+use mda_core::document::DocumentParser;
+use mda_core::document::{DocumentWriter, SerializeError};
 use mda_core::error::FieldReason;
 use mda_core::model::ArtifactModel;
-use mda_core::parse::parse_from_content;
-use mda_core::serialize::{SerializeError, serialize};
 use mda_core::variables::{EditError as E, SubsetRef, *};
 use mda_core::vks::{VksRecord, VksValue};
 
@@ -21,7 +21,7 @@ const FIRST_EMPTY: &str =
     "---\nMDArtifact_Type: Variables\ntitle: F\n---\n\n## A\n\n## B\n\n```yaml VKs\nVK-b: 1\n```\n";
 
 fn m(src: &str) -> ArtifactModel {
-    model_of(&parse_from_content(src, "Variables/x.md")).unwrap()
+    model_of(&DocumentParser::new().parse(src, "Variables/x.md")).unwrap()
 }
 fn s(v: &str) -> VksValue {
     VksValue::Str(v.into())
@@ -33,7 +33,7 @@ fn at(index: usize, heading: &str) -> SubsetRef {
     }
 }
 fn bytes(m: &ArtifactModel) -> String {
-    serialize(m, 1 << 20).unwrap()
+    DocumentWriter::new().write(m, 1 << 20).unwrap()
 }
 /// A refusal must leave the model untouched (validate before mutate).
 fn refuse(m: &mut ArtifactModel, f: impl FnOnce(&mut ArtifactModel) -> Result<(), E>, want: E) {
@@ -246,7 +246,7 @@ fn add_subset_cases() {
     let mut g = m(SETS);
     add_subset(&mut g, "A\n## B").unwrap();
     assert!(matches!(
-        serialize(&g, 1 << 20),
+        DocumentWriter::new().write(&g, 1 << 20),
         Err(SerializeError::Field {
             reason: FieldReason::RoundTrip,
             ..
@@ -328,12 +328,12 @@ fn model_of_shapes() {
     assert_eq!(m(SETS).blocks.len(), 2);
     assert_eq!(m(BLANK).blocks.len(), 0);
     assert_eq!(
-        model_of(&parse_from_content(MIXED, "Variables/x.md")),
+        model_of(&DocumentParser::new().parse(MIXED, "Variables/x.md")),
         Err(E::Mixed)
     );
     // A2 #1: a fenceless first section is not a mixed file; the parser drops it (accepted limit, spec §13.1).
     assert_eq!(
-        model_of(&parse_from_content(FIRST_EMPTY, "Variables/x.md"))
+        model_of(&DocumentParser::new().parse(FIRST_EMPTY, "Variables/x.md"))
             .unwrap()
             .blocks
             .len(),

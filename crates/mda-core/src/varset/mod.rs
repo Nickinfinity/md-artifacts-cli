@@ -7,7 +7,7 @@ pub use score::*;
 use crate::error::VarsError;
 use crate::model::{ParsedArtifact, ParsedVar};
 use crate::parse::text::js_trim;
-use crate::vks::{VksList, VksValue};
+use crate::vks::visit::{SearchTextVisitor, accept};
 
 /// A Variables file's shape (TS `getVarsFileShape`): `sets` if any `##` block, `flat` if top vars,
 /// else `blank`.
@@ -31,8 +31,8 @@ pub enum Shape {
 /// # Examples
 ///
 /// ```
-/// use mda_core::{parse::parse_from_content, varset::{shape, Shape}};
-/// let p = parse_from_content("---\nMDArtifact_Type: Variables\n---\n", "Variables/b.md");
+/// use mda_core::{document::DocumentParser, varset::{shape, Shape}};
+/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Variables\n---\n", "Variables/b.md");
 /// assert_eq!(shape(&p), Shape::Blank);
 /// ```
 pub fn shape(p: &ParsedArtifact) -> Shape {
@@ -66,13 +66,13 @@ pub struct Subset {
 }
 
 /// The listed sub-sets: blocks → one each (empty kept); no blocks + top vars → `[{0, "", "", vars}]`;
-/// else `[]`. Indexes equal `from_parsed(p).blocks` positions.
+/// else `[]`. Indexes equal `DocumentMapper.model_of(p).blocks` positions.
 ///
 /// # Examples
 ///
 /// ```
-/// use mda_core::{parse::parse_from_content, varset::subsets};
-/// let p = parse_from_content("---\nMDArtifact_Type: Variables\n---\n", "Variables/b.md");
+/// use mda_core::{document::DocumentParser, varset::subsets};
+/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Variables\n---\n", "Variables/b.md");
 /// assert!(subsets(&p).is_empty());
 /// ```
 pub fn subsets(p: &ParsedArtifact) -> Vec<Subset> {
@@ -164,20 +164,9 @@ fn subset_text(s: &Subset) -> String {
 
 /// Name then every string leaf, single-space joined (X-6: record keys are not text).
 fn var_text(v: &ParsedVar) -> String {
-    let mut parts = vec![v.name.as_str()];
-    leaves(&v.value, &mut parts);
-    parts.join(" ")
-}
-
-pub(crate) fn leaves<'a>(v: &'a VksValue, out: &mut Vec<&'a str>) {
-    match v {
-        VksValue::Str(s) => out.push(s),
-        VksValue::List(VksList::Strings(l)) => out.extend(l.iter().map(String::as_str)),
-        VksValue::List(VksList::Records(rs)) => {
-            for r in rs {
-                r.0.iter().for_each(|(_, x)| leaves(x, out));
-            }
-        }
-        VksValue::Record(r) => r.0.iter().for_each(|(_, x)| leaves(x, out)),
-    }
+    let mut vis = SearchTextVisitor {
+        out: vec![v.name.as_str()],
+    };
+    let Ok(()) = accept(&v.name, &v.value, 1, &mut vis);
+    vis.out.join(" ")
 }

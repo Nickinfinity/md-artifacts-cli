@@ -39,4 +39,11 @@ impl ArtifactKind for LeetCodeKind {
     fn props(&self) -> &'static dyn crate::properties::PropertySchema {
         &crate::properties::LeetCodeProperties
     }
+
+    fn payload(
+        &self,
+        _layout: crate::model::PayloadKind,
+    ) -> &'static dyn crate::payload::PayloadFormat {
+        &crate::payload::UNSUPPORTED
+    }
 }

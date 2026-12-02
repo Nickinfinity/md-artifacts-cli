@@ -5,9 +5,11 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::text::{compile, js_trim_end};
 use crate::error::VarsError;
 use crate::model::ParsedVar;
+use crate::parse::fm_lines::strip;
+use crate::parse::text::{compile, js_trim_end};
+use crate::payload::DEFAULTS_INFO;
 use crate::vks;
 
 // A fence closes on the first ``` even mid-line, and ```c++ never opens one: TS behaviour. The one
@@ -16,29 +18,19 @@ static CODE_FENCE_RE: LazyLock<Regex> =
     LazyLock::new(|| compile(r"```(?:(yaml VKs)|([A-Za-z0-9_]*))\r?\n((?s:.)*?)```"));
 static VKS_FENCE_RE: LazyLock<Regex> = LazyLock::new(|| compile(r"```yaml VKs\r?\n((?s:.)*?)```"));
 
-/// The info string the emitter writes on a defaults fence (W7d): Obsidian highlights the body as
-/// YAML (first word), and `VKs` keeps it apart from a YAML code fence.
-///
-/// # Examples
-///
-/// ```
-/// assert_eq!(mda_core::parse::DEFAULTS_INFO, "yaml VKs");
-/// ```
-pub const DEFAULTS_INFO: &str = "yaml VKs";
-
 /// True when `line` (already trimmed) opens a defaults fence, ```` ```yaml VKs ````.
 pub(crate) fn is_defaults_opener(line: &str) -> bool {
     line.strip_prefix("```") == Some(DEFAULTS_INFO)
 }
 
 /// JS line terminators, the set `^`/`$` break at under the `m` flag.
-pub(super) fn is_js_terminator(c: char) -> bool {
+pub(crate) fn is_js_terminator(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
 /// The first code fence of `s`: `(code, language)`; code is end-trimmed, an empty info string is
 /// `None`. `None` when `s` has no fence.
-pub(super) fn code_block(s: &str) -> Option<(String, Option<String>)> {
+pub(crate) fn code_block(s: &str) -> Option<(String, Option<String>)> {
     let c = CODE_FENCE_RE.captures(s)?;
     let lang = match c.get(1) {
         Some(_) => Some(DEFAULTS_INFO),
@@ -55,24 +47,24 @@ pub(crate) fn code_range(s: &str) -> Option<Range<usize>> {
 }
 
 /// The raw body of the first defaults fence (```` ```yaml VKs ````) in `s`.
-pub(super) fn vks_fence(s: &str) -> Option<&str> {
+pub(crate) fn vks_fence(s: &str) -> Option<&str> {
     VKS_FENCE_RE.captures(s)?.get(1).map(|m| m.as_str())
 }
 
 /// Byte range of the first defaults fence's body (group 1) in `s`.
-pub(super) fn vks_range(s: &str) -> Option<Range<usize>> {
+pub(crate) fn vks_range(s: &str) -> Option<Range<usize>> {
     VKS_FENCE_RE.captures(s)?.get(1).map(|m| m.range())
 }
 
 /// File-level defaults: the first defaults fence anywhere in the **unstripped** `content`;
 /// `Ok([])` when there is none. (The pre-W7e unfenced `vars:` section is not read.)
-pub(super) fn parse_vars(content: &str) -> Result<Vec<ParsedVar>, VarsError> {
+pub(crate) fn parse_vars(content: &str) -> Result<Vec<ParsedVar>, VarsError> {
     vks_fence(content).map_or(Ok(vec![]), vks::read_fence)
 }
 
 /// `body` minus its first `vks` fence and the first `vars:` label line (that line's text only; its
 /// terminator stays). Used for an index note, whose body is the member list.
-pub(super) fn strip_vars_section(body: &str) -> String {
+pub(crate) fn strip_vars_section(body: &str) -> String {
     let body = VKS_FENCE_RE.replacen(body, 1, "");
     let mut done = false;
     let mut out = String::with_capacity(body.len());
@@ -92,7 +84,7 @@ pub(super) fn strip_vars_section(body: &str) -> String {
 }
 
 /// `^[ \t]*vars:?[ \t]*$`
-pub(super) fn is_vars_label(line: &str) -> bool {
+pub(crate) fn is_vars_label(line: &str) -> bool {
     let blank = |c: char| c == ' ' || c == '\t';
     let Some(rest) = line.trim_start_matches(blank).strip_prefix("vars") else {
         return false;
@@ -101,6 +93,14 @@ pub(super) fn is_vars_label(line: &str) -> bool {
         .unwrap_or(rest)
         .trim_start_matches(blank)
         .is_empty()
+}
+
+/// Absolute byte range of the code of the file's first fence (the single-body payload).
+pub(crate) fn top_code_range(content: &str) -> Option<Range<usize>> {
+    let body = strip(content);
+    let base = content.len() - body.len(); // `strip` returns a suffix of `content`
+    let r = code_range(body)?;
+    Some(base + r.start..base + r.end)
 }
 
 #[cfg(test)]

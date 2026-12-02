@@ -41,4 +41,11 @@ impl ArtifactKind for TemplateKind {
     fn props(&self) -> &'static dyn crate::properties::PropertySchema {
         &crate::properties::TemplateProperties
     }
+
+    fn payload(
+        &self,
+        layout: crate::model::PayloadKind,
+    ) -> &'static dyn crate::payload::PayloadFormat {
+        crate::payload::standard(self.descriptor(), layout)
+    }
 }

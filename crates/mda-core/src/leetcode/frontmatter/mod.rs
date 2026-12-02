@@ -12,8 +12,8 @@ use super::config::{CANONICAL_ORDER, split_frontmatter, top_level_key};
 use super::{LeetCodeSummary, truncate_param};
 use crate::names;
 use crate::parse::fm_lines::lines;
+use crate::parse::fm_lines::{body_range, key_of};
 use crate::parse::text::{js_lines, js_trim};
-use crate::parse::{body_range, key_of};
 
 /// The `MDArtifact_Type` discriminator of a file (D-25, D-29, Q-21), classified on the decoded text.
 ///

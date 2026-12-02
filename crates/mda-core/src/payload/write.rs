@@ -1,0 +1,251 @@
+//! The write role of every payload format (W7, T7.4w): the [`PayloadWriter`] impls. Each returns
+//! the body bytes (after the frontmatter); the fall-throughs of the old emitter live here.
+
+use std::collections::HashSet;
+
+use super::{
+    FlaggedMarkdownPayload, IndexListPayload, MULTI_FENCE, MultiFencePayload, PayloadWriter,
+    SINGLE_FENCE, SingleFencePayload, UnsupportedPayload, VariableSetsPayload,
+};
+use crate::document::SerializeError;
+use crate::error::Limit;
+use crate::model::{ArtifactModel, ModelBlock, ParsedVar, RegionLayout};
+use crate::parse::text::{js_trim, js_trim_end};
+use crate::payload::DEFAULTS_INFO;
+use crate::payload::read::flags::{END_FLAG, start_flag, trim_blank_lines};
+use crate::registry::{ArtifactType, LanguageMode};
+use crate::vks::{self, VksValue};
+
+/// A Variables file is sub-sets when it has several blocks or one headed block (TS `keepsHeading`,
+/// `serializer.ts:54`); otherwise one flat, heading-less fence.
+pub(crate) fn variables_subsets(blocks: &[ModelBlock]) -> bool {
+    blocks.len() > 1 || blocks.first().is_some_and(|b| !b.heading.is_empty())
+}
+
+/// Fence info string for a block: locked/hidden types fix it, Variables have none (`ts:304-310`).
+pub(crate) fn lang_for(t: ArtifactType, block_lang: &str) -> String {
+    match t.info().language {
+        Some(l) if l.mode != LanguageMode::Free => l.default.to_owned(),
+        Some(_) => block_lang.to_owned(),
+        None => String::new(),
+    }
+}
+
+/// True for a detected-but-empty token (not a default).
+pub(crate) fn is_empty_str(v: &ParsedVar) -> bool {
+    matches!(&v.value, VksValue::Str(s) if s.is_empty())
+}
+
+/// Region payload as the reader yields it: blank lines trimmed at both ends, no trailing space.
+pub(crate) fn flag_code(code: &str) -> String {
+    js_trim_end(&trim_blank_lines(code)).to_owned()
+}
+
+/// `\n```yaml VKs\n<body>```\n` ([`DEFAULTS_INFO`]); with no vars the empty fence a sub-set needs (`ts:181-210`).
+fn vks_fence(vars: &[ParsedVar]) -> Result<String, SerializeError> {
+    let body = vks::emit_body(vars).map_err(SerializeError::Vks)?;
+    // Per fence, where the reader applies the same bound (X-15): a larger body could not be re-read.
+    if body.len() > vks::MAX_BODY_BYTES {
+        return Err(SerializeError::Vars(vks::limit_error(
+            Limit::BodyBytes,
+            vks::MAX_BODY_BYTES,
+            0,
+        )));
+    }
+    Ok(format!("\n```{DEFAULTS_INFO}\n{body}```\n"))
+}
+
+/// The `vars:` section of a code block: only vars that carry a value (`ts:281-284`, spec §1.4).
+fn vars_part(vars: &[ParsedVar]) -> Result<String, SerializeError> {
+    let kept: Vec<ParsedVar> = vars.iter().filter(|v| !is_empty_str(v)).cloned().collect();
+    if kept.is_empty() {
+        return Ok(String::new());
+    }
+    Ok(format!("\nvars:{}", vks_fence(&kept)?))
+}
+
+fn subset(b: &ModelBlock) -> Result<String, SerializeError> {
+    let desc = if b.description.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", b.description)
+    };
+    Ok(format!("\n## {}\n{desc}{}", b.heading, vks_fence(&b.vars)?))
+}
+
+fn multi_block(b: &ModelBlock, t: ArtifactType) -> Result<String, SerializeError> {
+    let desc = if b.description.is_empty() {
+        "\n".to_owned()
+    } else {
+        format!("{}\n\n", b.description)
+    };
+    let lang = lang_for(t, &b.language);
+    Ok(format!(
+        "\n## {}\n{desc}```{lang}\n{}\n```\n{}",
+        b.heading,
+        js_trim_end(&b.code),
+        vars_part(&b.vars)?
+    ))
+}
+
+impl PayloadWriter for SingleFencePayload {
+    fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
+        let t = m.artifact_type;
+        let empty = ModelBlock::default();
+        let b = m.blocks.first().unwrap_or(&empty);
+        let lang = lang_for(t, &b.language);
+        // A whole-file artifact with nothing to write is an empty fence, so it reads back as one
+        // empty block (frontmatter only would be "no payload", refused on read).
+        if t.info().writes_file
+            && m.blocks.len() <= 1
+            && js_trim_end(&b.code).is_empty()
+            && vars_part(&b.vars)?.is_empty()
+        {
+            return Ok(format!("\n```{lang}\n```\n"));
+        }
+        let code = format!("\n```{lang}\n{}\n```\n", js_trim_end(&b.code));
+        Ok(code + &vars_part(&b.vars)?)
+    }
+}
+
+impl PayloadWriter for MultiFencePayload {
+    fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
+        if m.blocks.len() <= 1 {
+            return SINGLE_FENCE.write(m);
+        }
+        let t = m.artifact_type;
+        m.blocks.iter().map(|b| multi_block(b, t)).collect()
+    }
+}
+
+impl PayloadWriter for FlaggedMarkdownPayload {
+    /// `[notes]` + one region per block, then the trailing notes, then the file defaults (§7.3).
+    fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
+        let one = [ModelBlock::default()];
+        let blocks: &[ModelBlock] = if m.blocks.is_empty() { &one } else { &m.blocks };
+        let multi = blocks.len() > 1;
+        let mut out = String::new();
+        let none = RegionLayout::default();
+        for (i, b) in blocks.iter().enumerate() {
+            let r = m.layout.regions.get(i).unwrap_or(&none);
+            out.push('\n');
+            push_notes(&mut out, &r.notes, "\n\n");
+            let name = if multi { &b.heading } else { &r.name };
+            out.push_str(&region(js_trim(name), r.rule, &b.code));
+        }
+        let trailing = trim_blank_lines(&m.layout.notes);
+        if !trailing.is_empty() {
+            out.push('\n');
+            push_notes(&mut out, &trailing, "\n");
+        }
+        Ok(out + &vars_part(&file_defaults(blocks))?)
+    }
+}
+
+fn push_notes(out: &mut String, notes: &str, after: &str) {
+    let notes = trim_blank_lines(notes);
+    if !notes.is_empty() {
+        out.push_str(&notes);
+        out.push_str(after);
+    }
+}
+
+fn region(name: &str, rule: bool, code: &str) -> String {
+    let rule = if rule { "***\n" } else { "" };
+    let (start, code) = (start_flag(name), flag_code(code));
+    format!("{start}\n{rule}{code}\n{rule}{END_FLAG}\n")
+}
+
+/// The one defaults fence of a flagged file: every valued var of every block, first value wins.
+/// The reader gives every block every default (§7.3), so a model whose blocks disagree is refused
+/// by the guard, not written.
+fn file_defaults(blocks: &[ModelBlock]) -> Vec<ParsedVar> {
+    let mut seen = HashSet::new();
+    blocks
+        .iter()
+        .flat_map(|b| &b.vars)
+        .filter(|v| !is_empty_str(v) && seen.insert(v.name.as_str()))
+        .cloned()
+        .collect()
+}
+
+impl PayloadWriter for VariableSetsPayload {
+    fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
+        if variables_subsets(&m.blocks) {
+            return m.blocks.iter().map(subset).collect();
+        }
+        match m.blocks.first() {
+            Some(b) if !b.vars.is_empty() => vks_fence(&b.vars),
+            _ => Ok(String::new()),
+        }
+    }
+}
+
+impl PayloadWriter for IndexListPayload {
+    /// The whole body is the member list. An empty body reads back as the empty fenced shape and
+    /// several blocks cannot be a member list, so both fall through to the fence writers.
+    fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
+        if m.blocks.len() > 1 {
+            return MULTI_FENCE.write(m);
+        }
+        let empty = ModelBlock::default();
+        let b = m.blocks.first().unwrap_or(&empty);
+        let code = js_trim(&b.code);
+        if code.is_empty() {
+            return SINGLE_FENCE.write(m);
+        }
+        Ok(format!("\n{code}\n{}", vars_part(&b.vars)?))
+    }
+}
+
+impl PayloadWriter for UnsupportedPayload {
+    fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
+        Err(SerializeError::Unsupported(m.artifact_type))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::kinds::KindRegistry;
+    use crate::model::ArtifactModel;
+    use std::path::Path;
+
+    /// Every `serialize` / `idempotent` conformance case: the chosen writer's bytes equal the
+    /// expected file after its frontmatter.
+    #[test]
+    fn writers_match_conformance_bodies() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance");
+        let manifest = std::fs::read_to_string(dir.join("manifest.toml")).unwrap();
+        let manifest: toml::Table = manifest.parse().unwrap();
+        let mut n = 0;
+        for c in manifest["cases"].as_array().unwrap() {
+            let get = |k: &str| c.get(k).and_then(|v| v.as_str());
+            let (model, want) = match get("kind").unwrap() {
+                "serialize" => {
+                    let m = std::fs::read_to_string(dir.join(get("input").unwrap())).unwrap();
+                    let w = std::fs::read_to_string(dir.join(get("expected").unwrap())).unwrap();
+                    (serde_json::from_str::<ArtifactModel>(&m).unwrap(), w)
+                }
+                "idempotent" => {
+                    let bytes = std::fs::read(dir.join(get("input").unwrap())).unwrap();
+                    let text = crate::parse::decode(&bytes);
+                    let p =
+                        crate::document::DocumentParser::new().parse(&text, get("path").unwrap());
+                    (crate::document::DocumentMapper.model_of(&p), text)
+                }
+                _ => continue,
+            };
+            let body = want
+                .strip_prefix("---")
+                .and_then(|r| r.split_once("\n---\n"));
+            let body = body.map_or("", |(_, b)| b);
+            let got = KindRegistry::of(model.artifact_type)
+                .payload(model.layout.payload)
+                .write(&model)
+                .unwrap();
+            assert_eq!(got, body, "{}", get("id").unwrap());
+            n += 1;
+        }
+        assert!(n > 20);
+    }
+}

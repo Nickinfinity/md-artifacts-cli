@@ -4,12 +4,12 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use mda_core::document::DocumentWriter;
 use mda_core::hash::ContentHash;
 use mda_core::model::{ArtifactModel, ModelBlock, PayloadKind};
 use mda_core::multi_index::safe_rel_path;
 use mda_core::naming::{MAX_NAME_BYTES, NameError, node_ext, node_stem, slugify, validate_stem};
 use mda_core::registry::{ArtifactType, OutputNameKey};
-use mda_core::serialize::serialize;
 
 use crate::artifact::{bad_path, check_dirs, generic_type, no_dot_below_root, segments};
 use crate::artifact_write::{map_serialize, max_bytes};
@@ -84,13 +84,16 @@ pub fn create(
         let link = derive_link(cx, place, below, &norm, &mut used)?;
         let model = sibling(t, &link, &norm);
         let path = format!("{}/{link}.md", req.dir);
-        let text = serialize(&model, max_bytes()).map_err(|e| map_serialize(e, &path))?;
+        let text = DocumentWriter::new()
+            .write(&model, max_bytes())
+            .map_err(|e| map_serialize(e, &path))?;
         files.push((norm, path, text));
         links.push(link);
     }
     let path = format!("{}/{}.md", req.dir, index_name(&links));
-    let text =
-        serialize(&index_model(t, &links), max_bytes()).map_err(|e| map_serialize(e, &path))?;
+    let text = DocumentWriter::new()
+        .write(&index_model(t, &links), max_bytes())
+        .map_err(|e| map_serialize(e, &path))?;
     files.push((String::new(), path, text));
 
     let store = cx.services.stores.store(root);

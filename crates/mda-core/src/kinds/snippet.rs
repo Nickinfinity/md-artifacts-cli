@@ -41,4 +41,11 @@ impl ArtifactKind for SnippetKind {
     fn props(&self) -> &'static dyn crate::properties::PropertySchema {
         &crate::properties::NoOwnProperties
     }
+
+    fn payload(
+        &self,
+        layout: crate::model::PayloadKind,
+    ) -> &'static dyn crate::payload::PayloadFormat {
+        crate::payload::standard(self.descriptor(), layout)
+    }
 }

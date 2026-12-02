@@ -1,21 +1,50 @@
-//! The round-trip guard (W-11): every emitted file is re-parsed and compared with its model under
-//! [`canonical`]'s documented normalisations, layout and `paths` included (W7c).
+//! [`RoundTripGuard`] (W7, T7.3): every emitted note re-parses to its model (W-11), layout and
+//! `paths` included (W7c), under [`canonical`]'s documented normalisations.
 
-use super::payload::flag_code;
-use super::{SerializeError, is_empty_str, lang_for, refuse, single_line, variables_subsets};
+use super::DocumentMapper;
+use super::visitor::{DocumentVisitor, walk};
+use super::writer::single_line;
+use crate::document::DocumentParser;
+use crate::document::SerializeError;
 use crate::error::FieldReason;
 use crate::kinds::KindRegistry;
-use crate::model::{ArtifactModel, ModelBlock, ParsedArtifact, PayloadKind};
-use crate::parse::flags::trim_blank_lines;
+use crate::model::{ArtifactModel, Layout, ModelBlock, PayloadKind};
 use crate::parse::text::{js_trim, js_trim_end};
-use crate::parse::{PAYLOAD_LANG, parse_from_content};
-use crate::properties::{PropValue, shared};
+use crate::payload::PAYLOAD_LANG;
+use crate::payload::read::flags::trim_blank_lines;
+use crate::payload::write::{flag_code, is_empty_str, lang_for, variables_subsets};
+use crate::properties::{PropValue, PropertyKey, shared};
 use crate::registry::ArtifactType;
 
-/// Re-parse `out` and compare it with `model` (W-11). The first differing field is the error.
-pub(super) fn guard(model: &ArtifactModel, out: &str) -> Result<(), SerializeError> {
+/// Re-parses emitted bytes and compares them with the model under the documented normalisations;
+/// a model the format cannot carry is refused, never written lossy. Pattern: Proxy (the
+/// mandatory validation step inside `DocumentWriter`).
+///
+/// # Examples
+///
+/// ```
+/// let _g = mda_core::document::RoundTripGuard;
+/// ```
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RoundTripGuard;
+
+impl RoundTripGuard {
+    /// Check that `out` carries `m`; the first differing field is the error.
+    pub fn check(&self, m: &ArtifactModel, out: &str) -> Result<(), SerializeError> {
+        guard(m, out)
+    }
+}
+
+fn refuse(field: &str, reason: FieldReason) -> SerializeError {
+    SerializeError::Field {
+        field: field.to_owned(),
+        reason,
+    }
+}
+
+fn guard(model: &ArtifactModel, out: &str) -> Result<(), SerializeError> {
     let t = model.artifact_type;
-    let parsed = parse_from_content(out, &format!("{}/_.md", t.info().dir));
+    let parsed = DocumentParser::new().parse(out, &format!("{}/_.md", t.info().dir));
     let sections = if t == ArtifactType::Variables {
         variables_subsets(&model.blocks)
     } else {
@@ -30,7 +59,7 @@ pub(super) fn guard(model: &ArtifactModel, out: &str) -> Result<(), SerializeErr
         return Err(refuse(field, FieldReason::RoundTrip));
     }
     let a = flatten(&canonical(model));
-    let b = flatten(&canonical(&from_parsed(&parsed)));
+    let b = flatten(&canonical(&DocumentMapper.model_of(&parsed)));
     match a.iter().zip(&b).find(|(x, y)| x != y) {
         Some(((field, _), _)) => Err(refuse(field, FieldReason::RoundTrip)),
         None => Ok(()),
@@ -164,112 +193,113 @@ fn foreign_field(m: &ArtifactModel) -> Option<&'static str> {
         .map(|k| k.wire)
 }
 
-/// `(path, value)` pairs; the first differing pair names the field.
-fn flatten(m: &ArtifactModel) -> Vec<(String, String)> {
-    let kv = |k: &str, v: String| (k.to_owned(), v);
-    // Labels are wire names (D-56): scalars and the flag in the kind's key order, then the lists
-    // with `tags` first (D-66).
-    let mut v = Vec::new();
-    let mut lists = Vec::new();
-    for k in KindRegistry::of(m.artifact_type).props().keys() {
-        match (k.write)(m) {
-            PropValue::Text(t) => v.push(kv(k.wire, t.to_owned())),
-            PropValue::Flag(b) => v.push(kv(k.wire, b.to_string())),
-            PropValue::List(l) => lists.push(kv(k.wire, format!("{l:?}"))),
+/// Collects the `(path, value)` pairs; the first differing pair names the field. Pattern: Visitor.
+/// Labels are wire names (D-56): scalars and the flag in the kind's key order, then the lists with
+/// `tags` first (D-66), then the block count, blocks and layout.
+struct Flatten {
+    pairs: Vec<(String, String)>,
+    lists: Vec<(String, String)>,
+    blocks: usize,
+    flushed: bool,
+}
+
+impl Flatten {
+    fn push(&mut self, k: &str, v: String) {
+        self.pairs.push((k.to_owned(), v));
+    }
+
+    /// Lists and the block count come after every property, before the first block.
+    fn flush(&mut self) {
+        if self.flushed {
+            return;
+        }
+        self.flushed = true;
+        let mut lists = std::mem::take(&mut self.lists);
+        lists.sort_by_key(|(k, _)| k != shared::TAGS.wire);
+        self.pairs.extend(lists);
+        let n = self.blocks.to_string();
+        self.push("blocks", n);
+    }
+}
+
+impl DocumentVisitor for Flatten {
+    fn property(&mut self, k: &'static PropertyKey, v: PropValue<'_>) {
+        match v {
+            PropValue::Text(t) => self.push(k.wire, t.to_owned()),
+            PropValue::Flag(b) => self.push(k.wire, b.to_string()),
+            PropValue::List(l) => self.lists.push((k.wire.to_owned(), format!("{l:?}"))),
             PropValue::Absent => {}
         }
     }
-    lists.sort_by_key(|(k, _)| k != shared::TAGS.wire);
-    v.extend(lists);
-    v.push(kv("blocks", m.blocks.len().to_string()));
-    for (i, b) in m.blocks.iter().enumerate() {
-        v.push(kv(&format!("blocks/{i}/heading"), b.heading.clone()));
-        v.push(kv(
-            &format!("blocks/{i}/description"),
-            b.description.clone(),
-        ));
-        v.push(kv(&format!("blocks/{i}/language"), b.language.clone()));
-        v.push(kv(&format!("blocks/{i}/code"), b.code.clone()));
-        v.push(kv(&format!("blocks/{i}/vars"), format!("{:?}", b.vars)));
+
+    fn block(&mut self, i: usize, b: &ModelBlock) {
+        self.flush();
+        self.push(&format!("blocks/{i}/heading"), b.heading.clone());
+        self.push(&format!("blocks/{i}/description"), b.description.clone());
+        self.push(&format!("blocks/{i}/language"), b.language.clone());
+        self.push(&format!("blocks/{i}/code"), b.code.clone());
+        self.push(&format!("blocks/{i}/vars"), format!("{:?}", b.vars));
     }
+
     // After the blocks, so a refusal names the same field it did before W7c.
-    v.push(kv("layout/payload", format!("{:?}", m.layout.payload)));
-    v.push(kv("layout/notes", m.layout.notes.clone()));
-    v.push(kv("layout/regions", m.layout.regions.len().to_string()));
-    for (i, r) in m.layout.regions.iter().enumerate() {
-        v.push(kv(&format!("layout/regions/{i}/name"), r.name.clone()));
-        v.push(kv(&format!("layout/regions/{i}/notes"), r.notes.clone()));
-        v.push(kv(&format!("layout/regions/{i}/rule"), r.rule.to_string()));
+    fn layout(&mut self, l: &Layout) {
+        self.flush();
+        self.push("layout/payload", format!("{:?}", l.payload));
+        self.push("layout/notes", l.notes.clone());
+        self.push("layout/regions", l.regions.len().to_string());
+        for (i, r) in l.regions.iter().enumerate() {
+            self.push(&format!("layout/regions/{i}/name"), r.name.clone());
+            self.push(&format!("layout/regions/{i}/notes"), r.notes.clone());
+            self.push(&format!("layout/regions/{i}/rule"), r.rule.to_string());
+        }
     }
-    v
 }
 
-/// The model a parsed file corresponds to (TS `parsedToModel`, carrying all ten frontmatter
-/// strings, `index`, and — W7c — `paths` and the payload layout, so nothing read is lost).
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::{parse::parse_from_content, serialize::from_parsed};
-/// let p = parse_from_content("---\nMDArtifact_Type: Snippet\n---\n", "Snippets/a.md");
-/// assert_eq!(from_parsed(&p).artifact_type, p.frontmatter.artifact_type);
-/// ```
-pub fn from_parsed(p: &ParsedArtifact) -> ArtifactModel {
-    let fm = &p.frontmatter;
-    let s = |o: &Option<String>| o.clone().unwrap_or_default();
-    let variables = fm.artifact_type == ArtifactType::Variables;
-    let blocks = if !p.blocks.is_empty() {
-        p.blocks
-            .iter()
-            .map(|b| ModelBlock {
-                heading: b.heading.clone(),
-                description: b.description.clone(),
-                // A Variables block's "code" is its vks body, which the vars already carry.
-                language: if variables {
-                    String::new()
-                } else {
-                    s(&b.fence_lang)
-                },
-                code: if variables {
-                    String::new()
-                } else {
-                    b.code.clone()
-                },
-                vars: b.vars.clone(),
-            })
-            .collect()
-    } else if variables {
-        if p.vars.is_empty() {
-            vec![]
-        } else {
-            vec![ModelBlock {
-                vars: p.vars.clone(),
-                ..ModelBlock::default()
-            }]
-        }
-    } else {
-        vec![ModelBlock {
-            language: s(&fm.language),
-            code: p.code.clone(),
-            vars: p.vars.clone(),
-            ..ModelBlock::default()
-        }]
+fn flatten(m: &ArtifactModel) -> Vec<(String, String)> {
+    let mut f = Flatten {
+        pairs: Vec::new(),
+        lists: Vec::new(),
+        blocks: m.blocks.len(),
+        flushed: false,
     };
-    ArtifactModel {
-        artifact_type: fm.artifact_type,
-        title: s(&fm.title),
-        description: s(&fm.description),
-        tags: fm.tags.clone().unwrap_or_default(),
-        extension: s(&fm.extension),
-        output_file_name: s(&fm.output_file_name),
-        provider: s(&fm.provider),
-        model: s(&fm.model),
-        version: s(&fm.version),
-        env: s(&fm.env),
-        target: s(&fm.target),
-        index: fm.index == Some(true),
-        paths: fm.paths.clone().unwrap_or_default(),
-        blocks,
-        layout: p.layout.clone(),
+    walk(m, &mut f);
+    f.pairs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// D-66 pin: scalars in `keys()` order, then lists with `tags` before `paths`, then blocks, then layout.
+    #[test]
+    fn flatten_pairs_are_pinned() {
+        let m: ArtifactModel = serde_json::from_str(
+            r#"{"artifactType":"Template","title":"T","description":"D","extension":"rs","outputFileName":"o","index":true,"paths":["p"],"tags":["a","b"],"blocks":[{"code":"c","language":"rust"}]}"#,
+        )
+        .unwrap();
+        let got: Vec<String> = flatten(&m)
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect();
+        let want = [
+            "artifactType=Template",
+            "title=T",
+            "description=D",
+            "extension=rs",
+            "outputFileName=o",
+            "index=true",
+            "tags=[\"a\", \"b\"]",
+            "paths=[\"p\"]",
+            "blocks=1",
+            "blocks/0/heading=",
+            "blocks/0/description=",
+            "blocks/0/language=rust",
+            "blocks/0/code=c",
+            "blocks/0/vars=[]",
+            "layout/payload=Fence",
+            "layout/notes=",
+            "layout/regions=0",
+        ];
+        assert_eq!(got, want);
     }
 }

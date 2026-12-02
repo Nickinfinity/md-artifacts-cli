@@ -5,11 +5,11 @@
 use crate::command::ExecutionContext;
 use std::path::Path;
 
+use mda_core::document::DocumentWriter;
 use mda_core::hash::ContentHash;
 use mda_core::model::ArtifactModel;
 use mda_core::naming::{default_stem, validate_stem};
 use mda_core::parse::text::js_trim;
-use mda_core::serialize::serialize;
 use mda_core::variables::{self, EditError};
 
 use crate::artifact::{artifact_path, bad_path, check_dirs, locate, no_dot_below_root, segments};
@@ -67,7 +67,9 @@ pub(crate) fn create_variables_file(
     let stem = default_stem(&model.title);
     validate_stem(&stem)?;
     let path = format!("{dir}/{stem}.md");
-    let text = serialize(&model, max_bytes()).map_err(|e| map_serialize(e, &path))?;
+    let text = DocumentWriter::new()
+        .write(&model, max_bytes())
+        .map_err(|e| map_serialize(e, &path))?;
     // `rel` is empty for `Variables` at a root location (the vault root itself).
     let phys = if at.rel.is_empty() {
         format!("{stem}.md")

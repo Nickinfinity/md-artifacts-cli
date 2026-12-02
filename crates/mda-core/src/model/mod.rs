@@ -146,7 +146,7 @@ pub struct ParsedBlock {
 /// # Examples
 ///
 /// ```
-/// let a = mda_core::parse::parse_from_content("", "Snippets/a.md");
+/// let a = mda_core::document::DocumentParser::new().parse("", "Snippets/a.md");
 /// assert!(serde_json::to_value(&a).unwrap().get("filePath").is_some());
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

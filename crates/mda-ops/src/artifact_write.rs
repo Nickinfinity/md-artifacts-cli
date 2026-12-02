@@ -5,12 +5,13 @@
 use crate::command::ExecutionContext;
 use std::path::Path;
 
+use mda_core::document::{
+    CodeTarget, DocumentParser, DocumentWriter, FmField, PatchError, Patcher, SerializeError,
+};
 use mda_core::error::Refusal;
 use mda_core::hash::ContentHash;
 use mda_core::model::ArtifactModel;
-use mda_core::parse::{decode, parse_from_content};
-use mda_core::patch::{CodeTarget, FmField, PatchError, patch_code, patch_field};
-use mda_core::serialize::{SerializeError, serialize};
+use mda_core::parse::decode;
 
 use crate::artifact::{
     MAX_ARTIFACT_BYTES, bad_path, check_dirs, locate, locate_generic, mid_dirs, refuse_no_payload,
@@ -230,6 +231,9 @@ pub(crate) fn map_serialize(e: SerializeError, path: &str) -> OpError {
             .with("path", path)
             .with("size", size.to_string())
             .with("max", MAX_ARTIFACT_BYTES.to_string()),
+        SerializeError::Unsupported(t) => {
+            OpError::new(error::ARTIFACT_UNSUPPORTED_TYPE).with("type", t.as_str())
+        }
     }
 }
 
@@ -241,6 +245,9 @@ fn map_patch(e: PatchError) -> OpError {
         PatchError::Unrepresentable(f) => OpError::new(error::ARTIFACT_UNREPRESENTABLE)
             .with("field", f)
             .with("reason", "round_trip"),
+        PatchError::Unsupported(t) => {
+            OpError::new(error::ARTIFACT_UNSUPPORTED_TYPE).with("type", t.as_str())
+        }
     }
 }
 
@@ -277,7 +284,9 @@ pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResp
     check_dirs(cx, &r.place, mid_dirs(&segs))?;
     let file = req.path.rsplit('/').next().unwrap_or_default();
     mda_core::naming::validate_stem(file.strip_suffix(".md").unwrap_or(file))?;
-    let text = serialize(&req.model, max_bytes()).map_err(|e| map_serialize(e, &req.path))?;
+    let text = DocumentWriter::new()
+        .write(&req.model, max_bytes())
+        .map_err(|e| map_serialize(e, &req.path))?;
     let rel = Path::new(&r.rel);
     cx.services
         .stores
@@ -360,7 +369,7 @@ pub fn patch(cx: &ExecutionContext<'_>, req: PatchRequest) -> Result<WriteRespon
     let content = decode(&bytes);
     // D-12: a payload-less note is refused by every op that loads it, a surgical patch included.
     refuse_no_payload(
-        &parse_from_content(&content, &req.path),
+        &DocumentParser::new().parse(&content, &req.path),
         &content,
         &req.path,
     )?;
@@ -372,10 +381,12 @@ pub fn patch(cx: &ExecutionContext<'_>, req: PatchRequest) -> Result<WriteRespon
     // newline and a restored BOM add bytes this sum cannot see).
     too_large(&req.path, content.len().saturating_add(added))?;
     let patched = match (&edit, target) {
-        (PatchEdit::Code { code, .. }, Some(t)) => patch_code(&content, &req.path, &t, code),
-        (PatchEdit::Title { value }, _) => patch_field(&content, &req.path, FmField::Title, value),
+        (PatchEdit::Code { code, .. }, Some(t)) => Patcher.code(&content, &req.path, &t, code),
+        (PatchEdit::Title { value }, _) => {
+            Patcher.field(&content, &req.path, FmField::Title, value)
+        }
         (PatchEdit::Description { value }, _) => {
-            patch_field(&content, &req.path, FmField::Description, value)
+            Patcher.field(&content, &req.path, FmField::Description, value)
         }
         // Code always yields a target above.
         (PatchEdit::Code { .. }, None) => return Err(bad("code target")),

@@ -6,8 +6,8 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use super::fence::{is_defaults_opener, is_vars_label};
-use super::text::{compile, js_lines, js_trim};
 use crate::model::RegionLayout;
+use crate::parse::text::{compile, js_lines, js_trim};
 
 // Line-local, so `\A…\z` (JS `^…$` without `m`). `[A-Za-z0-9_]`-style classes are not needed here.
 static START_FLAG_RE: LazyLock<Regex> =
@@ -16,12 +16,12 @@ static END_FLAG_RE: LazyLock<Regex> =
     LazyLock::new(|| compile(r"\A[ \t]*%%[ \t]*oa:end[ \t]*%%[ \t]*\z"));
 static FENCE_RE: LazyLock<Regex> = LazyLock::new(|| compile(r"\A {0,3}(`{3,}|~{3,})"));
 
-/// One flagged region: its name (`""` when unnamed) and its trimmed content.
+/// One flagged region: its name (`""` when unnamed) and its trimmed content. Pattern: DTO.
 ///
 /// # Examples
 ///
 /// ```
-/// use mda_core::parse::flags::FlaggedRegion;
+/// use mda_core::payload::read::flags::FlaggedRegion;
 /// let r = FlaggedRegion { name: String::new(), content: "x".into() };
 /// assert_eq!(r.content, "x");
 /// ```
@@ -64,7 +64,7 @@ fn region_content(lines: &[&str]) -> String {
 /// # Examples
 ///
 /// ```
-/// use mda_core::parse::flags::start_flag;
+/// use mda_core::payload::read::flags::start_flag;
 /// assert_eq!(start_flag(""), "%%oa:start%%");
 /// assert_eq!(start_flag("Dev"), "%%oa:start Dev%%");
 /// ```
@@ -81,7 +81,7 @@ pub fn start_flag(name: &str) -> String {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::parse::flags::END_FLAG, "%%oa:end%%");
+/// assert_eq!(mda_core::payload::read::flags::END_FLAG, "%%oa:end%%");
 /// ```
 pub const END_FLAG: &str = "%%oa:end%%";
 
@@ -91,7 +91,7 @@ pub const END_FLAG: &str = "%%oa:end%%";
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::parse::flags::trim_blank_lines("\n \n  a\r\nb \n\n"), "  a\nb ");
+/// assert_eq!(mda_core::payload::read::flags::trim_blank_lines("\n \n  a\r\nb \n\n"), "  a\nb ");
 /// ```
 pub fn trim_blank_lines(s: &str) -> String {
     region_content(&js_lines(s).collect::<Vec<_>>())
@@ -105,7 +105,7 @@ pub fn trim_blank_lines(s: &str) -> String {
 /// # Examples
 ///
 /// ```
-/// use mda_core::parse::flags::extract_flagged_regions;
+/// use mda_core::payload::read::flags::extract_flagged_regions;
 /// let r = extract_flagged_regions("%%oa:start Dev%%\nrun it\n%%oa:end%%");
 /// assert_eq!((r[0].name.as_str(), r[0].content.as_str()), ("Dev", "run it"));
 /// ```
@@ -113,12 +113,12 @@ pub fn extract_flagged_regions(body: &str) -> Vec<FlaggedRegion> {
     scan_flags(body).regions
 }
 
-/// What [`scan_flags`] finds: the regions and their layout (W7c, spec §7.6).
+/// What [`scan_flags`] finds: the regions and their layout (W7c, spec §7.6). Pattern: DTO.
 ///
 /// # Examples
 ///
 /// ```
-/// let s = mda_core::parse::flags::scan_flags("");
+/// let s = mda_core::payload::read::flags::scan_flags("");
 /// assert!(s.regions.is_empty() && s.layouts.is_empty() && s.notes.is_empty());
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -153,7 +153,7 @@ impl<'a> Open<'a> {
 /// # Examples
 ///
 /// ```
-/// use mda_core::parse::flags::scan_flags;
+/// use mda_core::payload::read::flags::scan_flags;
 /// let s = scan_flags("note\n%%oa:start%%\n***\nx\n***\n%%oa:end%%\nafter\nvars:\n```yaml VKs\nVK-a: 1\n```\n");
 /// assert_eq!(s.regions[0].content, "x");
 /// assert_eq!((s.layouts[0].notes.as_str(), s.layouts[0].rule), ("note", true));

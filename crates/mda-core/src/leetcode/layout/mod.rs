@@ -15,7 +15,7 @@ use super::config::{
 };
 use super::sections::{CASE_SECTIONS, extract_attempts, extract_case_fences};
 use super::{Block, BlockKind as K, LayoutField as F, MAX_LAYOUT_BLOCKS};
-use crate::parse::frontmatter_end;
+use crate::parse::fm_lines::frontmatter_end;
 use crate::parse::text::{js_trim, js_trim_end};
 
 /// Why no layout was built. The block cap is checked before building (`MAX_LAYOUT_BLOCKS`).

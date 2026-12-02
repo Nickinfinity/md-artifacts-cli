@@ -4,14 +4,10 @@
 
 use std::collections::HashSet;
 
-use super::control::is_control;
+use super::visit::{LimitVisitor, VarValueVisitor, accept};
 use super::yaml::{check_key, is_dash, line_construct};
-use super::{
-    MAX_DEPTH, MAX_LIST_ITEMS, MAX_MAP_KEYS, MAX_NODES, VksList, VksRecord, VksValue, limit_error,
-};
-use crate::error::{
-    EmitReason, Limit, Unrepresentable, VKS_CONTROL_CHAR, VKS_DUPLICATE_KEY, VarsError,
-};
+use super::{MAX_MAP_KEYS, VksList, VksRecord, limit_error};
+use crate::error::{EmitReason, Limit, Unrepresentable, VKS_DUPLICATE_KEY, VarsError};
 use crate::model::ParsedVar;
 use crate::parse::text::js_trim;
 
@@ -90,13 +86,63 @@ fn double(s: &str) -> String {
     out
 }
 
-/// Emit the entry `key: value` at indent `n` (the key's column; a list item's first field is
-/// positioned by the caller). Recursion depth is bounded by the value's own depth, which
-/// [`check_vars`] limits and serde bounds on the wire.
-fn entry(out: &mut String, n: usize, key: &str, v: &VksValue) -> Result<(), EmitReason> {
-    let pad = " ".repeat(n);
-    match v {
-        VksValue::Str(s) => match form(s, false)? {
+/// Writes the §9.5 YAML text of a value tree. Pattern: Visitor (emit). `cols` holds the column of
+/// the children of each open container; `skip` rides the first field of a compact list record on
+/// its dash line. Recursion depth is bounded by the value's own depth, which [`check_vars`] limits
+/// and serde bounds on the wire.
+///
+/// # Examples
+///
+/// ```
+/// // `emit_body` is the public entry; this visitor is crate-private.
+/// let v = mda_core::model::ParsedVar::text("VK-a", "x");
+/// assert_eq!(mda_core::vks::emit_body(&[v]).unwrap(), "VK-a: x\n");
+/// ```
+#[derive(Default)]
+pub(super) struct EmitVisitor {
+    pub(super) out: String,
+    cols: Vec<usize>,
+    skip: bool,
+}
+
+impl EmitVisitor {
+    fn col(&self) -> usize {
+        self.cols.last().copied().unwrap_or(0)
+    }
+
+    /// The indent of a key line; none for the first field of a compact record (its dash line has it).
+    fn key_pad(&mut self, n: usize) -> String {
+        if std::mem::take(&mut self.skip) {
+            String::new()
+        } else {
+            " ".repeat(n)
+        }
+    }
+}
+
+impl<'v> VarValueVisitor<'v> for EmitVisitor {
+    type Error = EmitReason;
+
+    fn scalar(
+        &mut self,
+        key: Option<&'v str>,
+        s: &'v str,
+        _depth: usize,
+    ) -> Result<(), EmitReason> {
+        let n = self.col();
+        let Some(key) = key else {
+            let text = match form(s, true)? {
+                Form::Empty => "''".to_owned(),
+                Form::Plain => s.to_owned(),
+                Form::Single => single(s),
+                Form::Double | Form::Block => double(s),
+            };
+            self.out.push_str(&format!("{}- {text}\n", " ".repeat(n)));
+            return Ok(());
+        };
+        let pad = self.key_pad(n);
+        let out = &mut self.out;
+        match form(s, false)? {
             Form::Empty => out.push_str(&format!("{pad}{key}:\n")),
             Form::Plain => out.push_str(&format!("{pad}{key}: {s}\n")),
             Form::Single => out.push_str(&format!("{pad}{key}: {}\n", single(s))),
@@ -107,54 +153,61 @@ fn entry(out: &mut String, n: usize, key: &str, v: &VksValue) -> Result<(), Emit
                 let text = s.strip_suffix('\n').unwrap_or(s);
                 for l in text.split('\n') {
                     if !l.is_empty() {
-                        out.push_str(&format!("{pad}  {l}"));
+                        out.push_str(&format!("{}  {l}", " ".repeat(n)));
                     }
                     out.push('\n');
                 }
             }
-        },
-        VksValue::List(l) if list_is_empty(l) => out.push_str(&format!("{pad}{key}: []\n")),
-        VksValue::List(VksList::Strings(items)) => {
-            out.push_str(&format!("{pad}{key}:\n"));
-            for i in items {
-                let text = match form(i, true)? {
-                    Form::Empty => "''".to_owned(),
-                    Form::Plain => i.clone(),
-                    Form::Single => single(i),
-                    Form::Double | Form::Block => double(i),
-                };
-                out.push_str(&format!("{pad}  - {text}\n"));
+        }
+        Ok(())
+    }
+
+    fn enter_list(
+        &mut self,
+        key: &'v str,
+        l: &'v VksList,
+        _depth: usize,
+    ) -> Result<(), EmitReason> {
+        let n = self.col();
+        let pad = self.key_pad(n);
+        let empty = match l {
+            VksList::Strings(v) => v.is_empty(),
+            VksList::Records(v) => v.is_empty(),
+        };
+        let tail = if empty { " []" } else { "" };
+        self.out.push_str(&format!("{pad}{key}:{tail}\n"));
+        self.cols.push(n + 2);
+        Ok(())
+    }
+
+    fn enter_record(
+        &mut self,
+        key: Option<&'v str>,
+        r: &'v VksRecord,
+        _depth: usize,
+    ) -> Result<(), EmitReason> {
+        if r.0.is_empty() {
+            return Err(EmitReason::EmptyRecord);
+        }
+        let n = self.col();
+        match key {
+            Some(key) => {
+                let pad = self.key_pad(n);
+                self.out.push_str(&format!("{pad}{key}:\n"));
+            }
+            None => {
+                self.out.push_str(&format!("{}- ", " ".repeat(n)));
+                self.skip = true;
             }
         }
-        VksValue::List(VksList::Records(recs)) => {
-            out.push_str(&format!("{pad}{key}:\n"));
-            for r in recs {
-                // Compact record: the first field rides on the dash line, the rest align under it.
-                let mut body = String::new();
-                record(&mut body, n + 4, r)?;
-                out.push_str(&format!("{pad}  - {}", body.get(n + 4..).unwrap_or("")));
-            }
-        }
-        VksValue::Record(r) => {
-            out.push_str(&format!("{pad}{key}:\n"));
-            record(out, n + 2, r)?;
-        }
+        self.cols.push(n + 2);
+        Ok(())
     }
-    Ok(())
-}
 
-fn list_is_empty(l: &VksList) -> bool {
-    match l {
-        VksList::Strings(v) => v.is_empty(),
-        VksList::Records(v) => v.is_empty(),
+    fn leave(&mut self) -> Result<(), EmitReason> {
+        self.cols.pop();
+        Ok(())
     }
-}
-
-fn record(out: &mut String, n: usize, r: &VksRecord) -> Result<(), EmitReason> {
-    if r.0.is_empty() {
-        return Err(EmitReason::EmptyRecord);
-    }
-    r.0.iter().try_for_each(|(k, v)| entry(out, n, k, v))
 }
 
 /// Emit a ```` ```yaml VKs ```` fence body (without the fences): one entry per var, key order kept,
@@ -168,14 +221,14 @@ fn record(out: &mut String, n: usize, r: &VksRecord) -> Result<(), EmitReason> {
 /// assert_eq!(emit_body(&[ParsedVar::text("VK-a", "x")]).unwrap(), "VK-a: x\n");
 /// ```
 pub fn emit_body(vars: &[ParsedVar]) -> Result<String, Unrepresentable> {
-    let mut out = String::new();
+    let mut vis = EmitVisitor::default();
     for v in vars {
-        entry(&mut out, 0, &v.name, &v.value).map_err(|reason| Unrepresentable {
+        accept(&v.name, &v.value, 1, &mut vis).map_err(|reason| Unrepresentable {
             var: v.name.clone(),
             reason,
         })?;
     }
-    Ok(out)
+    Ok(vis.out)
 }
 
 /// Check a model's vars before emission: top-level count, key grammar, duplicates, §9.7 limits
@@ -192,7 +245,7 @@ pub fn check_vars(vars: &[ParsedVar]) -> Result<(), VarsError> {
     if let Some(over) = vars.get(MAX_MAP_KEYS) {
         return Err(limit_error(Limit::MapKeys, MAX_MAP_KEYS, 0).with("var", &over.name));
     }
-    let mut nodes = 0;
+    let mut vis = LimitVisitor::default();
     let mut seen = HashSet::new();
     for v in vars {
         let at = |e: VarsError| e.with("var", &v.name);
@@ -200,81 +253,7 @@ pub fn check_vars(vars: &[ParsedVar]) -> Result<(), VarsError> {
         if !seen.insert(v.name.as_str()) {
             return Err(at(VarsError::new(VKS_DUPLICATE_KEY, 0).with("key", &v.name)));
         }
-        walk(&v.value, 1, &mut nodes).map_err(at)?;
-    }
-    Ok(())
-}
-
-fn walk(v: &VksValue, depth: usize, nodes: &mut usize) -> Result<(), VarsError> {
-    count(nodes)?;
-    match v {
-        VksValue::Str(s) => text(s),
-        VksValue::List(l) => {
-            depth_ok(depth)?;
-            match l {
-                VksList::Strings(items) => {
-                    list_ok(items.len())?;
-                    items
-                        .iter()
-                        .try_for_each(|i| count(nodes).and_then(|()| text(i)))
-                }
-                VksList::Records(recs) => {
-                    list_ok(recs.len())?;
-                    recs.iter().try_for_each(|r| {
-                        count(nodes)?;
-                        fields(r, depth + 1, nodes)
-                    })
-                }
-            }
-        }
-        VksValue::Record(r) => fields(r, depth, nodes),
-    }
-}
-
-fn fields(r: &VksRecord, depth: usize, nodes: &mut usize) -> Result<(), VarsError> {
-    depth_ok(depth)?;
-    if r.0.len() > MAX_MAP_KEYS {
-        return Err(limit_error(Limit::MapKeys, MAX_MAP_KEYS, 0));
-    }
-    let mut seen = HashSet::new();
-    for (k, v) in &r.0 {
-        check_key(k, false, 0)?;
-        if !seen.insert(k.as_str()) {
-            return Err(VarsError::new(VKS_DUPLICATE_KEY, 0).with("key", k));
-        }
-        walk(v, depth + 1, nodes)?;
-    }
-    Ok(())
-}
-
-fn count(nodes: &mut usize) -> Result<(), VarsError> {
-    if *nodes >= MAX_NODES {
-        return Err(limit_error(Limit::Nodes, MAX_NODES, 0));
-    }
-    *nodes += 1;
-    Ok(())
-}
-
-fn depth_ok(depth: usize) -> Result<(), VarsError> {
-    if depth > MAX_DEPTH {
-        return Err(limit_error(Limit::Depth, MAX_DEPTH, 0));
-    }
-    Ok(())
-}
-
-fn list_ok(len: usize) -> Result<(), VarsError> {
-    if len > MAX_LIST_ITEMS {
-        return Err(limit_error(Limit::ListItems, MAX_LIST_ITEMS, 0));
-    }
-    Ok(())
-}
-
-/// `\n` is content; every other control, and the JS line separators `js_lines` splits on, is not.
-fn text(s: &str) -> Result<(), VarsError> {
-    if s.chars()
-        .any(|c| (is_control(c) && c != '\n') || c == '\u{2028}' || c == '\u{2029}')
-    {
-        return Err(VarsError::new(VKS_CONTROL_CHAR, 0));
+        accept(&v.name, &v.value, 1, &mut vis).map_err(at)?;
     }
     Ok(())
 }

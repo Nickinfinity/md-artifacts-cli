@@ -60,7 +60,8 @@ fn render_case(extra: &str) -> String {
 
 /// Expected `Rendered` JSON for `RMD` with a=X, from the real engine so the test hand-writes no model.
 fn rendered_json(block: Option<usize>) -> String {
-    let p = mda_core::parse::parse_from_content(&mda_core::parse::decode(RMD), "Snippets/a.md");
+    let p = mda_core::document::DocumentParser::new()
+        .parse(&mda_core::parse::decode(RMD), "Snippets/a.md");
     let v = serde_json::from_str(r#"{"VK-a":"X"}"#).unwrap();
     let r = mda_core::render::render_artifact(&p, block, None, &v).unwrap();
     serde_json::to_string(&r).unwrap()
@@ -202,7 +203,8 @@ fn parse_case(extra: &str) -> String {
 
 /// Expected JSON for `MD`, taken from the real parser so the test needs no hand-written model.
 fn expected_json(bytes: &[u8]) -> String {
-    let p = mda_core::parse::parse_from_content(&mda_core::parse::decode(bytes), "a.md");
+    let p =
+        mda_core::document::DocumentParser::new().parse(&mda_core::parse::decode(bytes), "a.md");
     serde_json::to_string(&p).unwrap()
 }
 

@@ -2,9 +2,9 @@
 //! `variablesView.provider.ts:160–256`).
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)] // reason: test helpers outside #[test] fns
 
+use mda_core::document::DocumentMapper;
+use mda_core::document::DocumentParser;
 use mda_core::model::{ParsedArtifact, ParsedVar};
-use mda_core::parse::parse_from_content;
-use mda_core::serialize::from_parsed;
 use mda_core::varset::{Query, Shape, Subset, file_text, filter_subsets, shape, subsets};
 
 const BLANK: &str = "---\nMDArtifact_Type: Variables\ntitle: Blank\n---\n";
@@ -23,7 +23,7 @@ const ENVS: &str = "---\nMDArtifact_Type: Variables\ntitle: Envs\ndescription: D
 const LIST_OF_RECORDS: &str = "---\nMDArtifact_Type: Variables\ntitle: L\n---\n\n## S\n\n```yaml VKs\nVK-hosts:\n  - name: alpha\n    ip: 10.0.0.9\n```\n";
 
 fn p(src: &str) -> ParsedArtifact {
-    parse_from_content(src, "Variables/x.md")
+    DocumentParser::new().parse(src, "Variables/x.md")
 }
 fn q(s: &str) -> Query {
     Query::new(s).unwrap()
@@ -90,7 +90,8 @@ fn subsets_address_matches_model_blocks() {
             .into_iter()
             .map(|s| (s.index, s.heading))
             .collect();
-        let want: Vec<_> = from_parsed(&a)
+        let want: Vec<_> = DocumentMapper
+            .model_of(&a)
             .blocks
             .iter()
             .enumerate()

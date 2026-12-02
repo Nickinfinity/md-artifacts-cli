@@ -4,8 +4,8 @@
 use std::cmp::Ordering;
 use std::time::{Duration, Instant};
 
+use mda_core::document::DocumentParser;
 use mda_core::model::ParsedVar;
-use mda_core::parse::parse_from_content;
 use mda_core::render::{RenderError, select_block, variable_names};
 use mda_core::varset::{Profile, order, score};
 
@@ -224,7 +224,7 @@ fn variable_names_rule() {
 
 #[test]
 fn select_block_matches_render_artifact() {
-    let none = parse_from_content(
+    let none = DocumentParser::new().parse(
         "---\nMDArtifact_Type: Snippet\n---\n```sh\nx\n```\n",
         "Snippets/a.md",
     );
@@ -233,7 +233,7 @@ fn select_block_matches_render_artifact() {
         Err(RenderError::BlockNotFound(Some(0)))
     ));
     assert!(select_block(&none, None).is_ok());
-    let two = parse_from_content(
+    let two = DocumentParser::new().parse(
         "---\nMDArtifact_Type: Snippet\n---\n## A\n```sh\na\n```\n## B\n```sh\nb\n```\n",
         "Snippets/a.md",
     );
@@ -246,7 +246,7 @@ fn select_block_matches_render_artifact() {
         Err(RenderError::BlockNotFound(Some(5)))
     ));
     assert_eq!(select_block(&two, Some(1)).unwrap().0.trim(), "b");
-    let one = parse_from_content(
+    let one = DocumentParser::new().parse(
         "---\nMDArtifact_Type: Snippet\n---\n## A\n```sh\na\n```\n",
         "Snippets/a.md",
     );

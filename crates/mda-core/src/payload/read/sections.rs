@@ -3,15 +3,17 @@
 use std::ops::Range;
 
 use super::fence::{self, is_js_terminator};
-use super::text::js_trim;
-use super::{frontmatter, overlay, tokens};
+use super::overlay;
 use crate::error::VarsError;
 use crate::model::{ParsedBlock, ParsedVar};
+use crate::parse::fm_lines::strip;
+use crate::parse::text::js_trim;
+use crate::parse::tokens;
 use crate::vks;
 
 /// Every `## ` section of `content` (frontmatter stripped) that has a heading and a code fence.
-pub(super) fn parse_blocks(content: &str) -> Vec<ParsedBlock> {
-    sections(frontmatter::strip(content))
+pub(crate) fn parse_blocks(content: &str) -> Vec<ParsedBlock> {
+    sections(strip(content))
         .filter_map(|(_, s)| parse_section(s))
         .collect()
 }
@@ -19,7 +21,7 @@ pub(super) fn parse_blocks(content: &str) -> Vec<ParsedBlock> {
 /// `(heading, absolute byte range of the code)` of every block `parse_blocks` yields, in order:
 /// the same sections, the same filter, spans taken from the parser's fence regex.
 pub(crate) fn block_code_ranges(content: &str) -> Vec<(String, Range<usize>)> {
-    let body = frontmatter::strip(content);
+    let body = strip(content);
     let base = content.len() - body.len(); // `strip` returns a suffix of `content`
     sections(body)
         .filter_map(|(off, sec)| {
@@ -35,7 +37,7 @@ pub(crate) fn block_code_ranges(content: &str) -> Vec<(String, Range<usize>)> {
 /// so a report shows it once (spec §11.3). `None` when no block reads that fence.
 pub(crate) fn file_fence_block(content: &str) -> Option<usize> {
     let file = fence::vks_range(content)?;
-    let body = frontmatter::strip(content);
+    let body = strip(content);
     let base = content.len() - body.len();
     sections(body)
         .filter(|(_, sec)| heading_raw(sec).is_some() && fence::code_range(sec).is_some())
@@ -93,7 +95,7 @@ fn parse_section(section: &str) -> Option<ParsedBlock> {
 
     // A leading `vks` fence is a pure sub-set (an error empties it); otherwise the section's first
     // `vks` fence, if any, overlays defaults on the tokens detected in the code.
-    let (vars, vars_error) = if fence_lang.as_deref() == Some(fence::DEFAULTS_INFO) {
+    let (vars, vars_error) = if fence_lang.as_deref() == Some(crate::payload::DEFAULTS_INFO) {
         vks::read_fence(&code).map_or_else(|e| (vec![], Some(e)), |v| (v, None))
     } else {
         overlay(tokens::detect_vars(&code), trailing_defaults(section))
@@ -114,18 +116,18 @@ fn trailing_defaults(section: &str) -> Result<Vec<ParsedVar>, VarsError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::document::DocumentParser;
 
     #[test]
     fn file_fence_block_is_positional() {
         // Block 0 holds the file-level fence; a later identical block is a different fence.
         let sets = "## A\n```yaml VKs\nVK-a: x\n```\n## B\n```yaml VKs\nVK-a: x\n```\n";
-        assert_eq!(file_fence_block(sets), Some(0));
+        assert_eq!(DocumentParser::new().file_fence_block(sets), Some(0));
         // A leading untitled fence is the file-level one: no block reads it.
         let mixed = "```yaml VKs\nVK-t: 1\n```\n## A\n```yaml VKs\nVK-a: 1\n```\n";
-        assert_eq!(file_fence_block(mixed), None);
+        assert_eq!(DocumentParser::new().file_fence_block(mixed), None);
         // Block 0 has no vks fence: the file-level fence is block 1's.
         let later = "## A\n```sh\nx\n```\n## B\n```yaml VKs\nVK-b: 2\n```\n";
-        assert_eq!(file_fence_block(later), Some(1));
+        assert_eq!(DocumentParser::new().file_fence_block(later), Some(1));
     }
 }

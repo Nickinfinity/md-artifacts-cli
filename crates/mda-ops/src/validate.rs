@@ -3,8 +3,9 @@
 
 use std::collections::BTreeMap;
 
+use mda_core::document::DocumentParser;
 use mda_core::leetcode::{self, Discriminator, discriminator, frontmatter_rules};
-use mda_core::parse::{decode, file_fence_block, is_flagged, parse_from_content};
+use mda_core::parse::decode;
 use mda_core::registry::{ArtifactType, Format};
 use mda_core::variables::{EditError, model_of};
 
@@ -173,14 +174,14 @@ fn issues_of(path: &str, bytes: &[u8]) -> Vec<Issue> {
     if artifact_path(path).is_ok_and(|t| t.info().format == Format::LeetCode) {
         return leetcode_issues(path, &content);
     }
-    let p = parse_from_content(&content, path);
+    let p = DocumentParser::new().parse(&content, path);
     let mut v = Vec::new();
     if let Some(e) = &p.vars_error {
         v.push(issue(path, e.code, e.params.clone(), Severity::Error));
     }
     // The file-level error is block `file_block`'s own; skip that block by position, not by value
     // (two sections can fail identically).
-    let file_block = file_fence_block(&content);
+    let file_block = DocumentParser::new().file_fence_block(&content);
     for (n, b) in p.blocks.iter().enumerate() {
         if let Some(e) = b.vars_error.as_ref().filter(|_| Some(n) != file_block) {
             let mut params = e.params.clone();
@@ -189,7 +190,7 @@ fn issues_of(path: &str, bytes: &[u8]) -> Vec<Issue> {
         }
     }
     if p.frontmatter.artifact_type == ArtifactType::Variables
-        && !is_flagged(&content)
+        && !DocumentParser::new().is_flagged(&content)
         && model_of(&p) == Err(EditError::Mixed)
     {
         v.push(warn(path, VARS_MIXED_FILE, "", ""));

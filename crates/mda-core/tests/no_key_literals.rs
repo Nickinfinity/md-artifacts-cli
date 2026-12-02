@@ -9,15 +9,20 @@
 //! a whole quoted string. Scope: the five files W2a (T2.6) owns plus the three LeetCode files W6
 //! (T6.3) moved onto `names` / `properties` (the other LeetCode literal sites stay until W11, D-59).
 
-const FILES: [&str; 8] = [
+const FILES: [&str; 13] = [
     "src/registry.rs",
-    "src/serialize/mod.rs",
-    "src/serialize/guard.rs",
-    "src/parse/frontmatter.rs",
-    "src/patch.rs",
     "src/leetcode/config/mod.rs",
     "src/leetcode/guard.rs",
     "src/leetcode/skeleton.rs",
+    "src/document/mapper.rs",
+    "src/document/writer.rs",
+    "src/document/guard.rs",
+    "src/document/patcher.rs",
+    "src/document/parser/mod.rs",
+    "src/document/parser/state.rs",
+    "src/payload/mod.rs",
+    "src/payload/write.rs",
+    "src/payload/patch.rs",
 ];
 
 const LITERALS: &[&str] = &[

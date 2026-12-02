@@ -3,13 +3,14 @@
 
 mod common;
 
+use mda_core::document::DocumentParser;
 use mda_core::model::{ParsedArtifact, ParsedVar};
+use mda_core::parse::decode;
 use mda_core::parse::tokens::detect_vars;
-use mda_core::parse::{decode, parse_from_content};
 use mda_core::registry::ArtifactType;
 
 fn p(content: &str, path: &str) -> ParsedArtifact {
-    parse_from_content(content, path)
+    DocumentParser::new().parse(content, path)
 }
 
 fn vars(pairs: &[(&str, &str)]) -> Vec<ParsedVar> {
@@ -278,7 +279,7 @@ fn agent_note_with_no_fence_has_no_payload() {
 fn vars_section_without_a_content_fence_has_no_payload() {
     let c = "---\nMDArtifact_Type: AIAgentsInstructions\n---\nBe terse with <VK-repo_name>.\n\nvars:\n```yaml VKs\nVK-repo_name: my-app\n```\n";
     let a = p(c, AGENT);
-    assert!(a.blocks.is_empty() && !mda_core::parse::has_code_fence(c));
+    assert!(a.blocks.is_empty() && !mda_core::document::DocumentParser::new().has_code_fence(c));
 }
 
 #[test]
@@ -480,14 +481,14 @@ fn quirk_heading_stops_at_a_lone_cr() {
 #[test]
 fn fuzz_strings_never_panic() {
     for s in common::fuzz_strings(0xC0FFEE, 10_000, 60) {
-        let _ = parse_from_content(&s, "Snippets/f.md");
-        let _ = parse_from_content(&s, "AIAgentsInstructions/f.md");
+        let _ = DocumentParser::new().parse(&s, "Snippets/f.md");
+        let _ = DocumentParser::new().parse(&s, "AIAgentsInstructions/f.md");
     }
 }
 
 #[test]
 fn fuzz_bytes_never_panic() {
     for b in common::fuzz_bytes(0xC0FFEE, 10_000, 120) {
-        let _ = parse_from_content(&decode(&b), "Templates/f.md");
+        let _ = DocumentParser::new().parse(&decode(&b), "Templates/f.md");
     }
 }

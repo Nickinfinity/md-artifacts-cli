@@ -39,4 +39,11 @@ impl ArtifactKind for VariablesKind {
     fn props(&self) -> &'static dyn crate::properties::PropertySchema {
         &crate::properties::NoOwnProperties
     }
+
+    fn payload(
+        &self,
+        _layout: crate::model::PayloadKind,
+    ) -> &'static dyn crate::payload::PayloadFormat {
+        &crate::payload::VARIABLE_SETS
+    }
 }

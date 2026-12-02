@@ -6,7 +6,7 @@ use crate::error::LimitExceeded;
 use crate::model::ParsedVar;
 use crate::parse::text::{js_lines, js_trim};
 use crate::parse::tokens::detect_vars;
-use crate::varset::leaves;
+use crate::vks::visit::{SearchTextVisitor, accept};
 
 use super::Values;
 use super::budget::Budget;
@@ -258,9 +258,9 @@ pub fn check_join_values(
         let Some(root) = table.root(&name) else {
             continue;
         };
-        let mut found = Vec::new();
-        leaves(root, &mut found);
-        if found.iter().any(|s| s.contains('\n')) {
+        let mut found = SearchTextVisitor::default();
+        let Ok(()) = accept(&name, root, 1, &mut found);
+        if found.out.iter().any(|s| s.contains('\n')) {
             return Err(Unjoinable {
                 line: 0,
                 reason: UnjoinReason::MultilineValue,

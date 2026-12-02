@@ -3,8 +3,9 @@
 //! `varsets.match`. Also the location-aware walk and path mapping every walking op shares (D-10).
 
 use crate::command::ExecutionContext;
+use mda_core::document::DocumentParser;
 use mda_core::model::ParsedArtifact;
-use mda_core::parse::{decode, parse_from_content};
+use mda_core::parse::decode;
 use mda_core::registry::ArtifactType;
 use std::path::Path;
 
@@ -103,7 +104,7 @@ fn scan_place(cx: &ExecutionContext<'_>, place: Place) -> Result<Vec<Scanned>, O
         &[(ArtifactType::Variables, place)],
         |virt, res| match res {
             Ok(bytes) => {
-                let file = parse_from_content(&decode(&bytes), virt);
+                let file = DocumentParser::new().parse(&decode(&bytes), virt);
                 // A frontmatter-less `.md` defaults to Variables by its dir (`artifact.read` parity).
                 if file.frontmatter.artifact_type == ArtifactType::Variables {
                     out.push(Scanned {

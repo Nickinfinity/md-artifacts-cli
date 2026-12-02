@@ -4,6 +4,7 @@
 mod control;
 mod emit;
 pub mod value;
+pub mod visit;
 mod yaml;
 
 pub use emit::{check_vars, emit_body};

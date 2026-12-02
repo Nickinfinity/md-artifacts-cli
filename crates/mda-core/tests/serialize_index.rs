@@ -2,9 +2,9 @@
 //! and an empty whole-file body written as frontmatter only. Split from `serialize.rs` (size).
 #![allow(clippy::unwrap_used, clippy::panic)] // reason: assertion helpers outside #[test] fns; a panic is the failure signal
 
+use mda_core::document::DocumentParser;
+use mda_core::document::{DocumentMapper, DocumentWriter};
 use mda_core::model::ArtifactModel;
-use mda_core::parse::parse_from_content;
-use mda_core::serialize::{from_parsed, serialize};
 use serde_json::{Value, json};
 
 const MAX: usize = 1 << 20;
@@ -14,7 +14,7 @@ fn model(v: Value) -> ArtifactModel {
 }
 
 fn ser(v: Value) -> String {
-    serialize(&model(v), MAX).unwrap()
+    DocumentWriter::new().write(&model(v), MAX).unwrap()
 }
 
 // W7c: `index` (then `paths`) just before `tags`, which is last; tags as a block list.
@@ -44,10 +44,10 @@ fn index_false_is_not_emitted_nor_serialized() {
 
 #[test]
 fn index_survives_from_parsed_round_trip() {
-    let p = parse_from_content(INDEX_BYTES, "AIAgentsInstructions/i.md");
-    let m = from_parsed(&p);
+    let p = DocumentParser::new().parse(INDEX_BYTES, "AIAgentsInstructions/i.md");
+    let m = DocumentMapper.model_of(&p);
     assert!(m.index);
-    assert_eq!(serialize(&m, MAX).unwrap(), INDEX_BYTES);
+    assert_eq!(DocumentWriter::new().write(&m, MAX).unwrap(), INDEX_BYTES);
 }
 
 #[test]
@@ -75,8 +75,8 @@ fn empty_whole_file_with_vars_round_trips() {
     let out = ser(json!({"artifactType":"Template","title":"a","blocks":[
         {"code":"","vars":[{"name":"VK-a","value":"x"}]}]}));
     assert!(out.contains("```yaml VKs\nVK-a: x\n```"), "{out}");
-    let m = from_parsed(&parse_from_content(&out, "Templates/a.md"));
-    assert_eq!(serialize(&m, MAX).unwrap(), out);
+    let m = DocumentMapper.model_of(&DocumentParser::new().parse(&out, "Templates/a.md"));
+    assert_eq!(DocumentWriter::new().write(&m, MAX).unwrap(), out);
 }
 
 #[test]

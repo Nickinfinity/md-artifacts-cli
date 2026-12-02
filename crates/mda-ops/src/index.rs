@@ -4,9 +4,10 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
+use mda_core::document::DocumentParser;
 use mda_core::model::ParsedArtifact;
 use mda_core::multi_index::{RelPathError, dest_candidates, is_index, plan_links, safe_rel_path};
-use mda_core::parse::{decode, parse_from_content};
+use mda_core::parse::decode;
 use mda_core::render::{Values, Warning, check_values};
 use mda_vault::Root;
 
@@ -347,7 +348,7 @@ fn read_linked(
         .read(Path::new(rel), MAX_ARTIFACT_BYTES)
         .map_err(|e| cx.services.errors.at_virtual(e, root, &virt))?;
     let content = decode(&bytes);
-    let parsed = parse_from_content(&content, &virt);
+    let parsed = DocumentParser::new().parse(&content, &virt);
     refuse_no_payload(&parsed, &content, &virt)?;
     Ok(parsed)
 }

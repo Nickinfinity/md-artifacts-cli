@@ -3,6 +3,16 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-02): W7 seam of plan `refactoring-reformat` (MAC-39) — behaviour-neutral**: the document pipeline:
+> `mda-core/src/document/` (`Document`, `DocumentMapper` (wire ⟷ domain), `DocumentParser` walking `ScanState` / `PayloadScan`,
+> `DocumentWriter` with the mandatory `RoundTripGuard` (field pairs via the `DocumentVisitor` `walk`), `Patcher`, `SerializeError`,
+> `FmField` / `CodeTarget` / `PatchError`) and `mda-core/src/payload/` (`PayloadReader` / `PayloadWriter` / `PayloadPatcher` →
+> `PayloadFormat`; `SingleFencePayload`, `MultiFencePayload`, `FlaggedMarkdownPayload`, `VariableSetsPayload`, `IndexListPayload`,
+> `UnsupportedPayload` (LeetCode, Null Object) as Flyweight statics; readers `payload/read/`, writers `write.rs`, patchers `patch.rs`;
+> the contract suite `payload/contract.rs`, feature `test-fakes`); `ArtifactKind::payload(layout)` (`payload::standard` for the
+> generic kinds); `vks/visit.rs` `VarValueVisitor` (`EmitVisitor`, `LimitVisitor`, `SearchTextVisitor`); `serialize/`, `patch.rs`,
+> `parse/{fence,blocks,flags,frontmatter}.rs` deleted (`parse/` keeps `text`, `tokens`, `fm_lines`); guards
+> `crates/mda-core/tests/no_unguarded_write.rs` (the frontmatter opener only in `document/writer.rs`); protocol 3.0 (unreleased).
 > **Status (2026-12-02): W6 format of plan `refactoring-reformat` (MAC-38) — breaking**: own frontmatter keys are prefixed
 > (`Template_Extension`, `Template_FileName` (wire `outputFileName`, new model field), `AIAgentsIns_Provider|Model|Version|Target`,
 > `Command_Env`), the index flag is `MDArtifact_Index`; `language` left the frontmatter (the payload's fence carries it; D-60);
@@ -258,11 +268,11 @@ md-artifacts-cli/
 │   │       ├── registry.rs    # `ArtifactType` (wire enum), `info()` / `type_for_dir` over `KindRegistry`
 │   │       ├── kinds/         # THE artifact-type table (W5): ArtifactKind, KindDescriptor, DeliveryKind, one file per kind, KindRegistry
 │   │       ├── language.rs    # language alias / fence / extension tables
-│   │       ├── parse/         # frontmatter · code fence · ## blocks · vars · tokens · flags · fm_lines.rs (`lines`, `unquote`; W3a)
+│   │       ├── parse/         # shared text helpers only (W7): text.rs · tokens.rs (`TOKEN_PATTERN`) · fm_lines.rs (frontmatter block lines, `strip`, `body_range`, `key_of`)
+│   │       ├── document/      # THE document pipeline (W7): Document, mapper.rs (DocumentMapper), parser/ (DocumentParser, ScanState), writer.rs (DocumentWriter, `single_line`), guard.rs (RoundTripGuard), patcher.rs (Patcher), visitor.rs (DocumentVisitor), error.rs (SerializeError)
+│   │       ├── payload/       # THE payload formats (W7): role traits + PayloadFormat, one unit struct per format, read/ (fence, sections, flags scanner), write.rs, patch.rs, contract.rs (suite, `test-fakes`)
 │   │       │   └── text.rs    # JS string semantics (trim, line split) + decode
-│   │       ├── vks/           # {mod, control, yaml, value, emit}.rs — the vks codec (YAML only, read and emit; W7e)
-│   │       ├── serialize/     # THE .md emitter: mod.rs · payload.rs (flags; W7c; bare bodies deleted W3) · guard.rs (round-trip guard, from_parsed)
-│   │       ├── patch.rs       # surgical in-place edits
+│   │       ├── vks/           # {mod, control, yaml, value, emit, visit}.rs — the vks codec (YAML only, read and emit; W7e); visit.rs VarValueVisitor (W7)
 │   │       ├── render/        # token substitution + the directive engine (paths, each/end, join, limits)
 │   │       ├── names/         # THE name catalogue: types.rs (type / folder names), keys.rs (frontmatter disk keys), mod.rs (prefixes, `prop_key`) (W1; split W6)
 │   │       ├── properties/    # THE frontmatter keys (W6): PropertyKey (disk, wire, shape, read/write binding), PropertySchema, SharedProperties, CompositeSchema, per-kind schemas, UnionProperties (seam-only)
@@ -416,14 +426,19 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 |---|---|
 | Artifact types and their properties | `mda-core/src/kinds/` (`KindRegistry`; `registry.rs` the `ArtifactType` enum) |
 | Language tables | `mda-core/src/language.rs` |
-| `.md` parsing | `mda-core/src/parse/` |
+| `.md` parsing | `mda-core/src/document/parser/` (`DocumentParser`) + the kind's `PayloadReader` (`mda-core/src/payload/read/`) |
 | Frontmatter keys: disk name, wire field, shape, order, binding | `mda-core/src/properties/` (`PropertySchema` per kind via `ArtifactKind::props()`) |
-| `.md` emission, the single-line rule, payload layout (W7c) | `mda-core/src/serialize/` (key order from `properties/`) |
+| `.md` emission, the single-line rule, payload layout (W7c) | `mda-core/src/document/writer.rs` (`DocumentWriter`; key order from `properties/`) + the kind's `PayloadWriter` (`payload/write.rs`) |
+| The round-trip guard | `mda-core/src/document/guard.rs` (`RoundTripGuard`, inside `DocumentWriter::write`) |
+| Wire ⟷ domain (`ParsedArtifact` / `ArtifactModel` ⟷ `Document`) | `mda-core/src/document/mapper.rs` (`DocumentMapper`) |
+| Surgical in-place edits · their spans | `mda-core/src/document/patcher.rs` (`Patcher`) · the kind's `PayloadPatcher` (`payload/patch.rs`) |
+| Which payload format a note uses | `ArtifactKind::payload(layout)` (`kinds/`, `payload::standard`) |
 | `<VK-…>` token grammar | `mda-core/src/parse/tokens.rs` (`TOKEN_PATTERN`) |
-| The defaults fence info string (`yaml VKs`) | `mda-core/src/parse/fence.rs` (`DEFAULTS_INFO`) |
+| The defaults fence info string (`yaml VKs`) | `mda-core/src/payload/mod.rs` (`DEFAULTS_INFO`) |
+| The flag-region scanner | `mda-core/src/payload/read/flags.rs` (`scan_flags`) |
 | Token substitution, directives, expansion limits | `mda-core/src/render/` (tokenizes only through `TOKEN_PATTERN`) |
 | Joining a Command into one line (techniques, the refusal scanner) | `mda-core/src/render/join.rs` |
-| The vks codec | `mda-core/src/vks/` |
+| The vks codec · walks over a value (emit, limits, search text) | `mda-core/src/vks/` · `vks/visit.rs` (`VarValueVisitor`) |
 | `vks.*` codes | `mda-core/src/error.rs` (listed in `mda-ops` `ALL_CODES`) |
 | JS trim / line split / decoding | `mda-core/src/parse/text.rs` |
 | Slugs, file names, the vault stem rule | `mda-core/src/naming.rs` (`validate_stem`, `default_stem`) |

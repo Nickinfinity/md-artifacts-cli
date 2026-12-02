@@ -1,14 +1,14 @@
-//! Port of `parser-blocks.test.ts:15-429` (25 tests), through `parse_from_content(..).blocks`.
+//! Port of `parser-blocks.test.ts:15-429` (25 tests), through `DocumentParser::new().parse(..).blocks`.
 
+use mda_core::document::DocumentParser;
 use mda_core::model::{ParsedBlock, ParsedVar};
-use mda_core::parse::parse_from_content;
 
 fn j(lines: &[&str]) -> String {
     lines.join("\n")
 }
 
 fn blocks(content: &str) -> Vec<ParsedBlock> {
-    parse_from_content(content, "Snippets/x.md").blocks
+    DocumentParser::new().parse(content, "Snippets/x.md").blocks
 }
 
 fn vars(pairs: &[(&str, &str)]) -> Vec<ParsedVar> {

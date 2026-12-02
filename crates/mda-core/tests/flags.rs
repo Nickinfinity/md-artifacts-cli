@@ -1,7 +1,7 @@
 //! Ports `flags.service.test.ts:16-204`.
 mod common;
 
-use mda_core::parse::flags::{FlaggedRegion, extract_flagged_regions as x};
+use mda_core::payload::read::flags::{FlaggedRegion, extract_flagged_regions as x};
 
 fn r(name: &str, content: &str) -> FlaggedRegion {
     FlaggedRegion {
@@ -189,7 +189,7 @@ fn fuzz_no_panic() {
     }
 }
 
-// ── Drift guard: only parse/flags.rs spells the marker ──────────────────────
+// ── Drift guard: only payload/read/flags.rs spells the marker ──────────────────────
 
 /// Markers spelled in `src` once `//` comments are stripped.
 fn offenders(src: &str) -> Vec<&'static str> {
@@ -233,7 +233,7 @@ fn only_flags_rs_spells_marker() {
     assert!(!files.is_empty());
     let bad: Vec<_> = files
         .iter()
-        .filter(|p| !p.ends_with("parse/flags.rs"))
+        .filter(|p| !p.ends_with("payload/read/flags.rs"))
         .filter(|p| !offenders(&std::fs::read_to_string(p).unwrap()).is_empty())
         .collect();
     assert!(bad.is_empty(), "marker re-spelled in {bad:?}");

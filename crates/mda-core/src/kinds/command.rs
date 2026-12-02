@@ -41,4 +41,11 @@ impl ArtifactKind for CommandKind {
     fn props(&self) -> &'static dyn crate::properties::PropertySchema {
         &crate::properties::CommandProperties
     }
+
+    fn payload(
+        &self,
+        layout: crate::model::PayloadKind,
+    ) -> &'static dyn crate::payload::PayloadFormat {
+        crate::payload::standard(self.descriptor(), layout)
+    }
 }

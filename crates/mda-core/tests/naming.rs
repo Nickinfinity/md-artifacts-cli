@@ -2,22 +2,22 @@
 #![allow(clippy::unwrap_used)] // reason: test file
 
 mod common;
+use mda_core::document::DocumentParser;
 use mda_core::naming::{
     NameError as E, NameField as F, check_injection, default_stem, output_name, validate_name,
     validate_stem,
 };
-use mda_core::parse::parse_from_content;
 
 /// A synthesized Template at `Templates/<stem>.md`; `fm` = extra frontmatter lines.
 fn tpl(stem: &str, fm: &str) -> mda_core::model::ParsedArtifact {
-    parse_from_content(
+    DocumentParser::new().parse(
         &format!("---\nMDArtifact_Type: Template\n{fm}\n---\n```code\nx\n```\n"),
         &format!("Templates/{stem}.md"),
     )
 }
 
 fn agent(stem: &str, fm: &str) -> mda_core::model::ParsedArtifact {
-    parse_from_content(
+    DocumentParser::new().parse(
         &format!(
             "---\nMDArtifact_Type: AIAgentsInstructions\n{fm}\n---\n%%oa:start%%\nx\n%%oa:end%%\n"
         ),
@@ -46,7 +46,7 @@ fn template_basics() {
     assert_eq!(
         // The fence language names the extension (W6: no frontmatter `language`).
         name(
-            &parse_from_content(
+            &DocumentParser::new().parse(
                 "---\nMDArtifact_Type: Template\ntitle: script\n---\n```python\nx\n```\n",
                 "Templates/f.md"
             ),

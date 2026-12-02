@@ -2,9 +2,10 @@
 
 use std::path::Path;
 
+use mda_core::document::DocumentParser;
 use mda_core::hash::ContentHash;
 use mda_core::model::{ParsedArtifact, PayloadKind};
-use mda_core::parse::{decode, has_code_fence, parse_from_content};
+use mda_core::parse::decode;
 use mda_core::registry::ArtifactType;
 
 use super::paths::{artifact_path, generic_path, no_dot_below_root};
@@ -41,7 +42,7 @@ pub(crate) fn refuse_no_payload(
         && fm.index != Some(true)
         && a.layout.payload == PayloadKind::Fence
         && a.blocks.is_empty()
-        && !has_code_fence(content)
+        && !DocumentParser::new().has_code_fence(content)
     {
         return Err(OpError::new(error::ARTIFACT_NO_PAYLOAD).with("path", path));
     }
@@ -53,7 +54,7 @@ pub(crate) fn refuse_no_payload(
 pub(crate) fn load_at(cx: &ExecutionContext<'_>, r: &Resolved) -> Result<ReadResponse, OpError> {
     let bytes = read_at(cx, r)?;
     let content = decode(&bytes);
-    let artifact = parse_from_content(&content, &r.virt);
+    let artifact = DocumentParser::new().parse(&content, &r.virt);
     refuse_no_payload(&artifact, &content, &r.virt)?;
     Ok(ReadResponse {
         artifact,

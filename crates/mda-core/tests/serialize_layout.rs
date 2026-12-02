@@ -1,23 +1,28 @@
-//! W7c (spec §7.6): `serialize(from_parsed(parse(f)))` writes `f` back byte for byte when `f` is in
+//! W7c (spec §7.6): `serialize(DocumentMapper.model_of(parse(f)))` writes `f` back byte for byte when `f` is in
 //! the canonical layout — flags with their names, notes and `***` chrome, bare bodies, `paths` —
 //! and anything the format cannot carry is refused by the guard, never written lossy.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)] // reason: assertion helpers outside #[test] fns; a panic is the failure signal
 
+use mda_core::document::DocumentParser;
+use mda_core::document::{DocumentMapper, DocumentWriter, SerializeError};
 use mda_core::error::FieldReason;
 use mda_core::model::{ArtifactModel, PayloadKind};
-use mda_core::parse::parse_from_content;
-use mda_core::serialize::{SerializeError, from_parsed, serialize};
 use serde_json::{Value, json};
 
 const MAX: usize = 1 << 20;
 
 fn round_trip(src: &str, path: &str) -> String {
-    serialize(&from_parsed(&parse_from_content(src, path)), MAX).unwrap()
+    DocumentWriter::new()
+        .write(
+            &DocumentMapper.model_of(&DocumentParser::new().parse(src, path)),
+            MAX,
+        )
+        .unwrap()
 }
 
 fn refused(v: Value) -> (String, FieldReason) {
     let m: ArtifactModel = serde_json::from_value(v).unwrap();
-    match serialize(&m, MAX) {
+    match DocumentWriter::new().write(&m, MAX) {
         Err(SerializeError::Field { field, reason }) => (field, reason),
         other => panic!("expected Field, got {other:?}"),
     }
@@ -61,7 +66,7 @@ fn flagged_file_round_trips_byte_for_byte() {
 
 #[test]
 fn read_reports_the_layout() {
-    let p = parse_from_content(FLAGGED, "AIPrompts/r.md");
+    let p = DocumentParser::new().parse(FLAGGED, "AIPrompts/r.md");
     assert_eq!(p.layout.payload, PayloadKind::Flags);
     assert_eq!(
         p.layout.regions[0].notes,
@@ -101,7 +106,7 @@ VK-area: src
 #[test]
 fn named_regions_and_notes_between_them_round_trip() {
     assert_eq!(round_trip(MULTI, "AIPrompts/m.md"), MULTI);
-    let p = parse_from_content(MULTI, "AIPrompts/m.md");
+    let p = DocumentParser::new().parse(MULTI, "AIPrompts/m.md");
     assert_eq!(p.blocks[1].heading, "Plan");
     assert_eq!(p.layout.regions[1].notes, "Between the regions.");
     assert!(!p.layout.regions[1].rule);
@@ -145,7 +150,7 @@ Run me to scaffold every agent.
 2. [Codex](codex/AGENTS.md)
 ";
     assert_eq!(round_trip(src, "AIAgentsInstructions/i.md"), src);
-    let m = from_parsed(&parse_from_content(src, "AIAgentsInstructions/i.md"));
+    let m = DocumentMapper.model_of(&DocumentParser::new().parse(src, "AIAgentsInstructions/i.md"));
     assert_eq!(m.paths, ["agents", "docs/agents"]);
     assert_eq!(m.layout.payload, PayloadKind::Index);
 }
@@ -156,7 +161,7 @@ fn a_client_model_without_regions_gets_default_ones() {
         "layout":{"payload":"flags"},"blocks":[{"code":"# Hi"}]}))
     .unwrap();
     assert_eq!(
-        serialize(&m, MAX).unwrap(),
+        DocumentWriter::new().write(&m, MAX).unwrap(),
         "---\nMDArtifact_Type: AIPrompt\n---\n\n%%oa:start%%\n# Hi\n%%oa:end%%\n"
     );
 }

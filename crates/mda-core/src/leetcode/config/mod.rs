@@ -6,8 +6,8 @@ mod extract;
 #[cfg(test)]
 mod tests;
 
+use crate::parse::fm_lines::{body_range, frontmatter_end};
 use crate::parse::text::js_trim;
-use crate::parse::{body_range, frontmatter_end};
 use crate::properties::{LeetCodeProperties, PropertyKey};
 
 #[cfg(test)]
