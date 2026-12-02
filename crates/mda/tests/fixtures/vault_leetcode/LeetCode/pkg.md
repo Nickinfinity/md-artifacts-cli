@@ -1,5 +1,5 @@
 ---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 leetcodeType: package
 title: LRU Cache
 difficulty: medium

@@ -24,7 +24,7 @@ pub enum DeliveryKind {
 }
 
 /// One kind's static data. Serializes to exactly today's `initialize.types` row (field order is
-/// wire bytes); `kind` and `prefix` stay off the wire until the W5 format commit. Pattern: Value
+/// wire bytes); `kind` and `prefix` are the last two fields (W5 format). Pattern: Value
 /// Object.
 ///
 /// # Examples
@@ -49,9 +49,7 @@ pub struct KindDescriptor {
     #[serde(skip_serializing_if = "Format::is_default")]
     pub format: Format,
     /// How artifacts of this kind are delivered.
-    #[serde(skip)]
     pub kind: DeliveryKind,
     /// The property-key prefix (`<Prefix>_<Property>`).
-    #[serde(skip)]
     pub prefix: &'static str,
 }

@@ -2,7 +2,7 @@
 vault = "vault"
 workspace = "workspace"
 params = { path = "Templates/index.md", workspaceRoot = "$WORKSPACE", steps = [
-  { relPath = "../AIAgentsConf/reviewer.md", destDir = "" },
+  { relPath = "../AIAgentsInstructions/reviewer.md", destDir = "" },
   { relPath = "sub/snip.md", destDir = "" },
   { relPath = "sub/nested-index.md", destDir = "" },
   { relPath = "missing.md", destDir = "" },
@@ -11,7 +11,7 @@ params = { path = "Templates/index.md", workspaceRoot = "$WORKSPACE", steps = [
   { relPath = "edit.md", destDir = "", fileName = "CON.txt" },
 ] }
 expect = { results = [
-  { relPath = "../AIAgentsConf/reviewer.md", status = "skipped", code = "path.parent_segment", params = { path = "../AIAgentsConf/reviewer.md" } },
+  { relPath = "../AIAgentsInstructions/reviewer.md", status = "skipped", code = "path.parent_segment", params = { path = "../AIAgentsInstructions/reviewer.md" } },
   { relPath = "sub/snip.md", status = "skipped", code = "artifact.not_whole_file", params = { type = "Snippet" } },
   { relPath = "sub/nested-index.md", status = "skipped", code = "artifact.is_index", params = {} },
   { relPath = "missing.md", status = "skipped", code = "path.not_found", params = { path = "Templates/missing.md" } },

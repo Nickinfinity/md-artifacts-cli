@@ -9,14 +9,14 @@
 
 const LITERALS: &[&str] = &[
     "Snippet",
-    "AIAgentsConfig",
+    "AIAgentsInstructions",
     "Command",
     "Template",
     "Variables",
     "AIPrompt",
     "LeetCode",
+    // `AIAgentsInstructions` is both the type and the folder name (listed once above)
     "Snippets",
-    "AIAgentsConf",
     "Commands",
     "Templates",
     "AIPrompts",

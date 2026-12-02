@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/blank.md", "expectedHash" = "0f73bf522876dd2005835327567c881a162f7c8b7fbc9ed0fab5e0a50aff57f0", "name" = "VK-new", "value" = "x" }
-expect = { "path" = "Variables/blank.md", "hash" = "2ea455d5a2048e91ad80b09c28d7c86ee21a539aee5802645994141eb172cc53" }
-expect_files = { "Variables/blank.md" = "---\nartifactType: Variables\ntitle: Blank\n---\n\n```yaml VKs\nVK-new: x\n```\n" }
+params = { "path" = "Variables/blank.md", "expectedHash" = "61851f6824ceb7d4fc180e74c74b2d2b18ea4ddd4944e99d4801b355c5f3bf54", "name" = "VK-new", "value" = "x" }
+expect = { "path" = "Variables/blank.md", "hash" = "e170f6bb482024494bdc0532d540633540f9798ffade9b651d627f48b0c13335" }
+expect_files = { "Variables/blank.md" = "---\nMDArtifact_Type: Variables\ntitle: Blank\n---\n\n```yaml VKs\nVK-new: x\n```\n" }

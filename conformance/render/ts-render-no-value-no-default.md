@@ -1,5 +1,5 @@
 ---
-artifactType: Snippet
+MDArtifact_Type: Snippet
 title: ts-render-no-value-no-default
 ---
 

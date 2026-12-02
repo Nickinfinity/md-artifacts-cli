@@ -88,7 +88,7 @@ fn apply(fm: &mut Frontmatter, key: &str, raw: &str) {
     let text = || Some(raw.to_owned());
     match key {
         // Exact match only: `snippet` (wrong case) falls back to the directory type.
-        names::KEY_ARTIFACT_TYPE => {
+        names::KEY_TYPE => {
             if let Some(t) = ArtifactType::from_name(raw) {
                 fm.artifact_type = t;
             }

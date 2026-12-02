@@ -72,7 +72,7 @@ fn apply_scalar(fm: &mut Fm, key: &str, val: &str) {
 }
 
 /// TS `parseFrontmatter`: scan the top level, dispatching the block keys; unknown keys (the
-/// `artifactType` discriminator included) are not read.
+/// `MDArtifact_Type` discriminator included) are not read.
 pub(crate) fn parse_frontmatter(raw: &str) -> Fm {
     let mut fm = Fm::default();
     let lines: Vec<&str> = js_lines(raw).collect();
@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn near_miss_unknown_and_indented_keys_are_not_read() {
-        let fm = parse_frontmatter("titel: x\n  title: y\nartifactType: LeetCode\n__proto__: z");
+        let fm = parse_frontmatter("titel: x\n  title: y\nMDArtifact_Type: LeetCode\n__proto__: z");
         assert_eq!(fm, Fm::default());
     }
 }

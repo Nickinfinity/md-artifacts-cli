@@ -1,5 +1,5 @@
 ---
-artifactType: Command
+MDArtifact_Type: Command
 title: Deploy Command
 description: Deploy to a named environment and region.
 language: bash

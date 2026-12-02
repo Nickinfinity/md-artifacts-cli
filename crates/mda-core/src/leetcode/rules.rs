@@ -24,7 +24,7 @@ fn rule(code: &'static str, params: &[(&str, String)]) -> Warning {
 /// # Examples
 ///
 /// ```
-/// let w = mda_core::leetcode::frontmatter_rules("---\ntitle: X\nartifactType: LeetCode\n---\n");
+/// let w = mda_core::leetcode::frontmatter_rules("---\ntitle: X\nMDArtifact_Type: LeetCode\n---\n");
 /// assert_eq!(w[0].code, "leetcode.rule.key_order");
 /// assert!(mda_core::leetcode::frontmatter_rules("").is_empty());
 /// ```
@@ -63,7 +63,7 @@ mod tests {
     #[test]
     fn clean_exercise_has_no_violation() {
         assert!(
-            codes("---\nartifactType: LeetCode\nleetcodeType: function\ntitle: X\n---\nBody")
+            codes("---\nMDArtifact_Type: LeetCode\nleetcodeType: function\ntitle: X\n---\nBody")
                 .is_empty()
         );
         assert!(codes("").is_empty());
@@ -77,27 +77,27 @@ mod tests {
 
     #[test]
     fn rule2_key_order_with_params() {
-        let r = rules("---\ntitle: X\nartifactType: LeetCode\n---\n");
+        let r = rules("---\ntitle: X\nMDArtifact_Type: LeetCode\n---\n");
         assert_eq!(
             r,
             vec![(
                 "leetcode.rule.key_order",
-                vec![p("before", "title"), p("key", "artifactType")]
+                vec![p("before", "title"), p("key", "MDArtifact_Type")]
             )]
         );
     }
 
     #[test]
     fn rule3_discriminator_found() {
-        let r = rules("---\nartifactType: recipe\n---\n");
+        let r = rules("---\nMDArtifact_Type: recipe\n---\n");
         assert_eq!(
             r,
             vec![("leetcode.rule.discriminator", vec![p("found", "recipe")])]
         );
         assert!(codes("---\ntitle: X\n---\n").is_empty());
-        let q = rules("---\nartifactType: \"LeetCode\"\n---\n");
+        let q = rules("---\nMDArtifact_Type: \"LeetCode\"\n---\n");
         assert_eq!(q[0].1, vec![p("found", "\"LeetCode\"")]);
-        let long = format!("---\nartifactType: {}\n---\n", "x".repeat(900));
+        let long = format!("---\nMDArtifact_Type: {}\n---\n", "x".repeat(900));
         assert_eq!(
             frontmatter_rules(&long)[0].params["found"].chars().count(),
             200
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn every_rule_is_reported_in_order_not_first_only() {
-        let src = "---\ntitle: X\nartifactType: recipe\n---\n";
+        let src = "---\ntitle: X\nMDArtifact_Type: recipe\n---\n";
         assert_eq!(
             codes(src),
             ["leetcode.rule.key_order", "leetcode.rule.discriminator"]
@@ -116,7 +116,7 @@ mod tests {
     #[test]
     fn bom_decoded_text_and_crlf() {
         let t = crate::parse::decode(
-            b"\xEF\xBB\xBF---\r\ntitle: X\r\nartifactType: LeetCode\r\n---\r\n",
+            b"\xEF\xBB\xBF---\r\ntitle: X\r\nMDArtifact_Type: LeetCode\r\n---\r\n",
         );
         assert_eq!(codes(&t), ["leetcode.rule.key_order"]);
     }
@@ -124,7 +124,7 @@ mod tests {
     #[test]
     fn rules_do_not_read_the_body() {
         assert!(
-            codes("---\nartifactType: LeetCode\n---\n```yaml leetcode\nfunction: f\n```\n")
+            codes("---\nMDArtifact_Type: LeetCode\n---\n```yaml leetcode\nfunction: f\n```\n")
                 .is_empty()
         );
     }

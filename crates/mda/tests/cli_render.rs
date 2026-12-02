@@ -140,7 +140,7 @@ fn prefill_file_builds_target_model() {
             "--source",
             "file",
             "--type",
-            "AIAgentsConfig",
+            "AIAgentsInstructions",
             "--text-file",
             f.to_str().unwrap(),
             "--file-name",

@@ -9,7 +9,7 @@ use mda_ops::validate::{ValidateRequest, ValidateResponse, validate};
 use mda_ops::{OpError, Root, testing::Fixture};
 
 const MARKER: &str = "SECRET-MARKER-5512";
-const FM: &str = "---\nartifactType: Variables\ntitle: T\n---\n";
+const FM: &str = "---\nMDArtifact_Type: Variables\ntitle: T\n---\n";
 
 fn vault(name: &str) -> (PathBuf, Fixture) {
     let d = std::env::temp_dir().join(format!("mda-validate-{}-{name}", std::process::id()));
@@ -166,7 +166,7 @@ fn old_format_shapes_raise_no_detector_issue() {
     .unwrap();
     fs::write(
         d.join("vault/Snippets/u.md"),
-        "---\nartifactType: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml\nVK-a: x\n```\n",
+        "---\nMDArtifact_Type: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml\nVK-a: x\n```\n",
     )
     .unwrap();
     fs::write(

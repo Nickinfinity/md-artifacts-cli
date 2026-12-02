@@ -12,7 +12,7 @@ relativePath = "hello.md"
 code = "echo <VK-greeting> <VK-name>"
 vars = [{ name = "VK-greeting", defaultValue = "marker-7f3a" }]
 blocks = []
-hash = "ec08b1ff85244ca852728e7bf761ccb8cfcaf796abd9ddfef6e5f8aef5082c1e"
+hash = "f76a5ce51104b82cb39ebdc5a5d85c5af7045066589bb77d641caf75db9937fa"
 [expect.frontmatter]
 artifactType = "Snippet"
 title = "Hello"

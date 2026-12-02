@@ -34,7 +34,7 @@ pub enum IndexCmd {
     },
     /// Scaffold one sibling artifact per path plus an index linking them.
     Create {
-        /// The whole-file type, exact spelling (`Template`, `AIAgentsConfig`).
+        /// The whole-file type, exact spelling (`Template`, `AIAgentsInstructions`).
         #[arg(long = "type")]
         artifact_type: String,
         /// The vault folder to create in, under the type directory.

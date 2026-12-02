@@ -1,6 +1,6 @@
 ---
 title: Misordered
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 tags: [x]
 difficulty: medium
 leetcodeType: function

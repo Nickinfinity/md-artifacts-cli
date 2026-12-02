@@ -159,7 +159,7 @@ fn split_project(project: Option<project::ProjectSections>) -> ProjectFields {
 mod tests {
     use super::parse;
 
-    const LF: &str = "---\nartifactType: LeetCode\nleetcodeType: function\ntitle: T\n---\n\nLine one.\nLine two.\n\n```yaml leetcode\nfunction: f\nparams:\n  - name: a\n    type: int\nreturns: int\n```\n\n## Tests\n```json\n[\n  { \"input\": { \"a\": 1 }, \"expected\": 2 }\n]\n```\n\n# Setup\n\n## Python\n```python\ndef f(a):\n    pass\n```\n\n# Solutions\n\n## Python\n### Mine\n```python\ndef f(a):\n    return a\n```\n";
+    const LF: &str = "---\nMDArtifact_Type: LeetCode\nleetcodeType: function\ntitle: T\n---\n\nLine one.\nLine two.\n\n```yaml leetcode\nfunction: f\nparams:\n  - name: a\n    type: int\nreturns: int\n```\n\n## Tests\n```json\n[\n  { \"input\": { \"a\": 1 }, \"expected\": 2 }\n]\n```\n\n# Setup\n\n## Python\n```python\ndef f(a):\n    pass\n```\n\n# Solutions\n\n## Python\n### Mine\n```python\ndef f(a):\n    return a\n```\n";
 
     #[test]
     fn crlf_parses_like_lf() {

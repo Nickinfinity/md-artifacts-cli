@@ -11,15 +11,17 @@ use mda_core::parse::parse_from_content;
 /// A synthesized Template at `Templates/<stem>.md`; `fm` = extra frontmatter lines.
 fn tpl(stem: &str, fm: &str) -> mda_core::model::ParsedArtifact {
     parse_from_content(
-        &format!("---\nartifactType: Template\n{fm}\n---\n```code\nx\n```\n"),
+        &format!("---\nMDArtifact_Type: Template\n{fm}\n---\n```code\nx\n```\n"),
         &format!("Templates/{stem}.md"),
     )
 }
 
 fn agent(stem: &str, fm: &str) -> mda_core::model::ParsedArtifact {
     parse_from_content(
-        &format!("---\nartifactType: AIAgentsConfig\n{fm}\n---\n%%oa:start%%\nx\n%%oa:end%%\n"),
-        &format!("AIAgentsConf/{stem}.md"),
+        &format!(
+            "---\nMDArtifact_Type: AIAgentsInstructions\n{fm}\n---\n%%oa:start%%\nx\n%%oa:end%%\n"
+        ),
+        &format!("AIAgentsInstructions/{stem}.md"),
     )
 }
 

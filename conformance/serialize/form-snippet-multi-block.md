@@ -1,5 +1,5 @@
 ---
-artifactType: Snippet
+MDArtifact_Type: Snippet
 title: API URLs
 description: Development and production API base URLs.
 tags:

@@ -18,9 +18,9 @@ fn clean_function_has_empty_warnings_and_no_project_fields() {
 fn project_parse_runs_only_for_multi_file_types() {
     // `packges:` is within two edits of a known key: W23 for a package, silent for a function.
     let body = "\n```yaml leetcode\npackges: x\n```\n";
-    let f = format!("---\nartifactType: LeetCode\n---\n{body}");
+    let f = format!("---\nMDArtifact_Type: LeetCode\n---\n{body}");
     assert!(codes(&f).is_empty());
-    let p = format!("---\nartifactType: LeetCode\nleetcodeType: package\n---\n{body}");
+    let p = format!("---\nMDArtifact_Type: LeetCode\nleetcodeType: package\n---\n{body}");
     assert_eq!(codes(&p), ["leetcode.config.unknown_key"]);
     let e = parse(&p);
     assert_eq!(e.leetcode_type, LeetcodeType::Package);

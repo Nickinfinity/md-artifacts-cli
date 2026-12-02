@@ -3,4 +3,4 @@ vault = "vault_loc_a"
 workspace = "vault_loc_b"
 params = { type = "Snippet", vault = "$WORKSPACE", dir = "Lib" }
 expect = { location = { vault = "$WORKSPACE", dir = "Lib" } }
-expect_files = { "Snippets/a.md" = "---\nartifactType: Snippet\ntitle: A\n---\n\n```bash\necho a\n```\n" }
+expect_files = { "Snippets/a.md" = "---\nMDArtifact_Type: Snippet\ntitle: A\n---\n\n```bash\necho a\n```\n" }

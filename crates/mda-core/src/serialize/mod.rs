@@ -24,10 +24,10 @@ use crate::vks::{self, VksValue};
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::serialize::FRONTMATTER_KEY_ORDER[0], "artifactType");
+/// assert_eq!(mda_core::serialize::FRONTMATTER_KEY_ORDER[0], "MDArtifact_Type");
 /// ```
 pub const FRONTMATTER_KEY_ORDER: [&str; 11] = [
-    names::KEY_ARTIFACT_TYPE,
+    names::KEY_TYPE,
     names::KEY_TITLE,
     names::KEY_DESCRIPTION,
     names::KEY_LANGUAGE,
@@ -96,7 +96,7 @@ pub enum SerializeError {
 /// ```
 /// use mda_core::{model::ArtifactModel, serialize::serialize};
 /// let m: ArtifactModel = serde_json::from_str(r#"{"artifactType":"Snippet"}"#).unwrap();
-/// assert!(serialize(&m, 1 << 20).unwrap().starts_with("---\nartifactType: Snippet\n"));
+/// assert!(serialize(&m, 1 << 20).unwrap().starts_with("---\nMDArtifact_Type: Snippet\n"));
 /// ```
 pub fn serialize(model: &ArtifactModel, max_bytes: usize) -> Result<String, SerializeError> {
     for b in &model.blocks {
@@ -186,11 +186,7 @@ fn emit(m: &ArtifactModel) -> Result<String, SerializeError> {
 /// omitted, strings go through [`single_line`]. Lists are YAML block lists (Obsidian style), items
 /// emitted raw: the guard refuses any that do not survive the re-parse.
 fn frontmatter(m: &ArtifactModel, lang: &str) -> String {
-    let mut out = format!(
-        "---\n{}: {}\n",
-        names::KEY_ARTIFACT_TYPE,
-        m.artifact_type.as_str()
-    );
+    let mut out = format!("---\n{}: {}\n", names::KEY_TYPE, m.artifact_type.as_str());
     for key in FRONTMATTER_KEY_ORDER.iter().skip(1) {
         let value = match *key {
             names::KEY_TAGS => String::new(), // a list, emitted last below

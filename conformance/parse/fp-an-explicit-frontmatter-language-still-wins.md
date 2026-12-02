@@ -1,5 +1,5 @@
 ---
-artifactType: AIAgentsConfig
+MDArtifact_Type: AIAgentsInstructions
 language: yaml
 ---
 %%oa:start%%

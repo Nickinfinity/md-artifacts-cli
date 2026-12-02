@@ -147,7 +147,7 @@ fn select_creates_only_default_dirs() {
     let (v, cfg) = (bare("cd-v"), tmp("cd-cfg"));
     let ctx = Fixture::new(None).with_config_dir(cfg);
     ctx.with(|cx| select(cx, sel(&v))).unwrap();
-    for d in ["Snippets", "AIAgentsConf", "AIPrompts"] {
+    for d in ["Snippets", "AIAgentsInstructions", "AIPrompts"] {
         assert!(v.join(d).is_dir(), "{d}");
     }
     assert!(!v.join("Commands").exists());

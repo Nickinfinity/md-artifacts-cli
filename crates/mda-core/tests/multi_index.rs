@@ -215,7 +215,10 @@ fn is_index_cases() {
         f
     };
     assert!(is_index(&fm(ArtifactType::Template, Some(true))));
-    assert!(is_index(&fm(ArtifactType::AIAgentsConfig, Some(true))));
+    assert!(is_index(&fm(
+        ArtifactType::AIAgentsInstructions,
+        Some(true)
+    )));
     assert!(!is_index(&fm(ArtifactType::Snippet, Some(true))));
     assert!(!is_index(&fm(ArtifactType::Command, Some(true))));
     assert!(!is_index(&fm(ArtifactType::Template, None)));

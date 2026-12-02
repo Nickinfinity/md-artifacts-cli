@@ -4,14 +4,14 @@ params = { path = "$VAULT" }
 [expect]
 path = "$VAULT"
 isObsidianVault = false
-missingDefaults = ["Snippet", "AIAgentsConfig", "AIPrompt"]
+missingDefaults = ["Snippet", "AIAgentsInstructions", "AIPrompt"]
 [[expect.dirs]]
 type = "Snippet"
 dir = "Snippets"
 state = "missing"
 [[expect.dirs]]
-type = "AIAgentsConfig"
-dir = "AIAgentsConf"
+type = "AIAgentsInstructions"
+dir = "AIAgentsInstructions"
 state = "missing"
 [[expect.dirs]]
 type = "Command"

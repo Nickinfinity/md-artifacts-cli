@@ -34,7 +34,7 @@ mod assemble;
 /// use mda_core::leetcode::{LeetCodeExercise, emit::assemble};
 /// let x = LeetCodeExercise { title: "Two Sum".into(), ..Default::default() };
 /// let out = assemble(&x, None).unwrap();
-/// assert!(out.starts_with("---\nartifactType: LeetCode\n"));
+/// assert!(out.starts_with("---\nMDArtifact_Type: LeetCode\n"));
 /// assert!(assemble(&LeetCodeExercise::default(), None).is_err()); // no title
 /// ```
 pub fn assemble(x: &LeetCodeExercise, layout: Option<&[Block]>) -> Result<String, Refused> {

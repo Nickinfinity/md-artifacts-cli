@@ -5,7 +5,7 @@
 use crate::kinds::{KindDescriptor, KindRegistry};
 use crate::names;
 
-/// The seven artifact types. Serialized as the exact frontmatter spelling (`artifactType: Snippet`).
+/// The seven artifact types. Serialized as the exact frontmatter spelling (`MDArtifact_Type: Snippet`).
 ///
 /// # Examples
 ///
@@ -17,7 +17,7 @@ use crate::names;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ArtifactType {
     Snippet,
-    AIAgentsConfig,
+    AIAgentsInstructions,
     Command,
     Template,
     Variables,
@@ -103,7 +103,7 @@ impl ArtifactType {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Snippet => names::TYPE_SNIPPET,
-            Self::AIAgentsConfig => names::TYPE_AI_AGENTS_CONFIG,
+            Self::AIAgentsInstructions => names::TYPE_AI_AGENTS_INSTRUCTIONS,
             Self::Command => names::TYPE_COMMAND,
             Self::Template => names::TYPE_TEMPLATE,
             Self::Variables => names::TYPE_VARIABLES,
@@ -116,7 +116,7 @@ impl ArtifactType {
     pub fn from_name(s: &str) -> Option<Self> {
         Some(match s {
             names::TYPE_SNIPPET => Self::Snippet,
-            names::TYPE_AI_AGENTS_CONFIG => Self::AIAgentsConfig,
+            names::TYPE_AI_AGENTS_INSTRUCTIONS => Self::AIAgentsInstructions,
             names::TYPE_COMMAND => Self::Command,
             names::TYPE_TEMPLATE => Self::Template,
             names::TYPE_VARIABLES => Self::Variables,

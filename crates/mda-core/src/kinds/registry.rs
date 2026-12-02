@@ -1,6 +1,6 @@
 //! `KindRegistry`: the one table of kinds.
 
-use crate::kinds::agents::AIAgentsKind;
+use crate::kinds::agents::AIAgentsInstructionsKind;
 use crate::kinds::command::CommandKind;
 use crate::kinds::leetcode::LeetCodeKind;
 use crate::kinds::prompt::AIPromptKind;
@@ -43,7 +43,7 @@ impl KindRegistry {
     pub fn of(t: ArtifactType) -> &'static dyn ArtifactKind {
         match t {
             ArtifactType::Snippet => &SnippetKind,
-            ArtifactType::AIAgentsConfig => &AIAgentsKind,
+            ArtifactType::AIAgentsInstructions => &AIAgentsInstructionsKind,
             ArtifactType::Command => &CommandKind,
             ArtifactType::Template => &TemplateKind,
             ArtifactType::Variables => &VariablesKind,
@@ -55,7 +55,7 @@ impl KindRegistry {
 
 static KINDS: [&'static dyn ArtifactKind; 7] = [
     &SnippetKind,
-    &AIAgentsKind,
+    &AIAgentsInstructionsKind,
     &CommandKind,
     &TemplateKind,
     &VariablesKind,
@@ -69,7 +69,7 @@ mod tests {
     use crate::names;
 
     /// `serde_json::to_string(&TYPES)` captured before T5.1 (wire bytes of `initialize.types`).
-    const GOLDEN: &str = r#"[{"type":"Snippet","dir":"Snippets","contexts":["editor"],"defaultEnabled":true,"writesFile":false,"multiBlock":true,"language":{"mode":"free","default":""}},{"type":"AIAgentsConfig","dir":"AIAgentsConf","contexts":["explorer"],"defaultEnabled":true,"writesFile":true,"outputNameKey":"target","multiBlock":true,"language":{"mode":"free","default":""}},{"type":"Command","dir":"Commands","contexts":["terminal"],"defaultEnabled":false,"writesFile":false,"multiBlock":true,"language":{"mode":"locked","default":"bash"}},{"type":"Template","dir":"Templates","contexts":["explorer"],"defaultEnabled":false,"writesFile":true,"outputNameKey":"extension","multiBlock":false,"language":{"mode":"free","default":""}},{"type":"Variables","dir":"Variables","contexts":["all"],"defaultEnabled":false,"writesFile":false,"multiBlock":true},{"type":"AIPrompt","dir":"AIPrompts","contexts":["editor","terminal"],"defaultEnabled":true,"writesFile":false,"multiBlock":true,"language":{"mode":"hidden","default":"markdown"}},{"type":"LeetCode","dir":"LeetCode","contexts":[],"defaultEnabled":false,"writesFile":false,"multiBlock":false,"format":"leetcode"}]"#;
+    const GOLDEN: &str = r#"[{"type":"Snippet","dir":"Snippets","contexts":["editor"],"defaultEnabled":true,"writesFile":false,"multiBlock":true,"language":{"mode":"free","default":""},"kind":"fragment","prefix":"Snippet"},{"type":"AIAgentsInstructions","dir":"AIAgentsInstructions","contexts":["explorer"],"defaultEnabled":true,"writesFile":true,"outputNameKey":"target","multiBlock":true,"language":{"mode":"free","default":""},"kind":"wholeFile","prefix":"AIAgentsIns"},{"type":"Command","dir":"Commands","contexts":["terminal"],"defaultEnabled":false,"writesFile":false,"multiBlock":true,"language":{"mode":"locked","default":"bash"},"kind":"fragment","prefix":"Command"},{"type":"Template","dir":"Templates","contexts":["explorer"],"defaultEnabled":false,"writesFile":true,"outputNameKey":"extension","multiBlock":false,"language":{"mode":"free","default":""},"kind":"wholeFile","prefix":"Template"},{"type":"Variables","dir":"Variables","contexts":["all"],"defaultEnabled":false,"writesFile":false,"multiBlock":true,"kind":"data","prefix":"Variables"},{"type":"AIPrompt","dir":"AIPrompts","contexts":["editor","terminal"],"defaultEnabled":true,"writesFile":false,"multiBlock":true,"language":{"mode":"hidden","default":"markdown"},"kind":"fragment","prefix":"AIPrompt"},{"type":"LeetCode","dir":"LeetCode","contexts":[],"defaultEnabled":false,"writesFile":false,"multiBlock":false,"format":"leetcode","kind":"none","prefix":"LeetCode"}]"#;
 
     #[test]
     fn descriptors_serialize_to_the_golden_rows() {
@@ -82,7 +82,7 @@ mod tests {
         // Exhaustive match: a new `ArtifactType` variant fails to compile here until it has a kind.
         let index = |t: ArtifactType| match t {
             ArtifactType::Snippet => 0,
-            ArtifactType::AIAgentsConfig => 1,
+            ArtifactType::AIAgentsInstructions => 1,
             ArtifactType::Command => 2,
             ArtifactType::Template => 3,
             ArtifactType::Variables => 4,
@@ -99,6 +99,21 @@ mod tests {
                 k.descriptor()
             ));
         }
+    }
+
+    #[test]
+    fn wire_value_is_the_type_name() {
+        // FT-01: the serde variant (wire value) and `as_str` (disk value) are one spelling.
+        for d in KindRegistry::descriptors() {
+            let t = d.artifact_type;
+            assert_eq!(serde_json::to_value(t).unwrap(), t.as_str());
+        }
+        assert_eq!(
+            KindRegistry::of(ArtifactType::AIAgentsInstructions)
+                .descriptor()
+                .dir,
+            names::DIR_AI_AGENTS_INSTRUCTIONS
+        );
     }
 
     #[test]

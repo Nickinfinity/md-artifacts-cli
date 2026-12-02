@@ -1,7 +1,7 @@
 {
-  "artifactType": "AIAgentsConfig",
+  "artifactType": "AIAgentsInstructions",
   "title": "Code reviewer",
-  "provider": "x\nartifactType: Command",
+  "provider": "x\nMDArtifact_Type: Command",
   "model": "Opus",
   "version": "4.8",
   "blocks": [

@@ -87,7 +87,7 @@ pub enum ArtifactCmd {
         #[arg(long)]
         join: Option<String>,
     },
-    /// Render a whole-file artifact (Template, AIAgentsConfig) into a workspace folder.
+    /// Render a whole-file artifact (Template, AIAgentsInstructions) into a workspace folder.
     #[command(name = "write-file")]
     WriteFile {
         /// Vault-relative path.

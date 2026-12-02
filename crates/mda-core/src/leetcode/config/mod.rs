@@ -6,6 +6,7 @@ mod extract;
 #[cfg(test)]
 mod tests;
 
+use crate::names;
 use crate::parse::text::js_trim;
 use crate::parse::{body_range, frontmatter_end};
 
@@ -32,7 +33,7 @@ pub(crate) const BODY_SET_KEYS: &[&str] = &[
 
 /// The keys that stay in frontmatter, in the canonical order a clean artifact writes them.
 pub(crate) const CANONICAL_ORDER: &[&str] = &[
-    "artifactType",
+    names::KEY_TYPE,
     "leetcodeType",
     "title",
     "difficulty",

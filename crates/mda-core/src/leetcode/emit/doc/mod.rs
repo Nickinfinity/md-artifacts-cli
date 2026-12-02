@@ -44,7 +44,7 @@ fn probe(
 /// ```
 /// use mda_core::leetcode::{LeetCodeExercise, emit::frontmatter};
 /// let x = LeetCodeExercise { title: "Two Sum".into(), ..Default::default() };
-/// assert!(frontmatter(&x).unwrap().starts_with("---\nartifactType: LeetCode\n"));
+/// assert!(frontmatter(&x).unwrap().starts_with("---\nMDArtifact_Type: LeetCode\n"));
 /// assert!(frontmatter(&LeetCodeExercise::default()).is_err());
 /// ```
 pub fn frontmatter(x: &LeetCodeExercise) -> Result<String, Why> {

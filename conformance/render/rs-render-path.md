@@ -1,5 +1,5 @@
 ---
-artifactType: Template
+MDArtifact_Type: Template
 title: rs-render-path
 language: js
 ---

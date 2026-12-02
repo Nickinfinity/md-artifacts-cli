@@ -1,5 +1,5 @@
 ---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 leetcodeType: function
 title: CRLF Case
 difficulty: easy

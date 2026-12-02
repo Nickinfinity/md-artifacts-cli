@@ -1,4 +1,4 @@
 ---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 title: a b
 ---

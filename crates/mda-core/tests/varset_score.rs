@@ -225,7 +225,7 @@ fn variable_names_rule() {
 #[test]
 fn select_block_matches_render_artifact() {
     let none = parse_from_content(
-        "---\nartifactType: Snippet\n---\n```sh\nx\n```\n",
+        "---\nMDArtifact_Type: Snippet\n---\n```sh\nx\n```\n",
         "Snippets/a.md",
     );
     assert!(matches!(
@@ -234,7 +234,7 @@ fn select_block_matches_render_artifact() {
     ));
     assert!(select_block(&none, None).is_ok());
     let two = parse_from_content(
-        "---\nartifactType: Snippet\n---\n## A\n```sh\na\n```\n## B\n```sh\nb\n```\n",
+        "---\nMDArtifact_Type: Snippet\n---\n## A\n```sh\na\n```\n## B\n```sh\nb\n```\n",
         "Snippets/a.md",
     );
     assert!(matches!(
@@ -247,7 +247,7 @@ fn select_block_matches_render_artifact() {
     ));
     assert_eq!(select_block(&two, Some(1)).unwrap().0.trim(), "b");
     let one = parse_from_content(
-        "---\nartifactType: Snippet\n---\n## A\n```sh\na\n```\n",
+        "---\nMDArtifact_Type: Snippet\n---\n## A\n```sh\na\n```\n",
         "Snippets/a.md",
     );
     assert_eq!(select_block(&one, None).unwrap().0.trim(), "a");

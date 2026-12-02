@@ -172,7 +172,7 @@ pub const ARTIFACT_UNSUPPORTED_TYPE: &str = "artifact.unsupported_type";
 /// A non-index, non-Variables note with neither a code fence nor `%%` flags: it has no payload and every
 /// op that loads it refuses it (spec §7, D-12, D-22). Param `path`.
 pub const ARTIFACT_NO_PAYLOAD: &str = "artifact.no_payload";
-/// A `.md` under `LeetCode/` without `artifactType: LeetCode` (a tree row's `error`, D-25). Param `path`.
+/// A `.md` under `LeetCode/` without `MDArtifact_Type: LeetCode` (a tree row's `error`, D-25). Param `path`.
 pub const LEETCODE_NOT_EXERCISE: &str = "leetcode.not_exercise";
 /// `types.move.apply`: a target file already exists; nothing is clobbered (spec §15). Param `path`
 /// (virtual).

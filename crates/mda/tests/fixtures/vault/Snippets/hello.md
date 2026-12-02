@@ -1,5 +1,5 @@
 ---
-artifactType: Snippet
+MDArtifact_Type: Snippet
 title: Hello
 description: Fixture snippet
 tags: [fixture]

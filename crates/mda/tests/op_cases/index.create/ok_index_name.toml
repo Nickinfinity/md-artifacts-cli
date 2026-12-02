@@ -4,9 +4,9 @@ params = { type = "Template", dir = "Templates/x", paths = ["index.ts"] }
 written = 2
 skipped = 0
 results = [
-  { relPath = "index.ts", status = "written", path = "Templates/x/index.md", hash = "09e26d7feb937460f5e3dccc9b1a83b38a2c07cdf444020e1babab83b781dbc4", warnings = [], containsEscape = false },
-  { relPath = "", status = "written", path = "Templates/x/index-2.md", hash = "ecd1ba8c6c9c1886fa137b1cd163e8b161c6e69b2c3bbe4c5b4775ab0f716b60", warnings = [], containsEscape = false },
+  { relPath = "index.ts", status = "written", path = "Templates/x/index.md", hash = "4f11145d0c00045eb290af3b6cf3c8e4047515671cc3bb7fb94a73fdfc61f358", warnings = [], containsEscape = false },
+  { relPath = "", status = "written", path = "Templates/x/index-2.md", hash = "415ad2d7d945f220226a074d746908b7daf1cfc602612bf4d63046adf5ec25a3", warnings = [], containsEscape = false },
 ]
 [expect_files]
-"Templates/x/index.md" = "---\nartifactType: Template\ntitle: index\nextension: ts\n---\n\n```\n```\n"
-"Templates/x/index-2.md" = "---\nartifactType: Template\ntitle: Index\nindex: true\n---\n\n1. [[index]]\n"
+"Templates/x/index.md" = "---\nMDArtifact_Type: Template\ntitle: index\nextension: ts\n---\n\n```\n```\n"
+"Templates/x/index-2.md" = "---\nMDArtifact_Type: Template\ntitle: Index\nindex: true\n---\n\n1. [[index]]\n"

@@ -24,12 +24,11 @@ fn vault(files: &[(&str, &str)]) -> (PathBuf, Fixture) {
 }
 
 const OLD: &str =
-    "---\nartifactType: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```vks\nVK-a: x\n```\n";
+    "---\nMDArtifact_Type: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```vks\nVK-a: x\n```\n";
 const UNTAGGED: &str =
-    "---\nartifactType: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml\nVK-a: x\n```\n";
-const TAGGED: &str = "---\nartifactType: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml VKs\nVK-a: x\n```\n";
-const COMPOSE: &str =
-    "---\nartifactType: Snippet\n---\n\n```yaml\nservices:\n  app:\n    image: <VK-image>\n```\n";
+    "---\nMDArtifact_Type: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml\nVK-a: x\n```\n";
+const TAGGED: &str = "---\nMDArtifact_Type: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml VKs\nVK-a: x\n```\n";
+const COMPOSE: &str = "---\nMDArtifact_Type: Snippet\n---\n\n```yaml\nservices:\n  app:\n    image: <VK-image>\n```\n";
 
 #[test]
 fn only_yaml_vks_supplies_defaults() {

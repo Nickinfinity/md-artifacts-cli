@@ -1,6 +1,6 @@
 ---
 type: snippet
-artifactType: snippet
+MDArtifact_Type: snippet
 ---
 
 ```bash

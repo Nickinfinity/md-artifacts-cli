@@ -1,5 +1,5 @@
 ---
-artifactType: Variables
+MDArtifact_Type: Variables
 title: Solo
 description: A single, heading-less variable set
 tags: [solo]

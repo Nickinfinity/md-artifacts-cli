@@ -298,7 +298,7 @@ fn artifact(blocks: usize) -> mda_core::model::ParsedArtifact {
             .collect(),
     };
     parse_from_content(
-        &format!("---\nartifactType: Snippet\n---\n{body}"),
+        &format!("---\nMDArtifact_Type: Snippet\n---\n{body}"),
         "Snippets/a.md",
     )
 }

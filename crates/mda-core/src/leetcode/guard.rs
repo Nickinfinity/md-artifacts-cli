@@ -179,7 +179,7 @@ mod tests {
     use super::*;
     use crate::leetcode::parse;
 
-    const BASE: &str = "---\nartifactType: LeetCode\ntitle: T\nstatus: attempted\n---\n\n# Solutions\n\n## Python\n```python\nx\n```\n";
+    const BASE: &str = "---\nMDArtifact_Type: LeetCode\ntitle: T\nstatus: attempted\n---\n\n# Solutions\n\n## Python\n```python\nx\n```\n";
     const META: &str = "<!-- meta: { \"solved_at\": \"s\", \"duration\": \"d\" } -->\n";
 
     fn want(status: LeetCodeStatus) -> OutcomeExpect {

@@ -7,7 +7,7 @@ relativePath = "structured.md"
 code = "VK-db:\n  zeta: z\n  alpha: a"
 blocks = []
 vars = [{ name = "VK-db", defaultValue = "", value = { zeta = "z", alpha = "a" } }]
-hash = "60c7e6b2ab3e63101d435cdb1b5020dfbcab59ac41da142cfdec679a36fa68ac"
+hash = "08337bfb01cd310c08109fd29d2302f47c075c6d6f24ecd5a321116b6f6dc417"
 [expect.frontmatter]
 artifactType = "Variables"
 title = "Structured"

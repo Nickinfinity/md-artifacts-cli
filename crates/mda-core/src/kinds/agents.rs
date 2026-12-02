@@ -1,24 +1,24 @@
-//! The `AIAgentsConfig` kind.
+//! The `AIAgentsInstructions` kind.
 
 use crate::kinds::{ArtifactKind, DeliveryKind, KindDescriptor};
 use crate::names;
 use crate::registry::{ArtifactType, Context, Format, Language, LanguageMode, OutputNameKey};
 
-/// The `AIAgentsConfig` artifact type's kind. Pattern: Flyweight (unit struct handed out as `&'static dyn
+/// The `AIAgentsInstructions` artifact type's kind. Pattern: Flyweight (unit struct handed out as `&'static dyn
 /// ArtifactKind`).
 ///
 /// # Examples
 ///
 /// ```
-/// use mda_core::kinds::{agents::AIAgentsKind, ArtifactKind};
-/// assert_eq!(AIAgentsKind.descriptor().dir, mda_core::names::DIR_AI_AGENTS_CONF);
+/// use mda_core::kinds::{agents::AIAgentsInstructionsKind, ArtifactKind};
+/// assert_eq!(AIAgentsInstructionsKind.descriptor().dir, mda_core::names::DIR_AI_AGENTS_INSTRUCTIONS);
 /// ```
 #[derive(Debug, Clone, Copy, Default)]
-pub struct AIAgentsKind;
+pub struct AIAgentsInstructionsKind;
 
 static DESCRIPTOR: KindDescriptor = KindDescriptor {
-    artifact_type: ArtifactType::AIAgentsConfig,
-    dir: names::DIR_AI_AGENTS_CONF,
+    artifact_type: ArtifactType::AIAgentsInstructions,
+    dir: names::DIR_AI_AGENTS_INSTRUCTIONS,
     contexts: &[Context::Explorer],
     default_enabled: true,
     writes_file: true,
@@ -33,7 +33,7 @@ static DESCRIPTOR: KindDescriptor = KindDescriptor {
     prefix: names::AI_AGENTS_INS_PREFIX,
 };
 
-impl ArtifactKind for AIAgentsKind {
+impl ArtifactKind for AIAgentsInstructionsKind {
     fn descriptor(&self) -> &'static KindDescriptor {
         &DESCRIPTOR
     }

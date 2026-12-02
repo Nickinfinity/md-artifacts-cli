@@ -8,7 +8,7 @@ relativePath = "s.md"
 code = "echo s"
 vars = []
 blocks = []
-hash = "96e881348a1f67717a23559e37fd8083d6d7be15e964bb14a371967906d9059e"
+hash = "24154b87cc899967b04f4720cdba356983cfea879d88adff79417dd83ba6bff1"
 [expect.frontmatter]
 artifactType = "Snippet"
 title = "S"

@@ -48,7 +48,7 @@ fn snippet_minimal_is_byte_exact() {
         out,
         j(&[
             "---",
-            "artifactType: Snippet",
+            "MDArtifact_Type: Snippet",
             "title: Minimal Snippet",
             "description: Smallest valid snippet.",
             "language: javascript",
@@ -73,7 +73,7 @@ fn snippet_plain_text_omits_language_and_emits_a_bare_fence() {
         out,
         j(&[
             "---",
-            "artifactType: Snippet",
+            "MDArtifact_Type: Snippet",
             "title: Plain Text Snippet",
             "description: Plain text with no language field and a bare code fence.",
             "---",
@@ -100,7 +100,7 @@ fn quoted_default_emits_tags_and_a_vars_fence() {
         "{}\n```yaml VKs\n{}```\n",
         j(&[
             "---",
-            "artifactType: Snippet",
+            "MDArtifact_Type: Snippet",
             "title: Quoted Default Snippet",
             "description: Tests verbatim default preservation with quoted strings.",
             "language: javascript",
@@ -130,7 +130,7 @@ fn command_locked_language_is_bash_regardless_of_the_block() {
         "{}\n```yaml VKs\n{}```\n",
         j(&[
             "---",
-            "artifactType: Command",
+            "MDArtifact_Type: Command",
             "title: Deploy Command",
             "description: Deploy to a named environment and region.",
             "language: bash",
@@ -160,7 +160,7 @@ fn multi_block_has_no_top_level_language_or_fence() {
            "code":"const baseUrl = 'https://api.<VK-DOMAIN>';","vars":[{"name":"VK-DOMAIN","value":"example.com"}]}]}));
     let head = j(&[
         "---",
-        "artifactType: Snippet",
+        "MDArtifact_Type: Snippet",
         "title: API URLs",
         "description: Development and production API base URLs.",
         "tags:",
@@ -203,7 +203,7 @@ fn key_order_is_pinned() {
     assert_eq!(
         FRONTMATTER_KEY_ORDER,
         [
-            "artifactType",
+            "MDArtifact_Type",
             "title",
             "description",
             "language",
@@ -220,12 +220,12 @@ fn key_order_is_pinned() {
 
 // ── Group B ──────────────────────────────────────────────────────────────────
 
-const MINIMAL: &str = "---\nartifactType: Snippet\ntitle: Minimal Snippet\ndescription: Smallest valid snippet.\nlanguage: javascript\n---\n<!-- c -->\n\n```javascript\nconsole.log('hello');\n```\n";
-const QUOTED: &str = "---\nartifactType: Snippet\ntitle: Q\nlanguage: javascript\ntags: [ui, state]\n---\n\n```javascript\nelement.className = <VK-x>;\n```\n\nvars:\n```yaml VKs\nVK-x: '\"active\"'\n```\n";
-const PLAIN: &str = "---\nartifactType: Snippet\ntitle: P\n---\n\n```\nSome plain text content.\nNo language highlight.\n```\n";
-const COMMAND: &str = "---\nartifactType: Command\ntitle: Deploy Command\ntags: [deploy]\n---\n\n```\n./deploy.sh <VK-env> <VK-region>\n```\n\nvars:\n```yaml VKs\nVK-env: staging\nVK-region: us-east-1\n```\n";
-const MULTI: &str = "---\nartifactType: Snippet\ntitle: API URLs\ntags: [api, urls]\n---\n\n## Development\nLocal development server URL.\n\n```javascript\nconst baseUrl = 'http://localhost:<VK-PORT>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-PORT: 3000\n```\n\n## Production\nProduction API base URL.\n\n```javascript\nconst baseUrl = 'https://api.<VK-DOMAIN>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-DOMAIN: example.com\n```\n";
-const ORPHAN: &str = "---\nartifactType: Snippet\ntitle: O\nlanguage: javascript\n---\n\n```javascript\nconsole.log('no tokens here');\n```\n\nvars:\n```yaml VKs\nVK-extra: hello\n```\n";
+const MINIMAL: &str = "---\nMDArtifact_Type: Snippet\ntitle: Minimal Snippet\ndescription: Smallest valid snippet.\nlanguage: javascript\n---\n<!-- c -->\n\n```javascript\nconsole.log('hello');\n```\n";
+const QUOTED: &str = "---\nMDArtifact_Type: Snippet\ntitle: Q\nlanguage: javascript\ntags: [ui, state]\n---\n\n```javascript\nelement.className = <VK-x>;\n```\n\nvars:\n```yaml VKs\nVK-x: '\"active\"'\n```\n";
+const PLAIN: &str = "---\nMDArtifact_Type: Snippet\ntitle: P\n---\n\n```\nSome plain text content.\nNo language highlight.\n```\n";
+const COMMAND: &str = "---\nMDArtifact_Type: Command\ntitle: Deploy Command\ntags: [deploy]\n---\n\n```\n./deploy.sh <VK-env> <VK-region>\n```\n\nvars:\n```yaml VKs\nVK-env: staging\nVK-region: us-east-1\n```\n";
+const MULTI: &str = "---\nMDArtifact_Type: Snippet\ntitle: API URLs\ntags: [api, urls]\n---\n\n## Development\nLocal development server URL.\n\n```javascript\nconst baseUrl = 'http://localhost:<VK-PORT>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-PORT: 3000\n```\n\n## Production\nProduction API base URL.\n\n```javascript\nconst baseUrl = 'https://api.<VK-DOMAIN>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-DOMAIN: example.com\n```\n";
+const ORPHAN: &str = "---\nMDArtifact_Type: Snippet\ntitle: O\nlanguage: javascript\n---\n\n```javascript\nconsole.log('no tokens here');\n```\n\nvars:\n```yaml VKs\nVK-extra: hello\n```\n";
 
 fn round_trip(src: &str, path: &str) -> (ParsedArtifact, ParsedArtifact, String) {
     let p1 = parse_from_content(src, path);
@@ -312,12 +312,12 @@ fn one_headed_variables_block_keeps_its_heading_and_flat_stays_flat() {
     assert_eq!(p.vars.len(), 1);
     assert_eq!(
         ser(json!({"artifactType":"Variables"})),
-        "---\nartifactType: Variables\n---\n"
+        "---\nMDArtifact_Type: Variables\n---\n"
     );
 }
 
 fn agent(over: Value) -> Value {
-    let mut v = json!({"artifactType":"AIAgentsConfig","title":"Code reviewer","provider":"Claude",
+    let mut v = json!({"artifactType":"AIAgentsInstructions","title":"Code reviewer","provider":"Claude",
         "model":"Opus","version":"4.8","blocks":[{"language":"md","code":"review it"}]});
     for (k, x) in over.as_object().unwrap() {
         v[k] = x.clone();
@@ -349,10 +349,10 @@ fn empty_agent_keys_are_omitted() {
 
 #[test]
 fn newline_injection_in_provider_cannot_override_the_type() {
-    let md = ser(agent(json!({"provider":"x\nartifactType: Command"})));
-    let p = parse_from_content(&md, "AIAgentsConf/x.md");
-    assert_eq!(p.frontmatter.artifact_type.as_str(), "AIAgentsConfig");
-    assert!(!md.contains("\nartifactType: Command"));
+    let md = ser(agent(json!({"provider":"x\nMDArtifact_Type: Command"})));
+    let p = parse_from_content(&md, "AIAgentsInstructions/x.md");
+    assert_eq!(p.frontmatter.artifact_type.as_str(), "AIAgentsInstructions");
+    assert!(!md.contains("\nMDArtifact_Type: Command"));
 }
 
 #[test]
@@ -362,7 +362,7 @@ fn all_ten_frontmatter_strings_round_trip() {
     ));
     let out = serialize(&m, MAX).unwrap();
     assert_eq!(
-        from_parsed(&parse_from_content(&out, "AIAgentsConf/x.md")),
+        from_parsed(&parse_from_content(&out, "AIAgentsInstructions/x.md")),
         m
     );
 }
@@ -380,7 +380,7 @@ fn tags_are_a_block_list_so_a_comma_survives() {
     // W7c: Obsidian's block-list style; the old inline `[a, b]` split `a,b` in two.
     let out = ser(json!({"artifactType":"Snippet","tags":["a,b","c"],"blocks":[{"code":"x"}]}));
     assert!(
-        out.starts_with("---\nartifactType: Snippet\ntags:\n  - a,b\n  - c\n---\n"),
+        out.starts_with("---\nMDArtifact_Type: Snippet\ntags:\n  - a,b\n  - c\n---\n"),
         "{out}"
     );
 }

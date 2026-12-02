@@ -182,7 +182,7 @@ fn esc_in_path_is_escaped() {
     let v = validate_copy("esc");
     std::fs::write(
         v.join("Variables/e\x1bx.md"),
-        "---\nartifactType: Variables\ntitle: E\n---\n\n```yaml VKs\nVK-a.b: 1\n```\n",
+        "---\nMDArtifact_Type: Variables\ntitle: E\n---\n\n```yaml VKs\nVK-a.b: 1\n```\n",
     )
     .unwrap();
     let o = run(&["--vault", v.to_str().unwrap(), "vault", "validate"], b"");

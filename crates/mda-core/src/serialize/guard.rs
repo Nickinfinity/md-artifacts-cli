@@ -146,10 +146,7 @@ fn payload_language(t: ArtifactType, lang: &str) -> String {
 fn flatten(m: &ArtifactModel) -> Vec<(String, String)> {
     let kv = |k: &str, v: String| (k.to_owned(), v);
     let mut v = vec![
-        kv(
-            names::KEY_ARTIFACT_TYPE,
-            m.artifact_type.as_str().to_owned(),
-        ),
+        kv(names::KEY_TYPE, m.artifact_type.as_str().to_owned()),
         kv(names::KEY_TITLE, m.title.clone()),
         kv(names::KEY_DESCRIPTION, m.description.clone()),
         kv(names::KEY_EXTENSION, m.extension.clone()),
@@ -192,7 +189,7 @@ fn flatten(m: &ArtifactModel) -> Vec<(String, String)> {
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, serialize::from_parsed};
-/// let p = parse_from_content("---\nartifactType: Snippet\n---\n", "Snippets/a.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Snippet\n---\n", "Snippets/a.md");
 /// assert_eq!(from_parsed(&p).artifact_type, p.frontmatter.artifact_type);
 /// ```
 pub fn from_parsed(p: &ParsedArtifact) -> ArtifactModel {

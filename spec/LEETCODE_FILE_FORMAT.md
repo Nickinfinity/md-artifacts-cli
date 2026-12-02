@@ -2,23 +2,22 @@
 
 > **Engine copy (D-23).** Imported into `md-artifacts-cli` from the LeetCode extension's
 > `ARTIFACT_LEETCODE_FILE_FORMAT.md` at `84c437d` (2026-11-04). The engine owns the format from here: the
-> discriminator is **`artifactType: LeetCode`**, exactly (any other spelling is
+> discriminator is **`MDArtifact_Type: LeetCode`**, exactly (any other spelling is
 > `leetcode.rule.discriminator`; protocol 3.0 reads no older layout). §5 and §6 are **client-owned and informative**: the engine does not
 > run exercises. §10 is the wire shape the engine sends. If the engine's parser and this file disagree,
 > that is a bug to reconcile.
 
 
 This file is the **single source of truth** for the on-disk structure of an
-`artifactType: LeetCode` vault `.md` file — what an author writes and what the
+`MDArtifact_Type: LeetCode` vault `.md` file — what an author writes and what the
 extension reads back. The parser (`src/services/leetcode-parser.service.ts` +
 `src/services/leetcode-sections.helpers.ts`) implements this format; any writer
 (the author by hand, or the extension's status / attempt writers) must produce
 exactly this shape so `parse(write(x))` round-trips.
 
-> **The discriminator is `artifactType:`, renamed from `type:`.** The rename is a
-> **hard cut**: an artifact still carrying a bare `type: leetcode` and no
-> `artifactType:` fails `verifyExercise` by name (§2.2). The vault was migrated
-> in one pass; a hand-written file must use the new spelling.
+> **The discriminator is `MDArtifact_Type:`** (the type key every artifact uses). Any
+> other key (`type:`, `artifactType:`) is an unknown key: a file without
+> `MDArtifact_Type:` fails `verifyExercise` by name (§2.2). No other spelling is read.
 
 > When authoring an exercise, writing a test fixture, or changing a writer, this
 > file — not memory — defines the contract. If the parser and this doc disagree,
@@ -46,7 +45,7 @@ the body (§2.1).
 
 ~~~md
 ---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 leetcodeType: function
 title: Two Sum
 difficulty: easy
@@ -150,7 +149,7 @@ exercise *runs* (`function`, `functions`, `params`, `returns`, `test`,
 
 The retained set is deliberately **exactly `LeetCodeSummary`**
 ([`src/types/leetcode.types.ts`](src/types/leetcode.types.ts)) plus the
-`artifactType` discriminator, which is what keeps `parseFrontmatterOnly` — the
+`MDArtifact_Type` discriminator, which is what keeps `parseFrontmatterOnly` — the
 picker's one-read-per-directory-level fast path — reading frontmatter alone, and
 keeps `patchFrontmatterField(raw, 'status', …)` writing where it always did.
 `leetcodeType` joined that set rather than the body for exactly this reason: the
@@ -180,7 +179,7 @@ leetcode type, never a hardcoded set of test-type ids.
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `artifactType` | `'LeetCode'` | **yes** | — | Discriminator. **Read, and enforced**: `verifyExercise` fails an artifact where it is absent, or where its value is not exactly `LeetCode` ([`exercise-verify/frontmatter.rules.ts`](src/services/exercise-verify/frontmatter.rules.ts), Rule 3). The parser's `applyScalar` still ignores it — it decides whether a file is an exercise at all, not how one runs. |
+| `MDArtifact_Type` | `'LeetCode'` | **yes** | — | Discriminator. **Read, and enforced**: `verifyExercise` fails an artifact where it is absent, or where its value is not exactly `LeetCode` ([`exercise-verify/frontmatter.rules.ts`](src/services/exercise-verify/frontmatter.rules.ts), Rule 3). The parser's `applyScalar` still ignores it — it decides whether a file is an exercise at all, not how one runs. |
 | `leetcodeType` | `function`\|`package`\|`stack` | no¹ | `function` | The shape axis. ¹Absent ⇒ `function` (§2.3). An unrecognised value falls back to `function` **and warns**. `test.type` never sets the shape. |
 | `title` | string | yes | `''` | Single line. |
 | `difficulty` | `easy`\|`medium`\|`hard` | no | `easy` | Any other value → `easy`. |
@@ -193,7 +192,7 @@ Every other key is an execution-config key and belongs in a body fence — see
 
 #### Canonical key order — a rule, enforced
 
-**`artifactType` · `leetcodeType` · `title` · `difficulty` · `status` ·
+**`MDArtifact_Type` · `leetcodeType` · `title` · `difficulty` · `status` ·
 `algorithm` · `tags`.** `verifyExercise` reports the first out-of-order pair as
 a named failure (`orderViolation`,
 [`frontmatter-order.helpers.ts`](src/services/frontmatter-order.helpers.ts)); the
@@ -215,7 +214,7 @@ Three things this rule deliberately does **not** do:
 | Key | Mechanism |
 |---|---|
 | `leetcodeType` | **Declared or `function`.** The shape is read only from `leetcodeType`; `test.type` (any value, `project` and `service` included) never sets it (engine D-19, protocol 3.0). |
-| `artifactType` | **Exactly `LeetCode`.** Any other spelling is `leetcode.rule.discriminator{found}`; a file without the key is not an exercise (`leetcode.not_exercise`). |
+| `MDArtifact_Type` | **Exactly `LeetCode`.** Any other spelling is `leetcode.rule.discriminator{found}`; a file without the key is not an exercise (`leetcode.not_exercise`). |
 
 ```
 leetcodeType absent                          →  leetcodeType function
@@ -231,7 +230,7 @@ and each set states its own floors — which is what makes an artifact fail with
 floors it does not have. The one place the axes are read together is the mirror
 rule (§2.5.1).
 
-**A stray `type:` key is an unknown key** — skipped, never read; only `artifactType` decides.
+**A stray `type:` key is an unknown key** — skipped, never read; only `MDArtifact_Type` decides.
 
 ### 2.5 Config fences
 
@@ -721,7 +720,7 @@ takes the rest of the line, so no quoting), `tags` inline. `status` is always `u
 
 ~~~md
 ---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 leetcodeType: function
 title: Two Sum
 difficulty: easy
@@ -1646,7 +1645,7 @@ PROTOCOL §6 lists them. TS files: PP = `services/project-parser.helpers.ts`, PK
 - W34-W36 are the "hard parse errors" of `parsePackages`: the whole `packages:` block is dropped (TS returns `ok:false`, the project parser pushes the message and carries on with `packages` empty). They are warnings on the wire, never an error (the parser never fails, D-24).
 - `reason` tokens for W10 and W26 (TS prose -> token; `unsafeEntryReason` PG:129-142, `unsafeDirReason` PK:281): `empty`, `absolute` ("must be relative to the run directory"), `parent_segment` ("must not contain a '..' segment"), `reserved_segment` ("'node_modules' is a reserved path segment"). Four values, shared.
 - W15 also feeds `unimplementedKinds` (kind pushed via `onReservedKind`, deduplicated, insertion order).
-- W23 near-miss algorithm (PP:627-637): for each frontmatter-or-fence line matching `^(\w+):` (column 0, merged config text), skip if the key is in `KNOWN_KEYS`; else take the **first** known key, in array order, whose Levenshtein distance (iterative single-row, unit cost for insert/delete/substitute) is <= 2 (not the closest). Array order = `artifactType, leetcodeType, title, difficulty, status, algorithm, tags` (`CANONICAL_FRONTMATTER_ORDER`, via the `RETAINED_FM_KEYS` set) then `function, functions, params, returns, test, practice, libs, checks, packages, program` (`BODY_SET_KEYS`). No match => silent (custom keys stay silent). Short keys (<= 2 chars) match almost anything; W4 must reproduce that, not fix it.
+- W23 near-miss algorithm (PP:627-637): for each frontmatter-or-fence line matching `^(\w+):` (column 0, merged config text), skip if the key is in `KNOWN_KEYS`; else take the **first** known key, in array order, whose Levenshtein distance (iterative single-row, unit cost for insert/delete/substitute) is <= 2 (not the closest). Array order = `MDArtifact_Type, leetcodeType, title, difficulty, status, algorithm, tags` (`CANONICAL_FRONTMATTER_ORDER`, via the `RETAINED_FM_KEYS` set) then `function, functions, params, returns, test, practice, libs, checks, packages, program` (`BODY_SET_KEYS`). No match => silent (custom keys stay silent). Short keys (<= 2 chars) match almost anything; W4 must reproduce that, not fix it.
 - W05 fires only for keys in `DUPLICATE_KEY_WINNER` (CB:60): `last` for function, functions, params, returns, test, practice, tags; `first` for libs, checks, packages. `count` >= 2 fences.
 - TS gives no warning for: unknown `difficulty`/`status` values (silent default), unknown `test.type`, out-of-range `timeoutMs`, unknown practice option ids (all silent in TS; D-24 forbids adding any).
 

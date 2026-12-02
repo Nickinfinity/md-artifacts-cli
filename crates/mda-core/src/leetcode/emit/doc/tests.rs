@@ -5,7 +5,7 @@ use crate::leetcode::emit::testkit::field;
 use crate::leetcode::{LeetCodeDifficulty, LeetCodeStatus, LeetcodeType, parse};
 use serde_json::{Value, json, to_value};
 
-const FM: &str = "---\nartifactType: LeetCode\n---\n\n";
+const FM: &str = "---\nMDArtifact_Type: LeetCode\n---\n\n";
 
 fn parsed(text: &str) -> Value {
     to_value(parse(text)).unwrap_or(Value::Null)
@@ -38,7 +38,8 @@ fn frontmatter_parses_back_every_field() {
         };
         let fm = frontmatter(&x).unwrap();
         assert!(
-            fm.starts_with("---\nartifactType: LeetCode\nleetcodeType: ") && fm.ends_with("---\n")
+            fm.starts_with("---\nMDArtifact_Type: LeetCode\nleetcodeType: ")
+                && fm.ends_with("---\n")
         );
         let (got, want) = (parsed(&fm), to_value(&x).unwrap());
         for k in [

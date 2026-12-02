@@ -1,5 +1,5 @@
 ---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 leetcodeType: widget
 title: Case
 difficulty: easy

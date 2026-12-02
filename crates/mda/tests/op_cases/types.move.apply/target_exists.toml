@@ -8,6 +8,6 @@ params = { type = "Snippet", to = { vault = "$WORKSPACE", dir = "Lib" }, files =
 expect_error = "move.target_exists"
 expect_error_params = { path = "Snippets/s.md" }
 expect_files = { "Snippets/a.md" = "# a\n", "Snippets/s.md" = "# s\n" }
-expect_workspace_files = { "Lib/a.md" = false, "Lib/s.md" = "---\nartifactType: Snippet\ntitle: S\n---\n\n```bash\necho s\n```\n" }
+expect_workspace_files = { "Lib/a.md" = false, "Lib/s.md" = "---\nMDArtifact_Type: Snippet\ntitle: S\n---\n\n```bash\necho s\n```\n" }
 [expect_config_files]
 "config.toml" = false

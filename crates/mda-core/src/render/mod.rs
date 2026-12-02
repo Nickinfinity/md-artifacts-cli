@@ -151,7 +151,7 @@ pub fn render(code: &str, vars: &[ParsedVar], values: &Values) -> Result<Rendere
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, render::{Values, render_artifact}};
-/// let p = parse_from_content("---\nartifactType: Snippet\n---\n```sh\nx\n```\n", "Snippets/a.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Snippet\n---\n```sh\nx\n```\n", "Snippets/a.md");
 /// assert!(render_artifact(&p, None, None, &Values::new()).is_ok());
 /// ```
 pub fn render_artifact(
@@ -192,7 +192,7 @@ pub fn check_values(values: &Values) -> Result<(), VarsError> {
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, render::select_block};
-/// let p = parse_from_content("---\nartifactType: Snippet\n---\n```sh\nx\n```\n", "Snippets/a.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Snippet\n---\n```sh\nx\n```\n", "Snippets/a.md");
 /// assert!(select_block(&p, Some(5)).is_err());
 /// ```
 pub fn select_block(

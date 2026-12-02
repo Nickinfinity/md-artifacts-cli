@@ -33,7 +33,7 @@ pub(crate) const PAYLOAD_LANG: &str = "markdown";
 /// # Examples
 ///
 /// ```
-/// assert!(!mda_core::parse::is_flagged("---\nartifactType: Snippet\n---\n```js\nx\n```\n"));
+/// assert!(!mda_core::parse::is_flagged("---\nMDArtifact_Type: Snippet\n---\n```js\nx\n```\n"));
 /// ```
 pub fn is_flagged(content: &str) -> bool {
     !flags::extract_flagged_regions(frontmatter::strip(content)).is_empty()
@@ -277,18 +277,18 @@ mod tests {
 
     #[test]
     fn index_note_reads_as_the_index_layout_with_its_members() {
-        let c = "---\nartifactType: Template\ntitle: I\nindex: true\n---\n\n> [!note]\n1. [[a]]\n2. [[b]]\n";
+        let c = "---\nMDArtifact_Type: Template\ntitle: I\nindex: true\n---\n\n> [!note]\n1. [[a]]\n2. [[b]]\n";
         let a = parse_from_content(c, "Templates/i.md");
         assert_eq!(a.layout.payload, PayloadKind::Index);
         assert_eq!(a.code, "> [!note]\n1. [[a]]\n2. [[b]]");
-        let plain = "---\nartifactType: Template\n---\nprose\n";
+        let plain = "---\nMDArtifact_Type: Template\n---\nprose\n";
         let a = parse_from_content(plain, "Templates/p.md");
         assert!(a.layout.payload.is_fence() && a.code.is_empty() && a.blocks.is_empty());
     }
 
     #[test]
     fn index_note_with_an_empty_tagged_fence_is_a_fenced_empty_body() {
-        let c = "---\nartifactType: Template\nindex: true\n---\n\n```markdown\n```\n";
+        let c = "---\nMDArtifact_Type: Template\nindex: true\n---\n\n```markdown\n```\n";
         let a = parse_from_content(c, "Templates/i.md");
         assert!(a.layout.payload.is_fence() && a.code.is_empty() && a.blocks.is_empty());
     }

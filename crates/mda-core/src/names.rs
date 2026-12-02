@@ -14,16 +14,16 @@
 /// ```
 pub const TYPE_SNIPPET: &str = "Snippet";
 
-/// Today's type name `AIAgentsConfig`.
+/// Today's type name `AIAgentsInstructions`.
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::TYPE_AI_AGENTS_CONFIG, "AIAgentsConfig");
+/// assert_eq!(mda_core::names::TYPE_AI_AGENTS_INSTRUCTIONS, "AIAgentsInstructions");
 /// ```
-pub const TYPE_AI_AGENTS_CONFIG: &str = "AIAgentsConfig";
+pub const TYPE_AI_AGENTS_INSTRUCTIONS: &str = "AIAgentsInstructions";
 
 /// Today's type name `Command`.
 ///
@@ -91,16 +91,16 @@ pub const TYPE_LEETCODE: &str = "LeetCode";
 /// ```
 pub const DIR_SNIPPETS: &str = "Snippets";
 
-/// Today's folder name `AIAgentsConf`.
+/// Today's folder name `AIAgentsInstructions`.
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::DIR_AI_AGENTS_CONF, "AIAgentsConf");
+/// assert_eq!(mda_core::names::DIR_AI_AGENTS_INSTRUCTIONS, "AIAgentsInstructions");
 /// ```
-pub const DIR_AI_AGENTS_CONF: &str = "AIAgentsConf";
+pub const DIR_AI_AGENTS_INSTRUCTIONS: &str = "AIAgentsInstructions";
 
 /// Today's folder name `Commands`.
 ///
@@ -157,16 +157,17 @@ pub const DIR_AI_PROMPTS: &str = "AIPrompts";
 /// ```
 pub const DIR_LEETCODE: &str = "LeetCode";
 
-/// Today's frontmatter key `artifactType`.
+/// The type key `MDArtifact_Type` (`MD_PREFIX` + `_Type`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_ARTIFACT_TYPE, "artifactType");
+/// use mda_core::names::{prop_key, KEY_TYPE, MD_PREFIX};
+/// assert_eq!(KEY_TYPE, prop_key(MD_PREFIX, "Type"));
 /// ```
-pub const KEY_ARTIFACT_TYPE: &str = "artifactType";
+pub const KEY_TYPE: &str = "MDArtifact_Type";
 
 /// Today's frontmatter key `title`.
 ///
@@ -444,7 +445,7 @@ mod tests {
     fn today_consts_match_the_tree() {
         let types = [
             TYPE_SNIPPET,
-            TYPE_AI_AGENTS_CONFIG,
+            TYPE_AI_AGENTS_INSTRUCTIONS,
             TYPE_COMMAND,
             TYPE_TEMPLATE,
             TYPE_VARIABLES,
@@ -453,7 +454,7 @@ mod tests {
         ];
         let dirs = [
             DIR_SNIPPETS,
-            DIR_AI_AGENTS_CONF,
+            DIR_AI_AGENTS_INSTRUCTIONS,
             DIR_COMMANDS,
             DIR_TEMPLATES,
             DIR_VARIABLES,
@@ -473,7 +474,7 @@ mod tests {
             Some(ArtifactType::LeetCode)
         );
         let order = [
-            KEY_ARTIFACT_TYPE,
+            KEY_TYPE,
             KEY_TITLE,
             KEY_DESCRIPTION,
             KEY_LANGUAGE,

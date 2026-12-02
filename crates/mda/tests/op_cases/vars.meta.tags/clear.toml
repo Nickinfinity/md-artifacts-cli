@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/sets.md", "expectedHash" = "48798dc21208b2106ef6cbe5a81d786d111485bec7733427bafdfef6cfe990af", "tags" = [] }
-expect = { "path" = "Variables/sets.md", "hash" = "f432302079090bdb889016635efbeac69f11086bdaa21f6d69bf29a20f5857c8" }
-expect_files = { "Variables/sets.md" = "---\nartifactType: Variables\ntitle: Sets\n---\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\n```\n" }
+params = { "path" = "Variables/sets.md", "expectedHash" = "2a58f6f8c8bd21971818a0b8cee3900309d7867bf1bd0b71ad68f4cc64b8acc7", "tags" = [] }
+expect = { "path" = "Variables/sets.md", "hash" = "5290645a16f30bc64cfcaf65bfe66caba902ef2ee8c7d08e50c669d9ee4acc83" }
+expect_files = { "Variables/sets.md" = "---\nMDArtifact_Type: Variables\ntitle: Sets\n---\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\n```\n" }

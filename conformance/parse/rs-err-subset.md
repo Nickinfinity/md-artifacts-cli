@@ -1,5 +1,5 @@
 ---
-artifactType: Variables
+MDArtifact_Type: Variables
 ---
 
 ## Good

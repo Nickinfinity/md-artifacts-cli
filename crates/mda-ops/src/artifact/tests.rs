@@ -12,7 +12,7 @@ fn leetcode_tree_hostile_size_pair() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join(".obsidian")).unwrap();
     std::fs::create_dir_all(dir.join("LeetCode")).unwrap();
-    let head = "---\nartifactType: LeetCode\nSECRET: ";
+    let head = "---\nMDArtifact_Type: LeetCode\nSECRET: ";
     let pad = |n: usize| format!("{head}{}", "x".repeat(n - head.len()));
     std::fs::write(dir.join("LeetCode/at.md"), pad(MAX_ARTIFACT_BYTES as usize)).unwrap();
     std::fs::write(
@@ -42,7 +42,7 @@ fn leetcode_tree_hostile_size_pair() {
 fn tree_lists_the_seeded_store() {
     use mda_core::ports::FileWriter;
     let t = crate::services::memory::run("tree-seed", |cx, store| {
-        let md = "---\nartifactType: Snippet\ntitle: Seeded\n---\n\n```ts\nx\n```\n";
+        let md = "---\nMDArtifact_Type: Snippet\ntitle: Seeded\n---\n\n```ts\nx\n```\n";
         store
             .create_new("Snippets/a.md".as_ref(), md.as_bytes())
             .unwrap();

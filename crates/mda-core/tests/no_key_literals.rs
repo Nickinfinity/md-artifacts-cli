@@ -18,7 +18,7 @@ const FILES: [&str; 5] = [
 
 const LITERALS: &[&str] = &[
     // the 13 frontmatter keys
-    "artifactType",
+    "MDArtifact_Type",
     "title",
     "description",
     "language",
@@ -33,14 +33,13 @@ const LITERALS: &[&str] = &[
     "paths",
     // the seven type names and folders
     "Snippet",
-    "AIAgentsConfig",
+    "AIAgentsInstructions",
     "Command",
     "Template",
     "Variables",
     "AIPrompt",
     "LeetCode",
     "Snippets",
-    "AIAgentsConf",
     "Commands",
     "Templates",
     "AIPrompts",

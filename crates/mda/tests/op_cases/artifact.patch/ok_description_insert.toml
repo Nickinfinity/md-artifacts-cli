@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "Templates/edit.md", expectedHash = "a66d1d83245274487be8b44f84ec7473fe570749f520aec0dbe145e004ed483f", edit = { field = "description", value = "A desc" } }
-expect = { path = "Templates/edit.md", hash = "fbbe8e5b952e5317da16d95ea7a70be3eb09f34692c7f5babf6d0ce6018be681" }
-expect_files = { "Templates/edit.md" = "---\nartifactType: Template\ntitle: Edit me\ndescription: A desc\nlanguage: ts\n---\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }
+params = { path = "Templates/edit.md", expectedHash = "fe69d9ab38ade3116a2dc86fb91594de628ff297fa08a730b38e9e92aeb59559", edit = { field = "description", value = "A desc" } }
+expect = { path = "Templates/edit.md", hash = "77e432776cadb2dcba9982c4b6160efc064b187ed4f9a90d1a70593d395e5c26" }
+expect_files = { "Templates/edit.md" = "---\nMDArtifact_Type: Template\ntitle: Edit me\ndescription: A desc\nlanguage: ts\n---\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }

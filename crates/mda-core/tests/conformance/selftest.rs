@@ -52,7 +52,7 @@ fn unlisted_file_named() {
     assert!(err_of(&d).contains("stray.md"));
 }
 
-const RMD: &[u8] = b"---\nartifactType: Snippet\n---\n\n```text\nHi <VK-a> <VK-b>\n```\n";
+const RMD: &[u8] = b"---\nMDArtifact_Type: Snippet\n---\n\n```text\nHi <VK-a> <VK-b>\n```\n";
 
 fn render_case(extra: &str) -> String {
     format!("{}{extra}", case("r1", "render", "render/a.md"))
@@ -131,7 +131,7 @@ fn render_block_refusal_names_id() {
 }
 
 const MODEL: &str = r#"{"artifactType":"Snippet","title":"Hi","blocks":[{"code":"x"}]}"#;
-const MODEL_MD: &str = "---\nartifactType: Snippet\ntitle: Hi\n---\n\n```\nx\n```\n";
+const MODEL_MD: &str = "---\nMDArtifact_Type: Snippet\ntitle: Hi\n---\n\n```\nx\n```\n";
 
 fn ser_case(model: &str, md: &str, name: &str) -> PathBuf {
     let m = format!(
@@ -159,7 +159,7 @@ fn serialize_case_matches() {
 fn serialize_diff_names_id_and_line() {
     let d = ser_case(
         MODEL,
-        "---\nartifactType: Snippet\ntitle: Wrong\n---\n\n```\nx\n```\n",
+        "---\nMDArtifact_Type: Snippet\ntitle: Wrong\n---\n\n```\nx\n```\n",
         "sdiff",
     );
     let e = err_of(&d);
@@ -279,7 +279,8 @@ fn typo_field_is_rejected() {
     assert!(err_of(&d).contains("expectd"));
 }
 
-const FLAT_MD: &str = "---\nartifactType: Variables\ntitle: V\n---\n\n```yaml VKs\nVK-a: x\n```\n";
+const FLAT_MD: &str =
+    "---\nMDArtifact_Type: Variables\ntitle: V\n---\n\n```yaml VKs\nVK-a: x\n```\n";
 
 fn idem_case(md: &str, with_path: bool, name: &str) -> PathBuf {
     let path = if with_path {

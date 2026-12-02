@@ -32,7 +32,7 @@ pub enum Shape {
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, varset::{shape, Shape}};
-/// let p = parse_from_content("---\nartifactType: Variables\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\n---\n", "Variables/b.md");
 /// assert_eq!(shape(&p), Shape::Blank);
 /// ```
 pub fn shape(p: &ParsedArtifact) -> Shape {
@@ -72,7 +72,7 @@ pub struct Subset {
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, varset::subsets};
-/// let p = parse_from_content("---\nartifactType: Variables\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\n---\n", "Variables/b.md");
 /// assert!(subsets(&p).is_empty());
 /// ```
 pub fn subsets(p: &ParsedArtifact) -> Vec<Subset> {

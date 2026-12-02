@@ -109,13 +109,13 @@ fn pat(
         .map_err(|e| v.no_abs(e))
 }
 
-const BODY: &str = "---\nartifactType: Template\ntitle: T\n---\n\n```\nold\n```\n";
+const BODY: &str = "---\nMDArtifact_Type: Template\ntitle: T\n---\n\n```\nold\n```\n";
 
 #[cfg(unix)]
 #[test]
 fn symlink_target_is_never_written_or_deleted() {
     let v = vault("link");
-    let out_body = "---\nartifactType: Template\ntitle: Out\n---\n\n```\nsecret\n```\n";
+    let out_body = "---\nMDArtifact_Type: Template\ntitle: Out\n---\n\n```\nsecret\n```\n";
     let out = v.link_out(out_body);
     let h = hash(out_body);
     // update/patch resolve through contain(): the target is outside the root.
@@ -230,7 +230,7 @@ fn conflict_is_reported_before_refusals() {
     let v = vault("order");
     v.put(
         "Templates/f.md",
-        "---\nartifactType: Template\n---\n%%oa:start%%\nx\n%%oa:end%%\n",
+        "---\nMDArtifact_Type: Template\n---\n%%oa:start%%\nx\n%%oa:end%%\n",
     );
     let e = upd(&v, "Templates/f.md", "0".repeat(64), "x").unwrap_err();
     assert_eq!(e.code, "file.conflict");

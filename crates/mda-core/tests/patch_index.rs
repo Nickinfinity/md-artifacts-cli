@@ -4,7 +4,7 @@ use mda_core::error::Refusal;
 use mda_core::patch::{PatchError, patch_index_body};
 
 const P: &str = "Templates/i.md";
-const FM: &str = "---\nartifactType: Template\ntitle: I\nindex: true\n---\n";
+const FM: &str = "---\nMDArtifact_Type: Template\ntitle: I\nindex: true\n---\n";
 
 fn bad() -> PatchError {
     PatchError::Unrepresentable("code")
@@ -41,35 +41,37 @@ fn flagged_body_keeps_notes() {
 
 #[test]
 fn crlf_single_line_and_multi_line_fenced() {
-    let c = "---\r\nartifactType: Template\r\nindex: true\r\n---\r\n\r\n[[a]]\r\n";
+    let c = "---\r\nMDArtifact_Type: Template\r\nindex: true\r\n---\r\n\r\n[[a]]\r\n";
     assert_eq!(
         patch_index_body(c, P, "[[x]]"),
-        Ok("---\r\nartifactType: Template\r\nindex: true\r\n---\r\n\r\n[[x]]\r\n".to_owned())
+        Ok("---\r\nMDArtifact_Type: Template\r\nindex: true\r\n---\r\n\r\n[[x]]\r\n".to_owned())
     );
-    let c =
-        "---\r\nartifactType: Template\r\nindex: true\r\n---\r\n```md\r\n[[a]]\r\n[[b]]\r\n```\r\n";
+    let c = "---\r\nMDArtifact_Type: Template\r\nindex: true\r\n---\r\n```md\r\n[[a]]\r\n[[b]]\r\n```\r\n";
     assert_eq!(
         patch_index_body(c, P, "[[x]]\r\n[[b]]"),
-        Ok("---\r\nartifactType: Template\r\nindex: true\r\n---\r\n```md\r\n[[x]]\r\n[[b]]\r\n```\r\n".to_owned())
+        Ok("---\r\nMDArtifact_Type: Template\r\nindex: true\r\n---\r\n```md\r\n[[x]]\r\n[[b]]\r\n```\r\n".to_owned())
     );
 }
 
 #[test]
 fn bare_crlf_multi_line_is_verbatim() {
-    let c = "---\r\nartifactType: Template\r\nindex: true\r\n---\r\n[[a]]\r\n[[b]]\r\n";
+    let c = "---\r\nMDArtifact_Type: Template\r\nindex: true\r\n---\r\n[[a]]\r\n[[b]]\r\n";
     assert_eq!(
         patch_index_body(c, P, "[[x]]\r\n[[b]]"),
-        Ok("---\r\nartifactType: Template\r\nindex: true\r\n---\r\n[[x]]\r\n[[b]]\r\n".to_owned())
+        Ok(
+            "---\r\nMDArtifact_Type: Template\r\nindex: true\r\n---\r\n[[x]]\r\n[[b]]\r\n"
+                .to_owned()
+        )
     );
 }
 
 #[test]
 fn text_after_frontmatter_is_used() {
     // The code text also sits in the frontmatter; only the body occurrence changes.
-    let c = "---\nartifactType: Template\ntitle: [[a]]\nindex: true\n---\n[[a]]\n";
+    let c = "---\nMDArtifact_Type: Template\ntitle: [[a]]\nindex: true\n---\n[[a]]\n";
     assert_eq!(
         patch_index_body(c, P, "[[x]]"),
-        Ok("---\nartifactType: Template\ntitle: [[a]]\nindex: true\n---\n[[x]]\n".to_owned())
+        Ok("---\nMDArtifact_Type: Template\ntitle: [[a]]\nindex: true\n---\n[[x]]\n".to_owned())
     );
 }
 
@@ -79,7 +81,7 @@ fn ambiguous_or_unverbatim_refused() {
     let c = format!("{FM}\n[[a]]\n%%oa:start%%\n[[a]]\n%%oa:end%%\n");
     assert_eq!(patch_index_body(&c, P, "[[x]]"), Err(bad()));
     // Multi-line flagged CRLF: the parser normalises, so the code text is not verbatim.
-    let c = "---\r\nartifactType: Template\r\nindex: true\r\n---\r\n%%oa:start%%\r\n[[a]]\r\n[[b]]\r\n%%oa:end%%\r\n";
+    let c = "---\r\nMDArtifact_Type: Template\r\nindex: true\r\n---\r\n%%oa:start%%\r\n[[a]]\r\n[[b]]\r\n%%oa:end%%\r\n";
     assert_eq!(patch_index_body(c, P, "[[x]]"), Err(bad()));
 }
 

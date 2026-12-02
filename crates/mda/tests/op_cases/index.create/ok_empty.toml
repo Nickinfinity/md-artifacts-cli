@@ -5,7 +5,7 @@ params = { type = "Template", dir = "Templates/gen", paths = [] }
 written = 1
 skipped = 0
 results = [
-  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "8d06df96ce995aca01af79eba15313e3a2ecc4a8cf20bab749e82b29fbbac6fe", warnings = [], containsEscape = false },
+  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "4ac317c2a61aef94aa1ca5d569661fdf048b7dc9d289c5dda45c1f47aeb2fd42", warnings = [], containsEscape = false },
 ]
 [expect_files]
-"Templates/gen/index.md" = "---\nartifactType: Template\ntitle: Index\nindex: true\n---\n\n```\n```\n"
+"Templates/gen/index.md" = "---\nMDArtifact_Type: Template\ntitle: Index\nindex: true\n---\n\n```\n```\n"

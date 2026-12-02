@@ -307,7 +307,7 @@ mod tests {
     use crate::leetcode::{LeetCodeExercise, layout, parse, write_guard};
 
     const MULTI: &str = "---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 leetcodeType: package
 title: Case
 difficulty: easy

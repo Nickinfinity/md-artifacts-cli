@@ -280,7 +280,7 @@ fn debug_vars_set_keeps_values_out_of_stderr() {
         &d,
     );
     let v = d.to_str().unwrap();
-    let h = "c42fac55361cbad76ff13f44e1429d039493ed1d46e60598e4774ba30b03b0cb";
+    let h = "f956e411100be8a08a025168bd1b2b5bc423e700af2082c2867f3efa95c51d95";
     let args = |lvl: &'static str| {
         [
             "--vault",
@@ -373,7 +373,7 @@ fn debug_vault_run(tag: &str, args: &[&str], ops: &[&str], seen: Option<&str>) {
     common::copy_tree(&src, &v);
     std::fs::write(
         v.join("Variables/s.md"),
-        "---\nartifactType: Variables\ntitle: S\n---\n\n```yaml VKs\nVK-a: 'SECRET-mig-77\n```\n",
+        "---\nMDArtifact_Type: Variables\ntitle: S\n---\n\n```yaml VKs\nVK-a: 'SECRET-mig-77\n```\n",
     )
     .unwrap();
     let mut a = vec!["--vault", v.to_str().unwrap(), "--debug"];

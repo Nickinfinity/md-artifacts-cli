@@ -145,7 +145,7 @@ mod tests {
     use crate::artifact::{ReadRequest, read};
     use crate::services::memory::run;
 
-    const NOTE: &str = "---\nartifactType: Snippet\ntitle: Seeded\n---\n\n```sh\necho hi\n```\n";
+    const NOTE: &str = "---\nMDArtifact_Type: Snippet\ntitle: Seeded\n---\n\n```sh\necho hi\n```\n";
 
     #[test]
     fn read_op_reads_the_seeded_memory_note_not_the_disk() {

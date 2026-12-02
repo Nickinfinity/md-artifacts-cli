@@ -1,5 +1,5 @@
 ---
-artifactType: Variables
+MDArtifact_Type: Variables
 title: Env
 description: Local services
 env: dev

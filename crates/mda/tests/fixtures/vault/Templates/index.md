@@ -1,5 +1,5 @@
 ---
-artifactType: Template
+MDArtifact_Type: Template
 title: Index
 index: true
 paths: [src/components, ../escape, src/components]

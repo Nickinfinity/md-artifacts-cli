@@ -3,6 +3,11 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-02): W5 format of plan `refactoring-reformat` (MAC-37) — FT-01 names, breaking**: the on-disk type key is
+> `MDArtifact_Type` (`names::KEY_TYPE`; the wire field `artifactType` keeps its name, D-41), the agent type and its
+> folder are both named `AIAgentsInstructions` (`TYPE_/DIR_AI_AGENTS_INSTRUCTIONS`; fixtures moved), the LeetCode discriminator reads the
+> same key; `initialize.types` rows end with `kind` (`fragment|wholeFile|data|none`) and `prefix`; guard `crates/mda/tests/no_old_names.rs`
+> (old names banned in code, fixtures, op cases, conformance, specs, AGENTS.md; PROTOCOL §7 exempt); protocol 3.0 (unreleased).
 > **Status (2026-12-01): W5 seam of plan `refactoring-reformat` (MAC-37) — behaviour-neutral**: `mda-core/src/kinds/`
 > (`ArtifactKind` trait (W5: `descriptor()`), `KindDescriptor` = the old `TypeInfo` row + `kind: DeliveryKind` + `prefix`
 > (both off the wire until the W5 format commit), seven unit-struct kinds, `KindRegistry` (`all`, `descriptors`, `of`: the
@@ -380,7 +385,7 @@ the engine validates (`VaultCheck::validate`: exists, a directory, `.obsidian/` 
 - **Tests never touch the real user config:** `common::bin()` sets an uncreated per-spawn
   `MDA_CONFIG_DIR`; in-process tests use `mda_ops::testing::Fixture::with_config_dir`; `std::env::set_var` is forbidden.
 
-Artifact directory names are fixed (`Snippets/`, `Commands/`, `Templates/`, `AIAgentsConf/`,
+Artifact directory names are fixed (`Snippets/`, `Commands/`, `Templates/`, `AIAgentsInstructions/`,
 `AIPrompts/`, `Variables/`, `LeetCode/` — exercises, own format `spec/LEETCODE_FILE_FORMAT.md`; generic content ops refuse it).
 
 ### Listing *(E-11)*

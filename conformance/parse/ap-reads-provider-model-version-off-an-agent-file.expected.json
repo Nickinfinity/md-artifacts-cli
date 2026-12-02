@@ -2,9 +2,9 @@
   "blocks": [],
   "code": "You are a reviewer.",
   "fileName": "reviewer",
-  "filePath": "AIAgentsConf/reviewer.md",
+  "filePath": "AIAgentsInstructions/reviewer.md",
   "frontmatter": {
-    "artifactType": "AIAgentsConfig",
+    "artifactType": "AIAgentsInstructions",
     "language": "md",
     "model": "Opus",
     "provider": "Claude",

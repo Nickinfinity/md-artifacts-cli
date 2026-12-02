@@ -1,4 +1,4 @@
-//! `artifact.write_file`: render a whole-file artifact (Template, AIAgentsConfig) and write the
+//! `artifact.write_file`: render a whole-file artifact (Template, AIAgentsInstructions) and write the
 //! result into a folder of the client's workspace — contained to the root the client passes and
 //! written through the same atomic path as vault writes.
 

@@ -18,10 +18,10 @@ fn ser(v: Value) -> String {
 }
 
 // W7c: `index` (then `paths`) just before `tags`, which is last; tags as a block list.
-const INDEX_BYTES: &str = "---\nartifactType: AIAgentsConfig\ntitle: Index\ntarget: CLAUDE.md\nindex: true\ntags:\n  - a\n---\n\n```\n1. [[a]]\n```\n";
+const INDEX_BYTES: &str = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Index\ntarget: CLAUDE.md\nindex: true\ntags:\n  - a\n---\n\n```\n1. [[a]]\n```\n";
 
 fn index_model(index: bool) -> Value {
-    json!({"artifactType":"AIAgentsConfig","title":"Index","tags":["a"],"target":"CLAUDE.md",
+    json!({"artifactType":"AIAgentsInstructions","title":"Index","tags":["a"],"target":"CLAUDE.md",
            "index":index,"blocks":[{"code":"1. [[a]]"}]})
 }
 
@@ -44,7 +44,7 @@ fn index_false_is_not_emitted_nor_serialized() {
 
 #[test]
 fn index_survives_from_parsed_round_trip() {
-    let p = parse_from_content(INDEX_BYTES, "AIAgentsConf/i.md");
+    let p = parse_from_content(INDEX_BYTES, "AIAgentsInstructions/i.md");
     let m = from_parsed(&p);
     assert!(m.index);
     assert_eq!(serialize(&m, MAX).unwrap(), INDEX_BYTES);
@@ -52,17 +52,18 @@ fn index_survives_from_parsed_round_trip() {
 
 #[test]
 fn empty_whole_file_body_is_an_empty_fence() {
-    let want = "---\nartifactType: Template\ntitle: a\nextension: ts\n---\n\n```\n```\n";
+    let want = "---\nMDArtifact_Type: Template\ntitle: a\nextension: ts\n---\n\n```\n```\n";
     for blocks in [json!([{"code":""}]), json!([]), json!([{"code":"  \n"}])] {
         let got =
             ser(json!({"artifactType":"Template","title":"a","extension":"ts","blocks":blocks}));
         assert_eq!(got, want);
     }
-    let got =
-        ser(json!({"artifactType":"AIAgentsConfig","target":"CLAUDE.md","blocks":[{"code":""}]}));
+    let got = ser(
+        json!({"artifactType":"AIAgentsInstructions","target":"CLAUDE.md","blocks":[{"code":""}]}),
+    );
     assert_eq!(
         got,
-        "---\nartifactType: AIAgentsConfig\ntarget: CLAUDE.md\n---\n\n```\n```\n"
+        "---\nMDArtifact_Type: AIAgentsInstructions\ntarget: CLAUDE.md\n---\n\n```\n```\n"
     );
 }
 

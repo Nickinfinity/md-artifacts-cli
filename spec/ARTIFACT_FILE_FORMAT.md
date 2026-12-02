@@ -48,7 +48,7 @@ are defined in `mda-core/src/error.rs`, which cannot depend on the ops crate.
 
 ~~~md
 ---
-artifactType: Snippet
+MDArtifact_Type: Snippet
 title: Human-readable title
 description: Short explanation
 language: javascript
@@ -72,14 +72,14 @@ each line is split on its **first** `:`; the key and value are trimmed. Unknown 
 
 | Key | Kind | Notes |
 |---|---|---|
-| `artifactType` | string | **Required in spirit.** Exact, case-sensitive PascalCase match against the registry: `Snippet`, `AIAgentsConfig`, `Command`, `Template`, `Variables`, `AIPrompt`. Missing or unrecognised → the type derived from the artifact's **directory** (§5). Never a hardcoded default, never a case-insensitive match |
+| `MDArtifact_Type` | string | **Required in spirit.** Exact, case-sensitive PascalCase match against the registry: `Snippet`, `AIAgentsInstructions`, `Command`, `Template`, `Variables`, `AIPrompt`. Missing or unrecognised → the type derived from the artifact's **directory** (§5). Never a hardcoded default, never a case-insensitive match |
 | `title`, `description`, `language`, `env`, `target` | string | single line |
 | `extension` | string | `Template` only (§5.1) |
-| `provider`, `model`, `version` | string | `AIAgentsConfig` only (§5.2) |
+| `provider`, `model`, `version` | string | `AIAgentsInstructions` only (§5.2) |
 | `tags`, `paths` | inline array or block list | `[a, b]`; brackets optional; split on `,`, trimmed, empties dropped. Or, with an empty value, the following `- item` lines (any indent; one pair of matching quotes stripped; empties dropped) — the form Obsidian's property editor writes (engine only; the extension reads inline arrays). **Emitted as a block list** (W7c). `paths` is index-only (§8) |
 | `index` | boolean | **only the exact value `true`** is true (§8) |
 
-- **`artifactType` is the only type key.** A legacy `type: <lowercase>` line is **not read** — not as
+- **`MDArtifact_Type` is the only type key.** A legacy `type: <lowercase>` line is **not read** — not as
   a fallback, not as a second key. It is an unrecognised line; the other keys still parse, and the type
   falls back to the directory default.
 - **`index` and `paths` are emitted** when the model sets them (§8.7; `paths` since W7c).
@@ -106,8 +106,8 @@ defaults section is kept, after the detected ones.
 ### 1.4 Emission rules (single block)
 
 - **Frontmatter key order** (W7c: `tags` last, where Obsidian's property editor keeps it):
-  `artifactType`, `title`, `description`, `language`, `extension`, `provider`, `model`, `version`,
-  `env`, `target`, `index`, `paths`, `tags`. Empty values are omitted (`artifactType` is always
+  `MDArtifact_Type`, `title`, `description`, `language`, `extension`, `provider`, `model`, `version`,
+  `env`, `target`, `index`, `paths`, `tags`. Empty values are omitted (`MDArtifact_Type` is always
   emitted); `index` only as `index: true` (§8.7). `paths` and `tags` are YAML block lists
   (`tags:` then one `  - item` line each).
 - **Single-line values.** `title`, `description`, `env`, `target`, `extension`, `provider`, `model`,
@@ -120,7 +120,7 @@ defaults section is kept, after the detected ones.
 - **Plain text** (`language` empty): a bare ```` ``` ```` fence and **no** `language` key at all.
 - **Defaults:** a `vars:` label then a ```` ```yaml VKs ```` fence, emitted **only if** at least one var has
   a non-empty value or a structured value (§9.3). Body per §9.5.
-- **Empty whole-file body:** a `Template` / `AIAgentsConfig` model with empty code is written with an
+- **Empty whole-file body:** a `Template` / `AIAgentsInstructions` model with empty code is written with an
   **empty fence** (```` ``` ```` then ```` ``` ````, no language), which reads back as one empty block. *(Protocol 3.0;
   was frontmatter only, which §7.5 now refuses as having no payload.)*
 
@@ -151,7 +151,7 @@ file**. Each section is a block.
 
 ~~~md
 ---
-artifactType: Snippet
+MDArtifact_Type: Snippet
 title: API URLs
 ---
 
@@ -177,14 +177,14 @@ https://api.example.com
 
 ---
 
-## 3. `artifactType: Variables` files
+## 3. `MDArtifact_Type: Variables` files
 
 The content **is** the ```` ```yaml VKs ```` fence; there is no code fence. Used for environment variables
 and for **variable sets** (§6).
 
 ~~~md
 ---
-artifactType: Variables
+MDArtifact_Type: Variables
 title: Local services
 env: dev
 ---
@@ -289,12 +289,12 @@ over-refuse on purpose — the scanner is a line scanner, not a shell parser (Po
 Each type lives in a fixed vault directory (directory names are not configurable, decision E-10). The
 registry (`registry.rs`) is the single source for these properties.
 
-| `artifactType` | Directory | `language` | Payload | Multi-block | Whole-file | Notes |
+| `MDArtifact_Type` | Directory | `language` | Payload | Multi-block | Whole-file | Notes |
 |---|---|---|---|---|---|---|
 | `Snippet` | `Snippets/` | free (or plain text) | code fence | yes | no | |
 | `Command` | `Commands/` | **locked to `bash`** | code fence | yes | no | The emitter writes `bash` in frontmatter (single-block) and on every fence; `sh` or an empty fence still parses and is normalised on write |
 | `Template` | `Templates/` | free | code fence or flags | **no** | **yes** | §5.1. May be an index (§8) |
-| `AIAgentsConfig` | `AIAgentsConf/` | optional | flags or code fence | yes (authoring) / one region to write | **yes** | §5.2. May be an index (§8) |
+| `AIAgentsInstructions` | `AIAgentsInstructions/` | optional | flags or code fence | yes (authoring) / one region to write | **yes** | §5.2. May be an index (§8) |
 | `Variables` | `Variables/` | n/a | the vks fence | yes (sub-sets) | no | §3, §6 |
 | `AIPrompt` | `AIPrompts/` | always `markdown` | **flags** | yes (named regions) | no | §5.3 |
 | `LeetCode` | `LeetCode/` | n/a | its own format | n/a | no | Exercises: `spec/LEETCODE_FILE_FORMAT.md` (registry `format: leetcode`, disabled by default). Generic content ops answer `artifact.unsupported_type`; tree, rename (without a model), delete and `naming.check` accept it |
@@ -319,11 +319,11 @@ supplies.
   dot with trailing spaces removed (`CON.txt`, `CON .txt`), case-insensitive (W3 R-6, R-7, R-16, R-25(3, 21); the reserved-stem and leading-dot
   rules differ from the extension's input box).
 
-### 5.2 `AIAgentsConfig`
+### 5.2 `AIAgentsInstructions`
 
 ~~~md
 ---
-artifactType: AIAgentsConfig
+MDArtifact_Type: AIAgentsInstructions
 title: Code reviewer
 provider: Claude
 model: Opus
@@ -354,7 +354,7 @@ the engine only renders).
 
 ## 6. Variable sets — storage shape
 
-Variable sets are `artifactType: Variables` files in `Variables/` (any depth). A flat file is one set;
+Variable sets are `MDArtifact_Type: Variables` files in `Variables/` (any depth). A flat file is one set;
 a `sets` file holds one independent sub-set per `## Heading`. Matching against an artifact uses the
 full `VK-…` name, exact and case-sensitive. Scoring, apply, save and the shape transitions are engine
 behaviour, specified in §13.
@@ -369,7 +369,7 @@ comment syntax so they are invisible in reading view:
 
 ~~~md
 ---
-artifactType: AIAgentsConfig
+MDArtifact_Type: AIAgentsInstructions
 title: Code reviewer
 target: CLAUDE.md
 ---
@@ -520,7 +520,7 @@ A whole-file artifact carrying `index: true` whose body **links** sibling artifa
 
 ~~~md
 ---
-artifactType: Template
+MDArtifact_Type: Template
 title: React component scaffold
 index: true
 paths: [src/components, packages/ui/src]
@@ -858,7 +858,7 @@ const users = [
 The engine reads, detects and converts no older layout; there is no migration op. `vault.validate`
 checks the current format only.
 
-- **Scope:** every type's directory (`Snippets/`, `Commands/`, `Templates/`, `AIAgentsConf/`,
+- **Scope:** every type's directory (`Snippets/`, `Commands/`, `Templates/`, `AIAgentsInstructions/`,
   `AIPrompts/`, `Variables/`, `LeetCode/`; each at its location, §15), walked once with one shared
   budget (depth 32, 10 000 entries, 64 MiB read; past it → `walk.limit{limit, max}`). Symlinked
   directories are **never descended**; a symlinked `.md` file inside the vault is read through.
@@ -889,7 +889,7 @@ default = "/abs/path/to/vault"          # optional; must be one of `vaults`
 vaults  = ["/abs/path/to/vault", "…"]   # known vaults: absolute, deduplicated by canonical path, at most 64
 ```
 
-Optional per-type **locations** (§15), one table per `artifactType`:
+Optional per-type **locations** (§15), one table per type name (`MDArtifact_Type` value):
 
 ```toml
 [types.Snippet]
@@ -915,7 +915,7 @@ Travels with the vault. Created on first write (`.mda/` included); contained to 
 enabled = false
 ```
 
-Table names are `artifactType` values (§5). A type is **enabled** when its entry says so; with no entry, when its directory
+Table names are `MDArtifact_Type` values (§5); a table under any other name (such as a type's pre-FT-01 name) is not a type and is ignored — no alias is read. A type is **enabled** when its entry says so; with no entry, when its directory
 (§5) exists. Enabling creates the directory; disabling never deletes it (directories are create-only). Whether a type is enabled
 changes no engine operation — it is client UI state.
 

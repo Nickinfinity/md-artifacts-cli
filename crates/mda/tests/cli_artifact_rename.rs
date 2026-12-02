@@ -6,8 +6,8 @@ use common::{copy_tree, run};
 
 const VAULT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/vault");
 #[cfg(unix)]
-const HELLO: &str = "ec08b1ff85244ca852728e7bf761ccb8cfcaf796abd9ddfef6e5f8aef5082c1e";
-const WIDGET: &str = "dfb8eaca9f611de341f5176b4e6bc16256a221a5f0b89bbf812aaa96e1abc6a0";
+const HELLO: &str = "f76a5ce51104b82cb39ebdc5a5d85c5af7045066589bb77d641caf75db9937fa";
+const WIDGET: &str = "eb4dc1cf786c23a9664141869b34c5d1531f4887273a17c098fbcc5ca37c7605";
 
 fn temp_vault(name: &str) -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!("mda-rn-{}-{name}", std::process::id()));
@@ -67,11 +67,11 @@ fn human_update_links_prints_updated_rows_and_rewrites() {
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(
-        text.contains("updated Templates/index.md  eb48ff15"),
+        text.contains("updated Templates/index.md  05df29d3"),
         "{text}"
     );
     assert!(
-        text.contains("updated Templates/sub/nested-index.md  2e59023e"),
+        text.contains("updated Templates/sub/nested-index.md  bfdfffb7"),
         "{text}"
     );
     assert!(String::from_utf8(out.stderr).unwrap().is_empty());

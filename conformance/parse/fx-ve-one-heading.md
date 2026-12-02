@@ -1,5 +1,5 @@
 ---
-artifactType: Variables
+MDArtifact_Type: Variables
 title: Lonely Heading
 description: Exactly one heading, still a blocks-shaped file
 tags: [edge]

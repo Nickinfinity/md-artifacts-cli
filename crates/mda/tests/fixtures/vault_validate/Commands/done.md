@@ -1,5 +1,5 @@
 ---
-artifactType: Command
+MDArtifact_Type: Command
 title: Done
 ---
 

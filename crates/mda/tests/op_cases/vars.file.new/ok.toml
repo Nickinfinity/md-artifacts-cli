@@ -1,4 +1,4 @@
 vault = "vault"
 params = { "title" = "Local Dev", "description" = "Dev box", "tags" = ["env"] }
-expect = { "path" = "Variables/local-dev.md", "hash" = "af4d304bc472bcdbae811ebaf9a8bdd7cd30636cd6eb68e612c5378b7ac24767" }
-expect_files = { "Variables/local-dev.md" = "---\nartifactType: Variables\ntitle: Local Dev\ndescription: Dev box\ntags:\n  - env\n---\n" }
+expect = { "path" = "Variables/local-dev.md", "hash" = "4e4cc8c5e610ceb83e059bd4ad9889d32ba1bc9dfd33c4ab8fc99ba09d073f7c" }
+expect_files = { "Variables/local-dev.md" = "---\nMDArtifact_Type: Variables\ntitle: Local Dev\ndescription: Dev box\ntags:\n  - env\n---\n" }

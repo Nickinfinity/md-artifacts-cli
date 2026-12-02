@@ -1,5 +1,5 @@
 ---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 title: Rules
 leetcodeType: function
 difficulty: easy

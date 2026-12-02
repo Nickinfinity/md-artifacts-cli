@@ -120,9 +120,9 @@ pub fn english(code: &str) -> Option<&'static str> {
             "this artifact type has its own format; this operation does not handle it"
         }
         ARTIFACT_NO_PAYLOAD => "no payload: the note has neither a code fence nor %% flags",
-        LEETCODE_NOT_EXERCISE => "not a LeetCode exercise (no artifactType: LeetCode)",
+        LEETCODE_NOT_EXERCISE => "not a LeetCode exercise (no MDArtifact_Type: LeetCode)",
         LEETCODE_RULE_KEY_ORDER => "frontmatter key out of canonical order",
-        LEETCODE_RULE_DISCRIMINATOR => "artifactType is not exactly LeetCode",
+        LEETCODE_RULE_DISCRIMINATOR => "MDArtifact_Type is not exactly LeetCode",
         LEETCODE_NOT_SERIALIZABLE => {
             "the LeetCode write would not re-parse as asked; nothing was written"
         }
@@ -179,7 +179,9 @@ pub fn english(code: &str) -> Option<&'static str> {
         PATH_BACKSLASH => "the path contains a backslash",
         PATH_ABSOLUTE => "the path is absolute",
         PATH_PARENT_SEGMENT => "the path contains a \"..\" segment",
-        INDEX_NOT_INDEX => "not a template index (index: true on a Template or AIAgentsConfig)",
+        INDEX_NOT_INDEX => {
+            "not a template index (index: true on a Template or AIAgentsInstructions)"
+        }
         INDEX_UNSLUGGABLE => "a path segment has no letters or digits to name a file",
         INDEX_LIMIT => "the index exceeds a size limit",
         _ => return None,

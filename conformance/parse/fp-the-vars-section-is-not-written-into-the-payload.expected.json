@@ -1,9 +1,9 @@
 {
-  "filePath": "AIAgentsConf/reviewer.md",
+  "filePath": "AIAgentsInstructions/reviewer.md",
   "fileName": "reviewer",
   "relativePath": "reviewer.md",
   "frontmatter": {
-    "artifactType": "AIAgentsConfig",
+    "artifactType": "AIAgentsInstructions",
     "language": "yaml VKs"
   },
   "code": "VK-repo_name: my-app",

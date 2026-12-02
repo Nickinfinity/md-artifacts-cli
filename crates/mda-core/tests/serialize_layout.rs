@@ -24,7 +24,7 @@ fn refused(v: Value) -> (String, FieldReason) {
 }
 
 const FLAGGED: &str = "---
-artifactType: AIPrompt
+MDArtifact_Type: AIPrompt
 title: Code Review Request
 tags:
   - review
@@ -74,7 +74,7 @@ fn read_reports_the_layout() {
 }
 
 const MULTI: &str = "---
-artifactType: AIPrompt
+MDArtifact_Type: AIPrompt
 title: Refactor
 ---
 
@@ -109,19 +109,19 @@ fn named_regions_and_notes_between_them_round_trip() {
 
 #[test]
 fn single_region_keeps_its_name_and_an_explicit_language() {
-    let src = "---\nartifactType: AIAgentsConfig\nlanguage: python\ntarget: run.py\n---\n\n%%oa:start Main%%\nprint(1)\n%%oa:end%%\n";
-    assert_eq!(round_trip(src, "AIAgentsConf/a.md"), src);
+    let src = "---\nMDArtifact_Type: AIAgentsInstructions\nlanguage: python\ntarget: run.py\n---\n\n%%oa:start Main%%\nprint(1)\n%%oa:end%%\n";
+    assert_eq!(round_trip(src, "AIAgentsInstructions/a.md"), src);
 }
 
 #[test]
 fn hand_written_layout_converges_in_one_rewrite() {
     // Unterminated region, no blank lines, defaults fence before the region: one canonical rewrite,
     // after which the file is a fixed point and nothing the reader saw is gone.
-    let src = "---\nartifactType: AIPrompt\n---\nnote\nvars:\n\n```yaml VKs\nVK-a: 1\n```\n%%oa:start%%\nhi <VK-a>";
+    let src = "---\nMDArtifact_Type: AIPrompt\n---\nnote\nvars:\n\n```yaml VKs\nVK-a: 1\n```\n%%oa:start%%\nhi <VK-a>";
     let once = round_trip(src, "AIPrompts/h.md");
     assert_eq!(
         once,
-        "---\nartifactType: AIPrompt\n---\n\nnote\n\n%%oa:start%%\nhi <VK-a>\n%%oa:end%%\n\nvars:\n```yaml VKs\nVK-a: '1'\n```\n"
+        "---\nMDArtifact_Type: AIPrompt\n---\n\nnote\n\n%%oa:start%%\nhi <VK-a>\n%%oa:end%%\n\nvars:\n```yaml VKs\nVK-a: '1'\n```\n"
     );
     assert_eq!(round_trip(&once, "AIPrompts/h.md"), once);
 }
@@ -129,7 +129,7 @@ fn hand_written_layout_converges_in_one_rewrite() {
 #[test]
 fn index_body_and_paths_round_trip() {
     let src = "---
-artifactType: AIAgentsConfig
+MDArtifact_Type: AIAgentsInstructions
 title: Harness
 index: true
 paths:
@@ -144,8 +144,8 @@ Run me to scaffold every agent.
 1. [[claude/CLAUDE]]
 2. [Codex](codex/AGENTS.md)
 ";
-    assert_eq!(round_trip(src, "AIAgentsConf/i.md"), src);
-    let m = from_parsed(&parse_from_content(src, "AIAgentsConf/i.md"));
+    assert_eq!(round_trip(src, "AIAgentsInstructions/i.md"), src);
+    let m = from_parsed(&parse_from_content(src, "AIAgentsInstructions/i.md"));
     assert_eq!(m.paths, ["agents", "docs/agents"]);
     assert_eq!(m.layout.payload, PayloadKind::Index);
 }
@@ -157,7 +157,7 @@ fn a_client_model_without_regions_gets_default_ones() {
     .unwrap();
     assert_eq!(
         serialize(&m, MAX).unwrap(),
-        "---\nartifactType: AIPrompt\n---\n\n%%oa:start%%\n# Hi\n%%oa:end%%\n"
+        "---\nMDArtifact_Type: AIPrompt\n---\n\n%%oa:start%%\n# Hi\n%%oa:end%%\n"
     );
 }
 

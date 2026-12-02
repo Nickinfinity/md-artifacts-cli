@@ -2,6 +2,7 @@
 
 use super::{LeetCodeDifficulty, LeetcodeType};
 use crate::error::BadField;
+use crate::names;
 use crate::parse::text::js_trim;
 use crate::serialize::single_line;
 
@@ -34,7 +35,7 @@ pub struct SkeletonInput {
 /// use mda_core::leetcode::{LeetCodeDifficulty, LeetcodeType, SkeletonInput, skeleton};
 /// let i = SkeletonInput { title: "Two Sum".into(), leetcode_type: LeetcodeType::Function,
 ///     difficulty: LeetCodeDifficulty::Easy, algorithm: None, tags: vec![] };
-/// assert!(skeleton(&i).starts_with("---\nartifactType: LeetCode\nleetcodeType: function\n"));
+/// assert!(skeleton(&i).starts_with("---\nMDArtifact_Type: LeetCode\nleetcodeType: function\n"));
 /// ```
 pub fn skeleton(input: &SkeletonInput) -> String {
     let kind = match input.leetcode_type {
@@ -48,7 +49,9 @@ pub fn skeleton(input: &SkeletonInput) -> String {
         LeetCodeDifficulty::Hard => "hard",
     };
     let mut out = format!(
-        "---\nartifactType: LeetCode\nleetcodeType: {kind}\ntitle: {}\ndifficulty: {diff}\nstatus: unsolved\n",
+        "---\n{}: {}\nleetcodeType: {kind}\ntitle: {}\ndifficulty: {diff}\nstatus: unsolved\n",
+        names::KEY_TYPE,
+        names::TYPE_LEETCODE,
         single_line(&input.title)
     );
     if let Some(a) = &input.algorithm {
@@ -142,7 +145,7 @@ mod tests {
                 &["leetcode", "arrays"],
             )
         };
-        let want = "---\nartifactType: LeetCode\nleetcodeType: function\ntitle: Two Sum\ndifficulty: easy\nstatus: unsolved\nalgorithm: hash-map\ntags: [leetcode, arrays]\n---\n\nDescribe the problem here.\n\n```yaml leetcode\n```\n\n## Examples\n\n## Tests\n\n# Setup\n\n# Solutions\n";
+        let want = "---\nMDArtifact_Type: LeetCode\nleetcodeType: function\ntitle: Two Sum\ndifficulty: easy\nstatus: unsolved\nalgorithm: hash-map\ntags: [leetcode, arrays]\n---\n\nDescribe the problem here.\n\n```yaml leetcode\n```\n\n## Examples\n\n## Tests\n\n# Setup\n\n# Solutions\n";
         assert_eq!(skeleton(&i), want);
         let bare = skeleton(&input("Two Sum", LeetcodeType::Stack, None, &[]));
         assert!(

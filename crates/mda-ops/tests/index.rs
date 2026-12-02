@@ -10,8 +10,8 @@ use mda_ops::{OpError, Root, testing::Fixture};
 use serde_json::json;
 
 const AGENT: &str =
-    "---\nartifactType: AIAgentsConfig\ntitle: Reviewer\ntarget: CLAUDE.md\n---\n\nhi\n";
-const TPL: &str = "---\nartifactType: Template\ntitle: A\nextension: ts\n---\n\n```ts\nx\n```\n";
+    "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Reviewer\ntarget: CLAUDE.md\n---\n\nhi\n";
+const TPL: &str = "---\nMDArtifact_Type: Template\ntitle: A\nextension: ts\n---\n\n```ts\nx\n```\n";
 
 struct Env {
     vault: PathBuf,
@@ -33,11 +33,11 @@ fn env(name: &str, index_body: &str) -> Env {
 fn env_paths(name: &str, index_body: &str, paths_line: &str) -> Env {
     let vault = tmp(name, "vault");
     fs::create_dir_all(vault.join("Templates")).unwrap();
-    fs::create_dir_all(vault.join("AIAgentsConf")).unwrap();
-    fs::write(vault.join("AIAgentsConf/reviewer.md"), AGENT).unwrap();
+    fs::create_dir_all(vault.join("AIAgentsInstructions")).unwrap();
+    fs::write(vault.join("AIAgentsInstructions/reviewer.md"), AGENT).unwrap();
     fs::write(vault.join("Templates/a.md"), TPL).unwrap();
     let idx = format!(
-        "---\nartifactType: Template\ntitle: I\nindex: true\n{paths_line}---\n\n{index_body}"
+        "---\nMDArtifact_Type: Template\ntitle: I\nindex: true\n{paths_line}---\n\n{index_body}"
     );
     fs::write(vault.join("Templates/index.md"), idx).unwrap();
     let ctx = Fixture::new(Some(Root::new(&vault).unwrap()));
@@ -75,8 +75,11 @@ impl Env {
 
 #[cfg(unix)]
 fn escape_link(e: &Env) {
-    std::os::unix::fs::symlink(e.vault.join("AIAgentsConf"), e.vault.join("Templates/out"))
-        .unwrap();
+    std::os::unix::fs::symlink(
+        e.vault.join("AIAgentsInstructions"),
+        e.vault.join("Templates/out"),
+    )
+    .unwrap();
 }
 
 #[cfg(unix)]

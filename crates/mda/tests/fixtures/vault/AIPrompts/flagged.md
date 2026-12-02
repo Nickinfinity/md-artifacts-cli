@@ -1,5 +1,5 @@
 ---
-artifactType: AIPrompt
+MDArtifact_Type: AIPrompt
 title: Flagged
 ---
 

@@ -122,7 +122,7 @@ fn title_or_stem(p: &ParsedArtifact) -> &str {
 ///
 /// ```
 /// use mda_core::{naming::output_name, parse::parse_from_content};
-/// let p = parse_from_content("---\nartifactType: Template\ntitle: Button\nextension: tsx\n---\n```tsx\nx\n```\n", "Templates/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Template\ntitle: Button\nextension: tsx\n---\n```tsx\nx\n```\n", "Templates/b.md");
 /// assert_eq!(output_name(&p, None).unwrap(), "Button.tsx");
 /// ```
 pub fn output_name(p: &ParsedArtifact, typed: Option<&str>) -> Result<String, NameError> {

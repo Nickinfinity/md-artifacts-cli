@@ -10,11 +10,12 @@ pub(crate) use fm::parse_frontmatter;
 
 use super::config::{CANONICAL_ORDER, split_frontmatter, top_level_key};
 use super::{LeetCodeSummary, truncate_param};
+use crate::names;
 use crate::parse::fm_lines::lines;
 use crate::parse::text::{js_lines, js_trim};
 use crate::parse::{body_range, key_of};
 
-/// The `artifactType` discriminator of a file (D-25, D-29, Q-21), classified on the decoded text.
+/// The `MDArtifact_Type` discriminator of a file (D-25, D-29, Q-21), classified on the decoded text.
 ///
 /// # Examples
 ///
@@ -24,16 +25,16 @@ use crate::parse::{body_range, key_of};
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Discriminator {
-    /// No `artifactType` key (a note, a README).
+    /// No `MDArtifact_Type` key (a note, a README).
     Absent,
     /// Any other value, quoted or commented ones included; `found` ≤ 200 chars.
     Other(String),
-    /// Exactly `artifactType: LeetCode`.
+    /// Exactly `MDArtifact_Type: LeetCode`.
     Exact,
 }
 
 /// Classify the discriminator on the decoded text (the parser's `key_of` over the frontmatter
-/// lines, the value `js_trim`med, no unquoting): the last `artifactType` line decides, as in the
+/// lines, the value `js_trim`med, no unquoting): the last `MDArtifact_Type` line decides, as in the
 /// parser. Any value but `LeetCode` is [`Discriminator::Other`].
 ///
 /// # Examples
@@ -48,11 +49,11 @@ pub fn discriminator(src: &str) -> Discriminator {
     };
     let mut found = lines(src, block)
         .into_iter()
-        .filter(|(_, l)| key_of(l) == Some("artifactType"))
+        .filter(|(_, l)| key_of(l) == Some(names::KEY_TYPE))
         .map(|(_, l)| l.split_once(':').map_or("", |(_, v)| js_trim(v)));
     match found.next_back() {
         None => Discriminator::Absent,
-        Some("LeetCode") => Discriminator::Exact,
+        Some(names::TYPE_LEETCODE) => Discriminator::Exact,
         Some(raw) => Discriminator::Other(truncate_param(raw)),
     }
 }
@@ -113,7 +114,7 @@ pub struct OrderViolation {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::leetcode::order_violation("artifactType: LeetCode\n"), None);
+/// assert_eq!(mda_core::leetcode::order_violation("MDArtifact_Type: LeetCode\n"), None);
 /// ```
 pub fn order_violation(fm_raw: &str) -> Option<OrderViolation> {
     let mut last: Option<(usize, &str)> = None;

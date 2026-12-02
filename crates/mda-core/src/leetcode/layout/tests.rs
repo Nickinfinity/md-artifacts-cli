@@ -69,7 +69,7 @@ fn odd_inputs_cover_every_byte() {
 }
 
 const FULL: &str = "---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 title: Two Sum
 difficulty: Easy
 status: solved

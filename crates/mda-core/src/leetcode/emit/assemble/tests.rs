@@ -6,7 +6,7 @@ use crate::leetcode::{Block, BlockKind as K, LeetCodeExercise, layout, parse, wr
 /// Every block kind of a function exercise: block-list tags, a comment in the frontmatter and in a
 /// fence, two config fences, shared and labelled language headings, solved meta, attempts.
 const RICH: &str = "---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 leetcodeType: function
 title: Two Sum
 difficulty: easy
@@ -323,7 +323,7 @@ fn attempts_are_rebuilt_whole() {
 }
 
 const PKG: &str = "---
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 leetcodeType: package
 title: Pkg
 difficulty: easy
@@ -424,7 +424,7 @@ fn package_exercise_mapping() {
 
 #[test]
 fn custom_frontmatter_keys_survive_a_frontmatter_change() {
-    let src = "---\nartifactType: LeetCode\ntitle: T\naliases: [x]\nstatus: unsolved\ncreated: 2026-01-01\nsource:\n  - a\n---\n\nBody.\n";
+    let src = "---\nMDArtifact_Type: LeetCode\ntitle: T\naliases: [x]\nstatus: unsolved\ncreated: 2026-01-01\nsource:\n  - a\n---\n\nBody.\n";
     let x = parse(src);
     let mut y = x.clone();
     y.status = crate::leetcode::LeetCodeStatus::Solved;
@@ -443,7 +443,7 @@ fn custom_frontmatter_keys_survive_a_frontmatter_change() {
 
 #[test]
 fn a_status_change_keeps_one_line_per_canonical_key() {
-    let src = "---\nartifactType: LeetCode\nleetcodeType: function\ntitle: T\ndifficulty: easy\nstatus: attempted\ntags:\n  - a\n  - b\naliases: [x]\n---\n\nBody.\n";
+    let src = "---\nMDArtifact_Type: LeetCode\nleetcodeType: function\ntitle: T\ndifficulty: easy\nstatus: attempted\ntags:\n  - a\n  - b\naliases: [x]\n---\n\nBody.\n";
     let x = parse(src);
     let mut y = x.clone();
     y.status = crate::leetcode::LeetCodeStatus::Solved;
@@ -451,7 +451,7 @@ fn a_status_change_keeps_one_line_per_canonical_key() {
     assert_eq!(write_guard(&y, &out), Ok(()));
     assert_unique_fm_keys(&out);
     for k in [
-        "artifactType",
+        "MDArtifact_Type",
         "leetcodeType",
         "title",
         "difficulty",

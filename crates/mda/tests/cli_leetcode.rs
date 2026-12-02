@@ -47,7 +47,7 @@ fn read_prints_a_summary() {
     let t = String::from_utf8(out.stdout).unwrap();
     assert_eq!(
         t.trim(),
-        "Two Sum (function, easy, unsolved)\nwarnings: 0\nhash: e95b5c2dab84bad8a2c484916fbeae855b3df7c77de98bc1c775873dee8cba77"
+        "Two Sum (function, easy, unsolved)\nwarnings: 0\nhash: 196afe6451f9a057eb6c3239d99013f3e55913118c9f80bb79e2b6bb005f015b"
     );
 }
 

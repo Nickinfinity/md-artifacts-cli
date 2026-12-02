@@ -22,9 +22,9 @@
   ],
   "code": "Review the dev branch of <VK-repo>.",
   "fileName": "reviewer",
-  "filePath": "AIAgentsConf/reviewer.md",
+  "filePath": "AIAgentsInstructions/reviewer.md",
   "frontmatter": {
-    "artifactType": "AIAgentsConfig",
+    "artifactType": "AIAgentsInstructions",
     "language": "markdown",
     "title": "Reviewer"
   },

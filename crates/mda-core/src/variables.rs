@@ -93,7 +93,7 @@ pub fn unique_default_name(taken: &[&str]) -> String {
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, variables::model_of};
-/// let p = parse_from_content("---\nartifactType: Variables\ntitle: B\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\ntitle: B\n---\n", "Variables/b.md");
 /// assert!(model_of(&p).unwrap().blocks.is_empty());
 /// ```
 pub fn model_of(p: &ParsedArtifact) -> Result<ArtifactModel, EditError> {
@@ -115,7 +115,7 @@ pub fn model_of(p: &ParsedArtifact) -> Result<ArtifactModel, EditError> {
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, variables::{add_var, model_of}, vks::VksValue};
-/// let p = parse_from_content("---\nartifactType: Variables\ntitle: B\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\ntitle: B\n---\n", "Variables/b.md");
 /// let mut m = model_of(&p).unwrap();
 /// let _ = add_var(&mut m, None, "VK-a", VksValue::Str("x".into()));
 /// ```
@@ -149,7 +149,7 @@ pub fn add_var(
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, variables::{rename_var, model_of}};
-/// let p = parse_from_content("---\nartifactType: Variables\ntitle: B\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\ntitle: B\n---\n", "Variables/b.md");
 /// let mut m = model_of(&p).unwrap();
 /// let _ = rename_var(&mut m, None, "VK-a", "VK-b");
 /// ```
@@ -179,7 +179,7 @@ pub fn rename_var(
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, variables::{set_var, model_of}, vks::VksValue};
-/// let p = parse_from_content("---\nartifactType: Variables\ntitle: B\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\ntitle: B\n---\n", "Variables/b.md");
 /// let mut m = model_of(&p).unwrap();
 /// let _ = set_var(&mut m, None, "VK-a", VksValue::Str("x".into()));
 /// ```
@@ -203,7 +203,7 @@ pub fn set_var(
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, variables::{delete_var, model_of}};
-/// let p = parse_from_content("---\nartifactType: Variables\ntitle: B\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\ntitle: B\n---\n", "Variables/b.md");
 /// let mut m = model_of(&p).unwrap();
 /// let _ = delete_var(&mut m, None, "VK-a");
 /// ```
@@ -224,7 +224,7 @@ pub fn delete_var(
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, variables::{add_subset, model_of}};
-/// let p = parse_from_content("---\nartifactType: Variables\ntitle: B\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\ntitle: B\n---\n", "Variables/b.md");
 /// let mut m = model_of(&p).unwrap();
 /// let _ = add_subset(&mut m, "Dev");
 /// ```
@@ -249,7 +249,7 @@ pub fn add_subset(m: &mut ArtifactModel, heading: &str) -> Result<(), EditError>
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, variables::{rename_subset, model_of, SubsetRef}};
-/// let p = parse_from_content("---\nartifactType: Variables\ntitle: B\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\ntitle: B\n---\n", "Variables/b.md");
 /// let mut m = model_of(&p).unwrap();
 /// let _ = rename_subset(&mut m, &SubsetRef { index: 0, heading: "A".into() }, "B");
 /// ```
@@ -270,7 +270,7 @@ pub fn rename_subset(
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, variables::{describe_subset, model_of, SubsetRef}};
-/// let p = parse_from_content("---\nartifactType: Variables\ntitle: B\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\ntitle: B\n---\n", "Variables/b.md");
 /// let mut m = model_of(&p).unwrap();
 /// let _ = describe_subset(&mut m, &SubsetRef { index: 0, heading: "A".into() }, "d");
 /// ```
@@ -294,7 +294,7 @@ pub fn describe_subset(
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, variables::{delete_subset, model_of, SubsetRef}};
-/// let p = parse_from_content("---\nartifactType: Variables\ntitle: B\n---\n", "Variables/b.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\ntitle: B\n---\n", "Variables/b.md");
 /// let mut m = model_of(&p).unwrap();
 /// let _ = delete_subset(&mut m, &SubsetRef { index: 0, heading: "A".into() });
 /// ```
@@ -320,7 +320,7 @@ fn block(m: &mut ArtifactModel, i: usize) -> Result<&mut ModelBlock, EditError> 
 ///
 /// ```
 /// use mda_core::{parse::parse_from_content, serialize::from_parsed, variables::target};
-/// let p = parse_from_content("---\nartifactType: Variables\n---\n\n```yaml VKs\nVK-a: x\n```\n", "Variables/f.md");
+/// let p = parse_from_content("---\nMDArtifact_Type: Variables\n---\n\n```yaml VKs\nVK-a: x\n```\n", "Variables/f.md");
 /// assert_eq!(target(&from_parsed(&p), None), Ok(0));
 /// ```
 pub fn target(m: &ArtifactModel, at: Option<&SubsetRef>) -> Result<usize, EditError> {

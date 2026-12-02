@@ -450,7 +450,7 @@ fn single_body_edit_on_multi_block_file() {
 
 #[test]
 fn bare_body_template_is_no_fence() {
-    let c = "---\nartifactType: Template\n---\njust text <VK-a>\n";
+    let c = "---\nMDArtifact_Type: Template\n---\njust text <VK-a>\n";
     assert_eq!(
         patch_code(c, "Templates/t.md", &CodeTarget::Single, "q"),
         Err(PatchError::Refused(NoFence))
@@ -459,7 +459,7 @@ fn bare_body_template_is_no_fence() {
 
 #[test]
 fn vks_only_fence_is_no_fence() {
-    let c = "---\nartifactType: Template\n---\n```yaml VKs\na: 1\n```\n";
+    let c = "---\nMDArtifact_Type: Template\n---\n```yaml VKs\na: 1\n```\n";
     assert_eq!(
         patch_code(c, "Templates/t.md", &CodeTarget::Single, "q"),
         Err(PatchError::Refused(NoFence))

@@ -20,55 +20,55 @@ fn pair(a: &str, b: &str) -> Option<(String, String)> {
 #[test]
 fn order_reports_first_violation() {
     assert_eq!(
-        ord("title: X\nartifactType: LeetCode\n"),
-        pair("artifactType", "title")
+        ord("title: X\nMDArtifact_Type: LeetCode\n"),
+        pair("MDArtifact_Type", "title")
     );
 }
 
 #[test]
 fn order_ok_cases() {
-    let full = "artifactType: LeetCode\nleetcodeType: function\ntitle: Two Sum\ndifficulty: easy\nstatus: unsolved\nalgorithm: array\ntags: [a, b]\n";
+    let full = "MDArtifact_Type: LeetCode\nleetcodeType: function\ntitle: Two Sum\ndifficulty: easy\nstatus: unsolved\nalgorithm: array\ntags: [a, b]\n";
     assert_eq!(ord(full), None);
     assert_eq!(ord("title: X\nstatus: unsolved\n"), None);
     assert_eq!(ord(""), None);
     assert_eq!(ord("\n\n\n"), None);
     assert_eq!(
-        ord("artifactType: LeetCode\ncustomField: whatever\ntitle: X\n"),
+        ord("MDArtifact_Type: LeetCode\ncustomField: whatever\ntitle: X\n"),
         None
     );
 }
 
 #[test]
 fn order_hostile() {
-    assert_eq!(ord("artifactType: x\ntitle: X\ntitle: Y\n"), None);
+    assert_eq!(ord("MDArtifact_Type: x\ntitle: X\ntitle: Y\n"), None);
     assert_eq!(
-        ord("title: X\ntitle: Y\nartifactType: x\n"),
-        pair("artifactType", "title")
+        ord("title: X\ntitle: Y\nMDArtifact_Type: x\n"),
+        pair("MDArtifact_Type", "title")
     );
-    assert_eq!(ord("__proto__: 1\nartifactType: x\ntitle: X\n"), None);
+    assert_eq!(ord("__proto__: 1\nMDArtifact_Type: x\ntitle: X\n"), None);
     assert_eq!(
         ord("tags: x\n__proto__: 1\ntitle: Y\n"),
         pair("title", "tags")
     );
     assert_eq!(
-        ord("not-a-key-line-at-all\nartifactType: x\ntitle: X\n"),
+        ord("not-a-key-line-at-all\nMDArtifact_Type: x\ntitle: X\n"),
         None
     );
     assert_eq!(
-        ord("title: X\r\nartifactType: x\r\n"),
-        pair("artifactType", "title")
+        ord("title: X\r\nMDArtifact_Type: x\r\n"),
+        pair("MDArtifact_Type", "title")
     );
-    let long = format!("{}: 1\nartifactType: x\ntitle: X\n", "a".repeat(10_000));
+    let long = format!("{}: 1\nMDArtifact_Type: x\ntitle: X\n", "a".repeat(10_000));
     assert_eq!(ord(&long), None);
     // an indented key is not top level
-    assert_eq!(ord("title: X\n  artifactType: x\n"), None);
+    assert_eq!(ord("title: X\n  MDArtifact_Type: x\n"), None);
 }
 
 // ---- summary (parseFrontmatterOnly + leetcode-type-derivation end to end) ----
 
 #[test]
 fn summary_reads_the_retained_keys() {
-    let md = "---\nartifactType: LeetCode\nleetcodeType: package\ntitle: Two Sum\ndifficulty: hard\nstatus: solved\nalgorithm: hash-map\ntags: [a, b]\n---\nBody\n";
+    let md = "---\nMDArtifact_Type: LeetCode\nleetcodeType: package\ntitle: Two Sum\ndifficulty: hard\nstatus: solved\nalgorithm: hash-map\ntags: [a, b]\n---\nBody\n";
     let x = summary(md);
     assert_eq!(x.title, "Two Sum");
     assert_eq!(x.leetcode_type, Some(LeetcodeType::Package));
@@ -127,7 +127,7 @@ fn summary_type_is_declared_only_and_unknown_derives() {
 #[test]
 fn summary_through_decode_bom_and_crlf() {
     let bytes =
-        b"\xEF\xBB\xBF---\r\nartifactType: LeetCode\r\ntitle: Bom\r\ntags: [x]\r\n---\r\nBody\r\n";
+        b"\xEF\xBB\xBF---\r\nMDArtifact_Type: LeetCode\r\ntitle: Bom\r\ntags: [x]\r\n---\r\nBody\r\n";
     let text = decode(bytes);
     assert_eq!(summary(&text).title, "Bom");
     assert_eq!(summary(&text).tags, s(&["x"]));
@@ -155,31 +155,34 @@ fn discriminator_classes() {
     assert_eq!(discriminator("# just a note\n"), Discriminator::Absent);
     assert_eq!(discriminator(""), Discriminator::Absent);
     assert_eq!(disc("title: X"), Discriminator::Absent);
-    assert_eq!(disc("artifactType: LeetCode"), Discriminator::Exact);
-    assert_eq!(disc("artifactType:   LeetCode  "), Discriminator::Exact);
+    assert_eq!(disc("MDArtifact_Type: LeetCode"), Discriminator::Exact);
+    assert_eq!(disc("MDArtifact_Type:   LeetCode  "), Discriminator::Exact);
     assert_eq!(
-        disc("artifactType: leetcode"),
+        disc("MDArtifact_Type: leetcode"),
         Discriminator::Other("leetcode".into())
     );
     assert_eq!(
-        disc("artifactType: recipe"),
+        disc("MDArtifact_Type: recipe"),
         Discriminator::Other("recipe".into())
     );
-    assert_eq!(disc("artifactType:"), Discriminator::Other(String::new()));
+    assert_eq!(
+        disc("MDArtifact_Type:"),
+        Discriminator::Other(String::new())
+    );
 }
 
 #[test]
 fn discriminator_quoted_and_commented_are_other() {
     assert_eq!(
-        disc("artifactType: \"LeetCode\""),
+        disc("MDArtifact_Type: \"LeetCode\""),
         Discriminator::Other("\"LeetCode\"".into())
     );
     assert_eq!(
-        disc("artifactType: 'leetcode'"),
+        disc("MDArtifact_Type: 'leetcode'"),
         Discriminator::Other("'leetcode'".into())
     );
     assert_eq!(
-        disc("artifactType: LeetCode # c"),
+        disc("MDArtifact_Type: LeetCode # c"),
         Discriminator::Other("LeetCode # c".into())
     );
 }
@@ -187,11 +190,11 @@ fn discriminator_quoted_and_commented_are_other() {
 #[test]
 fn discriminator_last_line_wins() {
     assert_eq!(
-        disc("artifactType: leetcode\nartifactType: LeetCode"),
+        disc("MDArtifact_Type: leetcode\nMDArtifact_Type: LeetCode"),
         Discriminator::Exact
     );
     assert_eq!(
-        disc("artifactType: LeetCode\nartifactType: leetcode"),
+        disc("MDArtifact_Type: LeetCode\nMDArtifact_Type: leetcode"),
         Discriminator::Other("leetcode".into())
     );
 }
@@ -199,16 +202,16 @@ fn discriminator_last_line_wins() {
 #[test]
 fn discriminator_only_reads_frontmatter_and_truncates() {
     assert_eq!(
-        discriminator("---\ntitle: X\n---\nartifactType: LeetCode\n"),
+        discriminator("---\ntitle: X\n---\nMDArtifact_Type: LeetCode\n"),
         Discriminator::Absent
     );
-    let long = format!("artifactType: {}", "é".repeat(500));
+    let long = format!("MDArtifact_Type: {}", "é".repeat(500));
     let Discriminator::Other(found) = disc(&long) else {
         panic!("not other")
     };
     assert_eq!(found.chars().count(), 200);
-    assert!(is_exercise("---\r\nartifactType: LeetCode\r\n---\r\n"));
-    assert!(!is_exercise("---\nartifactType: leetcode\n---\n"));
+    assert!(is_exercise("---\r\nMDArtifact_Type: LeetCode\r\n---\r\n"));
+    assert!(!is_exercise("---\nMDArtifact_Type: leetcode\n---\n"));
 }
 
 // ---- the fields T4.1 produces, against conformance/leetcode/<group>/ expected JSON ----
@@ -301,7 +304,7 @@ fn rules_cases_report_the_expected_rule() {
     for (id, src, _) in conformance_cases("frontmatter-order") {
         assert_eq!(
             order_violation(split_fm(&src)).map(|v| v.key),
-            Some("artifactType".to_owned()),
+            Some("MDArtifact_Type".to_owned()),
             "{id}"
         );
     }
