@@ -4,11 +4,11 @@ params = { type = "AIAgentsInstructions", dir = "AIAgentsInstructions", paths = 
 written = 3
 skipped = 0
 results = [
-  { relPath = "CLAUDE.md", status = "written", path = "AIAgentsInstructions/claude.md", hash = "3d4fcc9341d412e186caabf5b6aa7c19917083b35b7886a12613c10497821500", warnings = [], containsEscape = false },
-  { relPath = ".cursorrules", status = "written", path = "AIAgentsInstructions/cursorrules.md", hash = "7578b553a2d6b4e559c8ec7cc4317502a318ea414bf05e152303e26ec67455a0", warnings = [], containsEscape = false },
-  { relPath = "", status = "written", path = "AIAgentsInstructions/index.md", hash = "02174c484a5a4ab7a959c4f952e3c40e5161ff682f39bcbf02ca9c8958be0d8b", warnings = [], containsEscape = false },
+  { relPath = "CLAUDE.md", status = "written", path = "AIAgentsInstructions/claude.md", hash = "6a9fae8116cf277973ed6a50c09e05ecd585114481ee837ab6b87844005684d9", warnings = [], containsEscape = false },
+  { relPath = ".cursorrules", status = "written", path = "AIAgentsInstructions/cursorrules.md", hash = "2c00431851a6a984627173dc45f003e535f7e506670a1247fae406638ea3a29a", warnings = [], containsEscape = false },
+  { relPath = "", status = "written", path = "AIAgentsInstructions/index.md", hash = "972fd5186365d998f56618e48f1e45437035951047cdc15769b6786ececc52e8", warnings = [], containsEscape = false },
 ]
 [expect_files]
-"AIAgentsInstructions/claude.md" = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: claude\ntarget: CLAUDE.md\n---\n\n```\n```\n"
-"AIAgentsInstructions/cursorrules.md" = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: cursorrules\ntarget: .cursorrules\n---\n\n```\n```\n"
-"AIAgentsInstructions/index.md" = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Index\nindex: true\n---\n\n1. [[claude]]\n2. [[cursorrules]]\n"
+"AIAgentsInstructions/claude.md" = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: claude\nAIAgentsIns_Target: CLAUDE.md\n---\n\n```\n```\n"
+"AIAgentsInstructions/cursorrules.md" = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: cursorrules\nAIAgentsIns_Target: .cursorrules\n---\n\n```\n```\n"
+"AIAgentsInstructions/index.md" = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Index\nMDArtifact_Index: true\n---\n\n1. [[claude]]\n2. [[cursorrules]]\n"

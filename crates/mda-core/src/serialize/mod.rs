@@ -10,10 +10,11 @@ mod payload;
 pub use guard::from_parsed;
 
 use crate::error::{FieldReason, Limit, Unrepresentable, VarsError};
+use crate::kinds::KindRegistry;
 use crate::model::{ArtifactModel, ModelBlock, ParsedVar, PayloadKind};
 use crate::parse::DEFAULTS_INFO;
 use crate::parse::text::{js_trim, js_trim_end};
-use crate::properties::{PropValue, PropertySchema, UnionProperties};
+use crate::properties::PropValue;
 use crate::registry::{ArtifactType, LanguageMode};
 use crate::vks::{self, VksValue};
 
@@ -124,7 +125,7 @@ fn emit(m: &ArtifactModel) -> Result<String, SerializeError> {
                 _ => String::new(),
             }
         };
-        return Ok(frontmatter(m, "") + &body);
+        return Ok(frontmatter(m) + &body);
     }
     if m.layout.payload == PayloadKind::Flags {
         return payload::flags(m);
@@ -141,7 +142,7 @@ fn emit(m: &ArtifactModel) -> Result<String, SerializeError> {
             .iter()
             .map(|b| multi_block(b, t))
             .collect::<Result<String, _>>()?;
-        return Ok(frontmatter(m, "") + &body);
+        return Ok(frontmatter(m) + &body);
     }
     let empty = ModelBlock::default();
     let b = m.blocks.first().unwrap_or(&empty);
@@ -153,18 +154,19 @@ fn emit(m: &ArtifactModel) -> Result<String, SerializeError> {
         && js_trim_end(&b.code).is_empty()
         && vars_part(&b.vars)?.is_empty()
     {
-        return Ok(frontmatter(m, &lang) + &format!("\n```{lang}\n```\n"));
+        return Ok(frontmatter(m) + &format!("\n```{lang}\n```\n"));
     }
     let code = format!("\n```{lang}\n{}\n```\n", js_trim_end(&b.code));
-    Ok(frontmatter(m, &lang) + &code + &vars_part(&b.vars)?)
+    Ok(frontmatter(m) + &code + &vars_part(&b.vars)?)
 }
 
-/// Frontmatter in `UnionProperties` order (`index` and `paths` before `tags`); empty values are
-/// omitted, strings go through [`single_line`]. Lists are YAML block lists (Obsidian style), items
-/// emitted raw: the guard refuses any that do not survive the re-parse.
-fn frontmatter(m: &ArtifactModel, lang: &str) -> String {
+/// Frontmatter in the kind's schema order (`MDArtifact_Index` and `paths` before `tags`); empty
+/// values are omitted, strings go through [`single_line`]. Lists are YAML block lists (Obsidian
+/// style), items emitted raw: the guard refuses any that do not survive the re-parse. The payload
+/// language is not a property (W6, D-60): the fence carries it.
+fn frontmatter(m: &ArtifactModel) -> String {
     let mut out = String::from("---\n");
-    for k in UnionProperties.keys() {
+    for k in KindRegistry::of(m.artifact_type).props().keys() {
         match (k.write)(m) {
             PropValue::Text(t) => {
                 let s = single_line(t);
@@ -172,12 +174,9 @@ fn frontmatter(m: &ArtifactModel, lang: &str) -> String {
                     out.push_str(&format!("{}: {s}\n", k.disk));
                 }
             }
-            PropValue::Payload if !lang.is_empty() => {
-                out.push_str(&format!("{}: {lang}\n", k.disk));
-            }
             PropValue::Flag(true) => out.push_str(&format!("{}: true\n", k.disk)),
             PropValue::List(l) => out.push_str(&block_list(k.disk, l)),
-            _ => {}
+            PropValue::Flag(false) | PropValue::Absent => {}
         }
     }
     out + "---\n"

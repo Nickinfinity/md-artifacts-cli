@@ -36,6 +36,9 @@ pub struct Frontmatter {
     pub target: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub extension: Option<String>,
+    /// `Template_FileName`: the output file name (W6; used for naming in W10).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output_file_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -60,6 +63,7 @@ impl Frontmatter {
             env: None,
             target: None,
             extension: None,
+            output_file_name: None,
             provider: None,
             model: None,
             version: None,
@@ -189,6 +193,9 @@ pub struct ArtifactModel {
     pub tags: Vec<String>,
     #[serde(default)]
     pub extension: String,
+    /// `Template_FileName` (W6).
+    #[serde(default)]
+    pub output_file_name: String,
     #[serde(default)]
     pub provider: String,
     #[serde(default)]

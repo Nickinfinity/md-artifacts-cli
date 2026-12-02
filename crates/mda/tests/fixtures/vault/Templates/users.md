@@ -1,7 +1,6 @@
 ---
 MDArtifact_Type: Template
 title: Users
-language: js
 ---
 
 ```js

@@ -11,14 +11,13 @@ fn rows(s: &dyn PropertySchema) -> Vec<Row> {
     s.keys().iter().map(|k| (k.disk, k.wire, k.shape)).collect()
 }
 
-const HEAD: [Row; 4] = [
+const HEAD: [Row; 3] = [
     ("MDArtifact_Type", "artifactType", Scalar),
     ("title", "title", Scalar),
     ("description", "description", Scalar),
-    ("language", "language", Scalar),
 ];
 const TAIL: [Row; 3] = [
-    ("index", "index", Flag),
+    ("MDArtifact_Index", "index", Flag),
     ("paths", "paths", List),
     ("tags", "tags", List),
 ];
@@ -46,18 +45,24 @@ fn kinds_without_own_keys() {
 fn template_agents_command() {
     assert_eq!(
         of(ArtifactType::Template),
-        kind(&[("extension", "extension", Scalar)])
+        kind(&[
+            ("Template_Extension", "extension", Scalar),
+            ("Template_FileName", "outputFileName", Scalar),
+        ])
     );
     assert_eq!(
         of(ArtifactType::AIAgentsInstructions),
         kind(&[
-            ("provider", "provider", Scalar),
-            ("model", "model", Scalar),
-            ("version", "version", Scalar),
-            ("target", "target", Scalar),
+            ("AIAgentsIns_Provider", "provider", Scalar),
+            ("AIAgentsIns_Model", "model", Scalar),
+            ("AIAgentsIns_Version", "version", Scalar),
+            ("AIAgentsIns_Target", "target", Scalar),
         ])
     );
-    assert_eq!(of(ArtifactType::Command), kind(&[("env", "env", Scalar)]));
+    assert_eq!(
+        of(ArtifactType::Command),
+        kind(&[("Command_Env", "env", Scalar)])
+    );
 }
 
 #[test]
@@ -77,29 +82,7 @@ fn leetcode_keys() {
 }
 
 #[test]
-fn union_is_todays_order_and_rank_skips_index_and_paths() {
-    let disks: Vec<_> = UnionProperties.keys().iter().map(|k| k.disk).collect();
-    assert_eq!(
-        disks,
-        [
-            "MDArtifact_Type",
-            "title",
-            "description",
-            "language",
-            "extension",
-            "provider",
-            "model",
-            "version",
-            "env",
-            "target",
-            "index",
-            "paths",
-            "tags"
-        ]
-    );
-    let rank: Vec<_> = UnionProperties.rank().iter().map(|k| k.disk).collect();
-    assert_eq!(rank.len(), 11);
-    assert!(!rank.contains(&"index") && !rank.contains(&"paths"));
+fn rank_skips_index_and_paths() {
     let t: Vec<_> = KindRegistry::of(ArtifactType::Template)
         .props()
         .rank()
@@ -112,43 +95,42 @@ fn union_is_todays_order_and_rank_skips_index_and_paths() {
             "MDArtifact_Type",
             "title",
             "description",
-            "language",
-            "extension",
+            "Template_Extension",
+            "Template_FileName",
             "tags"
         ]
     );
 }
 
 #[test]
-fn find_is_exact_case_and_union_matches_every_key() {
-    assert!(UnionProperties.find("Title").is_none());
-    for k in UnionProperties.keys() {
-        assert_eq!(UnionProperties.find(k.disk).map(|f| f.wire), Some(k.wire));
-    }
+fn find_is_exact_case_and_per_kind() {
     let c = KindRegistry::of(ArtifactType::Command).props();
-    assert!(c.find("env").is_some() && c.find("model").is_none());
+    assert!(c.find("command_env").is_none());
+    assert!(c.find("Command_Env").is_some() && c.find("AIAgentsIns_Model").is_none());
+    assert!(c.find("env").is_none() && c.find("language").is_none());
+    for t in [ArtifactType::Snippet, ArtifactType::Variables] {
+        assert!(KindRegistry::of(t).props().find("Command_Env").is_none());
+    }
 }
 
 #[test]
 fn read_and_write_bind_the_fields() {
     use crate::model::{ArtifactModel, Frontmatter};
+    let snippet = KindRegistry::of(ArtifactType::Snippet).props();
     let mut fm = Frontmatter::new(ArtifactType::Snippet);
-    (UnionProperties.find("title").unwrap().read)(&mut fm, PropValue::Text("T"));
-    (UnionProperties.find("index").unwrap().read)(&mut fm, PropValue::Flag(true));
+    (snippet.find("title").unwrap().read)(&mut fm, PropValue::Text("T"));
+    (snippet.find("MDArtifact_Index").unwrap().read)(&mut fm, PropValue::Flag(true));
     let tags = vec!["a".to_owned()];
-    (UnionProperties.find("tags").unwrap().read)(&mut fm, PropValue::List(&tags));
+    (snippet.find("tags").unwrap().read)(&mut fm, PropValue::List(&tags));
     assert_eq!(
         (fm.title.as_deref(), fm.index, fm.tags),
         (Some("T"), Some(true), Some(tags))
     );
     let m: ArtifactModel = serde_json::from_str(r#"{"artifactType":"Command","env":"E"}"#).unwrap();
+    let command = KindRegistry::of(ArtifactType::Command).props();
     assert_eq!(
-        (UnionProperties.find("env").unwrap().write)(&m),
+        (command.find("Command_Env").unwrap().write)(&m),
         PropValue::Text("E")
-    );
-    assert_eq!(
-        (UnionProperties.find("language").unwrap().write)(&m),
-        PropValue::Payload
     );
     assert_eq!(
         (KindRegistry::of(ArtifactType::LeetCode)

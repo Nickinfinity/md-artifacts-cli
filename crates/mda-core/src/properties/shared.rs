@@ -74,31 +74,15 @@ pub static DESCRIPTION: PropertyKey = PropertyKey {
     write: |m| PropValue::Text(&m.description),
 };
 
-/// The `language` key (wire `language`); written from the fence, so `write` is `Payload`.
-/// Pattern: Value Object.
-///
-/// # Examples
-///
-/// ```
-/// assert_eq!(mda_core::properties::shared::LANGUAGE.disk, mda_core::names::KEY_LANGUAGE);
-/// ```
-pub static LANGUAGE: PropertyKey = PropertyKey {
-    disk: names::KEY_LANGUAGE,
-    wire: "language",
-    shape: ValueShape::Scalar,
-    read: |fm, v| set_text(&mut fm.language, v),
-    write: |_| PropValue::Payload,
-};
-
 /// The `index` flag (wire `index`): set only when the raw value was `true`. Pattern: Value Object.
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::properties::shared::INDEX.disk, mda_core::names::KEY_INDEX);
+/// assert_eq!(mda_core::properties::shared::INDEX.disk, mda_core::names::KEY_MD_INDEX);
 /// ```
 pub static INDEX: PropertyKey = PropertyKey {
-    disk: names::KEY_INDEX,
+    disk: names::KEY_MD_INDEX,
     wire: "index",
     shape: ValueShape::Flag,
     read: |fm, v| {
@@ -139,15 +123,15 @@ pub static TAGS: PropertyKey = PropertyKey {
     write: |m| PropValue::List(&m.tags),
 };
 
-/// The keys every kind shares: head `MDArtifact_Type, title, description, language`, tail
-/// `index, paths, tags`. Pattern: Flyweight.
+/// The keys every kind shares: head `MDArtifact_Type, title, description`, tail
+/// `MDArtifact_Index, paths, tags`. Pattern: Flyweight.
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::properties::shared::SHARED.head.len(), 4);
+/// assert_eq!(mda_core::properties::shared::SHARED.head.len(), 3);
 /// ```
 pub static SHARED: SharedProperties = SharedProperties {
-    head: &[&TYPE, &TITLE, &DESCRIPTION, &LANGUAGE],
+    head: &[&TYPE, &TITLE, &DESCRIPTION],
     tail: &[&INDEX, &PATHS, &TAGS],
 };

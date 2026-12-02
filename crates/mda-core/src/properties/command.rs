@@ -10,10 +10,10 @@ use crate::properties::{CompositeSchema, PropValue, PropertyKey, PropertySchema,
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::properties::command::ENV.disk, mda_core::names::KEY_ENV);
+/// assert_eq!(mda_core::properties::command::ENV.disk, mda_core::names::KEY_COMMAND_ENV);
 /// ```
 pub static ENV: PropertyKey = PropertyKey {
-    disk: names::KEY_ENV,
+    disk: names::KEY_COMMAND_ENV,
     wire: "env",
     shape: ValueShape::Scalar,
     read: |fm, v| set_text(&mut fm.env, v),

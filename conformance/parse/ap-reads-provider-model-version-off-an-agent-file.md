@@ -1,9 +1,9 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
 title: Code reviewer
-provider: Claude
-model: Opus
-version: 4.8
+AIAgentsIns_Provider: Claude
+AIAgentsIns_Model: Opus
+AIAgentsIns_Version: 4.8
 ---
 
 ```md

@@ -113,9 +113,8 @@ pub fn parse_from_content(content: &str, path: &str) -> ParsedArtifact {
     } else {
         flagged(scan, content)
     };
-    if fm.language.as_deref().is_none_or(str::is_empty) && payload.fence_lang.is_some() {
-        fm.language = payload.fence_lang;
-    }
+    // The language is the payload's own (W6: the frontmatter carries none, D-60).
+    fm.language = payload.fence_lang;
     ParsedArtifact {
         file_path: path.to_owned(),
         file_name: file_name(path),
@@ -277,7 +276,7 @@ mod tests {
 
     #[test]
     fn index_note_reads_as_the_index_layout_with_its_members() {
-        let c = "---\nMDArtifact_Type: Template\ntitle: I\nindex: true\n---\n\n> [!note]\n1. [[a]]\n2. [[b]]\n";
+        let c = "---\nMDArtifact_Type: Template\ntitle: I\nMDArtifact_Index: true\n---\n\n> [!note]\n1. [[a]]\n2. [[b]]\n";
         let a = parse_from_content(c, "Templates/i.md");
         assert_eq!(a.layout.payload, PayloadKind::Index);
         assert_eq!(a.code, "> [!note]\n1. [[a]]\n2. [[b]]");
@@ -288,7 +287,7 @@ mod tests {
 
     #[test]
     fn index_note_with_an_empty_tagged_fence_is_a_fenced_empty_body() {
-        let c = "---\nMDArtifact_Type: Template\nindex: true\n---\n\n```markdown\n```\n";
+        let c = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n\n```markdown\n```\n";
         let a = parse_from_content(c, "Templates/i.md");
         assert!(a.layout.payload.is_fence() && a.code.is_empty() && a.blocks.is_empty());
     }

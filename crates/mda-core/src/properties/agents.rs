@@ -10,10 +10,10 @@ use crate::properties::{CompositeSchema, PropValue, PropertyKey, PropertySchema,
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::properties::agents::PROVIDER.disk, mda_core::names::KEY_PROVIDER);
+/// assert_eq!(mda_core::properties::agents::PROVIDER.disk, mda_core::names::KEY_AGENTS_PROVIDER);
 /// ```
 pub static PROVIDER: PropertyKey = PropertyKey {
-    disk: names::KEY_PROVIDER,
+    disk: names::KEY_AGENTS_PROVIDER,
     wire: "provider",
     shape: ValueShape::Scalar,
     read: |fm, v| set_text(&mut fm.provider, v),
@@ -25,10 +25,10 @@ pub static PROVIDER: PropertyKey = PropertyKey {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::properties::agents::MODEL.disk, mda_core::names::KEY_MODEL);
+/// assert_eq!(mda_core::properties::agents::MODEL.disk, mda_core::names::KEY_AGENTS_MODEL);
 /// ```
 pub static MODEL: PropertyKey = PropertyKey {
-    disk: names::KEY_MODEL,
+    disk: names::KEY_AGENTS_MODEL,
     wire: "model",
     shape: ValueShape::Scalar,
     read: |fm, v| set_text(&mut fm.model, v),
@@ -40,10 +40,10 @@ pub static MODEL: PropertyKey = PropertyKey {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::properties::agents::VERSION.disk, mda_core::names::KEY_VERSION);
+/// assert_eq!(mda_core::properties::agents::VERSION.disk, mda_core::names::KEY_AGENTS_VERSION);
 /// ```
 pub static VERSION: PropertyKey = PropertyKey {
-    disk: names::KEY_VERSION,
+    disk: names::KEY_AGENTS_VERSION,
     wire: "version",
     shape: ValueShape::Scalar,
     read: |fm, v| set_text(&mut fm.version, v),
@@ -55,10 +55,10 @@ pub static VERSION: PropertyKey = PropertyKey {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::properties::agents::TARGET.disk, mda_core::names::KEY_TARGET);
+/// assert_eq!(mda_core::properties::agents::TARGET.disk, mda_core::names::KEY_AGENTS_TARGET);
 /// ```
 pub static TARGET: PropertyKey = PropertyKey {
-    disk: names::KEY_TARGET,
+    disk: names::KEY_AGENTS_TARGET,
     wire: "target",
     shape: ValueShape::Scalar,
     read: |fm, v| set_text(&mut fm.target, v),

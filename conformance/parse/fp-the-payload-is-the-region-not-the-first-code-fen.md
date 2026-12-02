@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
 title: Code reviewer
-target: CLAUDE.md
+AIAgentsIns_Target: CLAUDE.md
 ---
 
 Scratch notes that are not part of the config.

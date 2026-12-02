@@ -3,7 +3,7 @@ MDArtifact_Type: Variables
 title: Bundles
 description: Per-environment settings
 tags: [api, dev]
-env: staging
+Command_Env: staging
 ---
 
 ## Dev

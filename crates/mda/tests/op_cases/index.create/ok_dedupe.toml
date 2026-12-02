@@ -4,13 +4,13 @@ params = { type = "Template", dir = "Templates/d", paths = ["a.ts", "a.md", "a-2
 written = 4
 skipped = 0
 results = [
-  { relPath = "a.ts", status = "written", path = "Templates/d/a.md", hash = "edbe2a3a54e750795db4571627562de96467a6a0e35847d7f592e1bf6828dcf2", warnings = [], containsEscape = false },
-  { relPath = "a.md", status = "written", path = "Templates/d/a-2.md", hash = "b734678fc1a458e4f54c72e2c4e81873ddc72e4fdcb6fe8417ecd362910acfdd", warnings = [], containsEscape = false },
-  { relPath = "a-2.ts", status = "written", path = "Templates/d/a-2-2.md", hash = "55adb79f40c4b1e11418d522b80d4dc9ce1b6287b2c9659176713dce69481885", warnings = [], containsEscape = false },
-  { relPath = "", status = "written", path = "Templates/d/index.md", hash = "1d596f9e15307905b0c929f830e4968ecbb0205ac72703d5e2dbd7ee11b58dbf", warnings = [], containsEscape = false },
+  { relPath = "a.ts", status = "written", path = "Templates/d/a.md", hash = "5514e794d6012aa7aa8b47ec0c378d0da2c9924857ec5a33332375453ab316b2", warnings = [], containsEscape = false },
+  { relPath = "a.md", status = "written", path = "Templates/d/a-2.md", hash = "9dace40a896a38cef05c1c31404df562417f76fb7ca83565a65812eec3e042be", warnings = [], containsEscape = false },
+  { relPath = "a-2.ts", status = "written", path = "Templates/d/a-2-2.md", hash = "9a8a8e1dd06556252d69e48518a847b89f58ef24b325c79efc5d4f1268ed6eed", warnings = [], containsEscape = false },
+  { relPath = "", status = "written", path = "Templates/d/index.md", hash = "e75574785a921d44f2b3457ddef2a530f123ebf22ffbe6c01ffc1beb50f4ddb3", warnings = [], containsEscape = false },
 ]
 [expect_files]
-"Templates/d/a.md" = "---\nMDArtifact_Type: Template\ntitle: a\nextension: ts\n---\n\n```\n```\n"
-"Templates/d/a-2.md" = "---\nMDArtifact_Type: Template\ntitle: a-2\nextension: md\n---\n\n```\n```\n"
-"Templates/d/a-2-2.md" = "---\nMDArtifact_Type: Template\ntitle: a-2-2\nextension: ts\n---\n\n```\n```\n"
-"Templates/d/index.md" = "---\nMDArtifact_Type: Template\ntitle: Index\nindex: true\n---\n\n1. [[a]]\n2. [[a-2]]\n3. [[a-2-2]]\n"
+"Templates/d/a.md" = "---\nMDArtifact_Type: Template\ntitle: a\nTemplate_Extension: ts\n---\n\n```\n```\n"
+"Templates/d/a-2.md" = "---\nMDArtifact_Type: Template\ntitle: a-2\nTemplate_Extension: md\n---\n\n```\n```\n"
+"Templates/d/a-2-2.md" = "---\nMDArtifact_Type: Template\ntitle: a-2-2\nTemplate_Extension: ts\n---\n\n```\n```\n"
+"Templates/d/index.md" = "---\nMDArtifact_Type: Template\ntitle: Index\nMDArtifact_Index: true\n---\n\n1. [[a]]\n2. [[a-2]]\n3. [[a-2-2]]\n"

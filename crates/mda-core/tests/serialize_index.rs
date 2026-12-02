@@ -18,7 +18,7 @@ fn ser(v: Value) -> String {
 }
 
 // W7c: `index` (then `paths`) just before `tags`, which is last; tags as a block list.
-const INDEX_BYTES: &str = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Index\ntarget: CLAUDE.md\nindex: true\ntags:\n  - a\n---\n\n```\n1. [[a]]\n```\n";
+const INDEX_BYTES: &str = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Index\nAIAgentsIns_Target: CLAUDE.md\nMDArtifact_Index: true\ntags:\n  - a\n---\n\n```\n1. [[a]]\n```\n";
 
 fn index_model(index: bool) -> Value {
     json!({"artifactType":"AIAgentsInstructions","title":"Index","tags":["a"],"target":"CLAUDE.md",
@@ -33,7 +33,7 @@ fn index_true_is_emitted_before_tags() {
 #[test]
 fn index_false_is_not_emitted_nor_serialized() {
     let out = ser(index_model(false));
-    assert!(!out.contains("index:"), "{out}");
+    assert!(!out.contains("MDArtifact_Index:"), "{out}");
     assert!(
         serde_json::to_value(model(index_model(false)))
             .unwrap()
@@ -52,7 +52,8 @@ fn index_survives_from_parsed_round_trip() {
 
 #[test]
 fn empty_whole_file_body_is_an_empty_fence() {
-    let want = "---\nMDArtifact_Type: Template\ntitle: a\nextension: ts\n---\n\n```\n```\n";
+    let want =
+        "---\nMDArtifact_Type: Template\ntitle: a\nTemplate_Extension: ts\n---\n\n```\n```\n";
     for blocks in [json!([{"code":""}]), json!([]), json!([{"code":"  \n"}])] {
         let got =
             ser(json!({"artifactType":"Template","title":"a","extension":"ts","blocks":blocks}));
@@ -63,7 +64,7 @@ fn empty_whole_file_body_is_an_empty_fence() {
     );
     assert_eq!(
         got,
-        "---\nMDArtifact_Type: AIAgentsInstructions\ntarget: CLAUDE.md\n---\n\n```\n```\n"
+        "---\nMDArtifact_Type: AIAgentsInstructions\nAIAgentsIns_Target: CLAUDE.md\n---\n\n```\n```\n"
     );
 }
 

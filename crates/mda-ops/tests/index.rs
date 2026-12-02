@@ -9,9 +9,9 @@ use mda_ops::index::{BatchResponse, PlanResponse, StepResult, plan, run};
 use mda_ops::{OpError, Root, testing::Fixture};
 use serde_json::json;
 
-const AGENT: &str =
-    "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Reviewer\ntarget: CLAUDE.md\n---\n\nhi\n";
-const TPL: &str = "---\nMDArtifact_Type: Template\ntitle: A\nextension: ts\n---\n\n```ts\nx\n```\n";
+const AGENT: &str = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Reviewer\nAIAgentsIns_Target: CLAUDE.md\n---\n\nhi\n";
+const TPL: &str =
+    "---\nMDArtifact_Type: Template\ntitle: A\nTemplate_Extension: ts\n---\n\n```ts\nx\n```\n";
 
 struct Env {
     vault: PathBuf,
@@ -37,7 +37,7 @@ fn env_paths(name: &str, index_body: &str, paths_line: &str) -> Env {
     fs::write(vault.join("AIAgentsInstructions/reviewer.md"), AGENT).unwrap();
     fs::write(vault.join("Templates/a.md"), TPL).unwrap();
     let idx = format!(
-        "---\nMDArtifact_Type: Template\ntitle: I\nindex: true\n{paths_line}---\n\n{index_body}"
+        "---\nMDArtifact_Type: Template\ntitle: I\nMDArtifact_Index: true\n{paths_line}---\n\n{index_body}"
     );
     fs::write(vault.join("Templates/index.md"), idx).unwrap();
     let ctx = Fixture::new(Some(Root::new(&vault).unwrap()));

@@ -1,10 +1,9 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
 title: Code reviewer
-language: md
-provider: x MDArtifact_Type: Command
-model: Opus
-version: 4.8
+AIAgentsIns_Provider: x MDArtifact_Type: Command
+AIAgentsIns_Model: Opus
+AIAgentsIns_Version: 4.8
 ---
 
 ```md

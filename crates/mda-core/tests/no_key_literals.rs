@@ -35,6 +35,15 @@ const LITERALS: &[&str] = &[
     "tags",
     "index",
     "paths",
+    // the W6 prefixed keys
+    "MDArtifact_Index",
+    "Template_Extension",
+    "Template_FileName",
+    "Command_Env",
+    "AIAgentsIns_Provider",
+    "AIAgentsIns_Model",
+    "AIAgentsIns_Version",
+    "AIAgentsIns_Target",
     // the LeetCode frontmatter keys (today's values, W6)
     "leetcodeType",
     "difficulty",

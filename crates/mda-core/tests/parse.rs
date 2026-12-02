@@ -229,7 +229,7 @@ fn unrecognised_directory_falls_back_to_snippet() {
 
 #[test]
 fn reads_provider_model_version_off_an_agent_file() {
-    let md = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Code reviewer\nprovider: Claude\nmodel: Opus\nversion: 4.8\n---\n\n```md\nYou are a reviewer.\n```\n";
+    let md = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Code reviewer\nAIAgentsIns_Provider: Claude\nAIAgentsIns_Model: Opus\nAIAgentsIns_Version: 4.8\n---\n\n```md\nYou are a reviewer.\n```\n";
     let f = p(md, "AIAgentsInstructions/reviewer.md").frontmatter;
     assert_eq!(f.artifact_type, ArtifactType::AIAgentsInstructions);
     assert_eq!(f.provider.as_deref(), Some("Claude"));
@@ -246,15 +246,16 @@ fn leaves_the_keys_none_when_the_file_omits_them() {
 
 #[test]
 fn frontmatter_value_kinds() {
-    let md = "---\ntags: [a, b,, c ]\npaths: x\nindex: true\nenv: Dev\ntarget:\nbogus: 1\n---\n";
+    let md = "---\ntags: [a, b,, c ]\npaths: x\nMDArtifact_Index: true\nCommand_Env: Dev\nTemplate_Extension:\nbogus: 1\n---\n";
     let f = p(md, "Templates/t.md").frontmatter;
     assert_eq!(f.tags, Some(vec!["a".into(), "b".into(), "c".into()]));
     assert_eq!(f.paths, Some(vec!["x".into()]));
     assert_eq!(f.index, Some(true));
-    assert_eq!(f.env.as_deref(), Some("Dev"));
-    assert_eq!(f.target.as_deref(), Some(""));
+    // `Command_Env` belongs to another kind: ignored in a Template (W6).
+    assert_eq!(f.env, None);
+    assert_eq!(f.extension.as_deref(), Some(""));
     assert_eq!(
-        p("---\nindex: True\n---\n", "Templates/t.md")
+        p("---\nMDArtifact_Index: True\n---\n", "Templates/t.md")
             .frontmatter
             .index,
         Some(false)
@@ -267,7 +268,7 @@ const AGENT: &str = "AIAgentsInstructions/reviewer.md";
 
 #[test]
 fn agent_note_with_no_fence_has_no_payload() {
-    let c = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Reviewer\ntarget: CLAUDE.md\n---\n\n# Reviewer\n\nBe terse with <VK-repo_name>.";
+    let c = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Reviewer\nAIAgentsIns_Target: CLAUDE.md\n---\n\n# Reviewer\n\nBe terse with <VK-repo_name>.";
     let a = p(c, AGENT);
     assert!(a.layout.payload.is_fence() && a.code.is_empty() && a.blocks.is_empty());
     assert_eq!(a.frontmatter.target.as_deref(), Some("CLAUDE.md"));
@@ -308,7 +309,7 @@ fn snippet_with_no_fence_does_not_take_the_bare_body() {
 
 #[test]
 fn classic_fenced_single_block_file_parses_as_before() {
-    let c = "---\nMDArtifact_Type: Snippet\nlanguage: javascript\n---\n\n```javascript\nconst x = <VK-name>;\n```\n\nvars:\n```yaml VKs\nVK-name: hi\n```\n";
+    let c = "---\nMDArtifact_Type: Snippet\n---\n\n```javascript\nconst x = <VK-name>;\n```\n\nvars:\n```yaml VKs\nVK-name: hi\n```\n";
     let a = p(c, "Snippets/x.md");
     assert_eq!(a.code, "const x = <VK-name>;");
     assert_eq!(a.frontmatter.language.as_deref(), Some("javascript"));

@@ -36,82 +36,89 @@ pub const KEY_TITLE: &str = "title";
 /// ```
 pub const KEY_DESCRIPTION: &str = "description";
 
-/// Today's frontmatter key `language`.
+/// The Template output extension key `Template_Extension` (`TEMPLATE_PREFIX` + `_Extension`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_LANGUAGE, "language");
+/// use mda_core::names::{prop_key, KEY_TEMPLATE_EXTENSION, TEMPLATE_PREFIX};
+/// assert_eq!(KEY_TEMPLATE_EXTENSION, prop_key(TEMPLATE_PREFIX, "Extension"));
 /// ```
-pub const KEY_LANGUAGE: &str = "language";
+pub const KEY_TEMPLATE_EXTENSION: &str = "Template_Extension";
 
-/// Today's frontmatter key `extension`.
+/// The Template output file name key `Template_FileName` (`TEMPLATE_PREFIX` + `_FileName`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_EXTENSION, "extension");
+/// use mda_core::names::{prop_key, KEY_TEMPLATE_FILE_NAME, TEMPLATE_PREFIX};
+/// assert_eq!(KEY_TEMPLATE_FILE_NAME, prop_key(TEMPLATE_PREFIX, "FileName"));
 /// ```
-pub const KEY_EXTENSION: &str = "extension";
+pub const KEY_TEMPLATE_FILE_NAME: &str = "Template_FileName";
 
-/// Today's frontmatter key `provider`.
+/// The agent provider key `AIAgentsIns_Provider` (`AI_AGENTS_INS_PREFIX` + `_Provider`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_PROVIDER, "provider");
+/// use mda_core::names::{prop_key, KEY_AGENTS_PROVIDER, AI_AGENTS_INS_PREFIX};
+/// assert_eq!(KEY_AGENTS_PROVIDER, prop_key(AI_AGENTS_INS_PREFIX, "Provider"));
 /// ```
-pub const KEY_PROVIDER: &str = "provider";
+pub const KEY_AGENTS_PROVIDER: &str = "AIAgentsIns_Provider";
 
-/// Today's frontmatter key `model`.
+/// The agent model key `AIAgentsIns_Model` (`AI_AGENTS_INS_PREFIX` + `_Model`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_MODEL, "model");
+/// use mda_core::names::{prop_key, KEY_AGENTS_MODEL, AI_AGENTS_INS_PREFIX};
+/// assert_eq!(KEY_AGENTS_MODEL, prop_key(AI_AGENTS_INS_PREFIX, "Model"));
 /// ```
-pub const KEY_MODEL: &str = "model";
+pub const KEY_AGENTS_MODEL: &str = "AIAgentsIns_Model";
 
-/// Today's frontmatter key `version`.
+/// The agent version key `AIAgentsIns_Version` (`AI_AGENTS_INS_PREFIX` + `_Version`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_VERSION, "version");
+/// use mda_core::names::{prop_key, KEY_AGENTS_VERSION, AI_AGENTS_INS_PREFIX};
+/// assert_eq!(KEY_AGENTS_VERSION, prop_key(AI_AGENTS_INS_PREFIX, "Version"));
 /// ```
-pub const KEY_VERSION: &str = "version";
+pub const KEY_AGENTS_VERSION: &str = "AIAgentsIns_Version";
 
-/// Today's frontmatter key `env`.
+/// The Command environment key `Command_Env` (`COMMAND_PREFIX` + `_Env`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_ENV, "env");
+/// use mda_core::names::{prop_key, KEY_COMMAND_ENV, COMMAND_PREFIX};
+/// assert_eq!(KEY_COMMAND_ENV, prop_key(COMMAND_PREFIX, "Env"));
 /// ```
-pub const KEY_ENV: &str = "env";
+pub const KEY_COMMAND_ENV: &str = "Command_Env";
 
-/// Today's frontmatter key `target`.
+/// The agent target file key `AIAgentsIns_Target` (`AI_AGENTS_INS_PREFIX` + `_Target`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_TARGET, "target");
+/// use mda_core::names::{prop_key, KEY_AGENTS_TARGET, AI_AGENTS_INS_PREFIX};
+/// assert_eq!(KEY_AGENTS_TARGET, prop_key(AI_AGENTS_INS_PREFIX, "Target"));
 /// ```
-pub const KEY_TARGET: &str = "target";
+pub const KEY_AGENTS_TARGET: &str = "AIAgentsIns_Target";
 
 /// Today's frontmatter key `tags`.
 ///
@@ -124,16 +131,17 @@ pub const KEY_TARGET: &str = "target";
 /// ```
 pub const KEY_TAGS: &str = "tags";
 
-/// Today's frontmatter key `index`.
+/// The index-note flag key `MDArtifact_Index` (`MD_PREFIX` + `_Index`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_INDEX, "index");
+/// use mda_core::names::{prop_key, KEY_MD_INDEX, MD_PREFIX};
+/// assert_eq!(KEY_MD_INDEX, prop_key(MD_PREFIX, "Index"));
 /// ```
-pub const KEY_INDEX: &str = "index";
+pub const KEY_MD_INDEX: &str = "MDArtifact_Index";
 
 /// Today's frontmatter key `paths`.
 ///

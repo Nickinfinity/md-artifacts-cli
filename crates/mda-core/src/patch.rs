@@ -6,6 +6,7 @@
 use std::ops::Range;
 
 use crate::error::Refusal;
+use crate::kinds::KindRegistry;
 use crate::model::PayloadKind;
 use crate::names;
 use crate::parse::DEFAULTS_INFO;
@@ -14,7 +15,7 @@ use crate::parse::{
     block_code_ranges, body_range, frontmatter_end, is_flagged, key_of, parse_from_content,
     top_code_range,
 };
-use crate::properties::{PropertySchema, UnionProperties};
+use crate::properties::PropertyKey;
 use crate::registry::ArtifactType;
 use crate::serialize::single_line;
 
@@ -99,11 +100,15 @@ pub fn patch_field(
         "\n"
     };
     let body = content.get(range.clone()).ok_or(bad.clone())?;
-    let out =
-        splice(content, &range, &edit_lines(body, field.as_str(), &v, eol)).ok_or(bad.clone())?;
+    let mut want = parse_from_content(content, path);
+    // An absent key is inserted in the file's own kind's order (W6, D-64).
+    let order = KindRegistry::of(want.frontmatter.artifact_type)
+        .props()
+        .rank();
+    let edited = edit_lines(body, field.as_str(), &v, eol, &order);
+    let out = splice(content, &range, &edited).ok_or(bad.clone())?;
 
     // Guard: only the field may differ, in the frontmatter and nowhere else.
-    let mut want = parse_from_content(content, path);
     let slot = match field {
         FmField::Title => &mut want.frontmatter.title,
         FmField::Description => &mut want.frontmatter.description,
@@ -131,8 +136,9 @@ fn text_of(seg: &str) -> &str {
 }
 
 /// The frontmatter `body` with `key` set to `v` (non-empty) or removed (empty), line by line so
-/// every other byte survives. The parser reads the LAST duplicate, so that one is replaced.
-fn edit_lines(body: &str, key: &str, v: &str, eol: &str) -> String {
+/// every other byte survives. The parser reads the LAST duplicate, so that one is replaced; an
+/// absent key goes before the first line `order` ranks after it.
+fn edit_lines(body: &str, key: &str, v: &str, eol: &str, order: &[&PropertyKey]) -> String {
     let mut lines: Vec<String> = body.split_inclusive('\n').map(str::to_owned).collect();
     let is_key = |l: &String| key_of(text_of(l)) == Some(key);
     if v.is_empty() {
@@ -155,7 +161,6 @@ fn edit_lines(body: &str, key: &str, v: &str, eol: &str) -> String {
         }
         return lines.concat();
     }
-    let order = UnionProperties.rank();
     let rank = |k: &str| order.iter().position(|o| o.disk == k);
     let mine = rank(key);
     let at = lines

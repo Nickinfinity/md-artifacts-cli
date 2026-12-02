@@ -7,13 +7,27 @@
 //! `AIAgentsConfig` / `AIAgentsConf` (whole words) and the old disk key `artifactType:` at a line
 //! start (a real newline or a `\n` escape), in `crates/*/{src,tests}/**/*.rs` and the data files
 //! (fixtures, op cases, `conformance/` read as bytes, `spec/*.md`, `AGENTS.md`). The wire
-//! field `"artifactType"` (D-41) never matches: it is quoted. Exempt: this file and the PROTOCOL
+//! field `"artifactType"` (D-41) never matches: it is quoted. W6 adds the old unprefixed disk keys
+//! (`extension`, `provider`, `model`, `version`, `env`, `target`, `index`, `language`) at a line
+//! start **inside frontmatter blocks** only (`---` to `---`, real or `\n`-escaped newlines), since
+//! `version:` / `index:` are ordinary text in fences and TOML; `title` / `description` (W7),
+//! `paths` (W10) and the LeetCode keys (W11) are not old yet. Exempt: this file and the PROTOCOL
 //! §7 changelog (history).
 
 use std::path::{Path, PathBuf};
 
 const OLD_TOKENS: [&str; 2] = ["AIAgentsConfig", "AIAgentsConf"];
 const OLD_KEY: &str = "artifactType:";
+const OLD_W6_KEYS: [&str; 8] = [
+    "extension:",
+    "provider:",
+    "model:",
+    "version:",
+    "env:",
+    "target:",
+    "index:",
+    "language:",
+];
 
 fn word_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
@@ -40,6 +54,61 @@ fn old_keys(text: &[u8]) -> Vec<usize> {
                 || text.get(i.saturating_sub(2)..i) == Some(b"\\n")
         })
         .collect()
+}
+
+/// Byte ranges of frontmatter blocks: `---` + newline (real or `\n`) at the text start or after a
+/// quote / newline, up to the next newline + `---`.
+fn fm_blocks(text: &[u8]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while let Some(off) = find(text.get(i..).unwrap_or_default(), b"---") {
+        let at = i + off;
+        let opens = at == 0
+            || matches!(text.get(at - 1), Some(b'"' | b'\n'))
+            || (at >= 2 && text.get(at - 2..at) == Some(b"\\n"));
+        let body = at + 3;
+        let nl = if text.get(body) == Some(&b'\n') {
+            1
+        } else if matches!(text.get(body..body + 2), Some(b"\r\n" | b"\\n")) {
+            2
+        } else {
+            0
+        };
+        if !opens || nl == 0 {
+            i = at + 3;
+            continue;
+        }
+        let start = body + nl;
+        let close = [&b"\n---"[..], &b"\\n---"[..]]
+            .iter()
+            .filter_map(|c| find(text.get(start..).unwrap_or_default(), c))
+            .min();
+        let end = close.map_or(text.len(), |c| start + c);
+        out.push((start, end));
+        i = (end + 4).min(text.len());
+    }
+    out
+}
+
+fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    hay.windows(needle.len()).position(|w| w == needle)
+}
+
+/// The W6 old keys at a line start inside a frontmatter block.
+fn old_w6_keys(text: &[u8], blocks: &[(usize, usize)]) -> Vec<usize> {
+    let mut hits = Vec::new();
+    for &(s, e) in blocks {
+        for k in OLD_W6_KEYS {
+            let k = k.as_bytes();
+            hits.extend((s..e.saturating_sub(k.len() - 1)).filter(|&i| {
+                text.get(i..i + k.len()) == Some(k)
+                    && (i == s
+                        || text.get(i - 1) == Some(&b'\n')
+                        || text.get(i.saturating_sub(2)..i) == Some(b"\\n"))
+            }));
+        }
+    }
+    hits
 }
 
 fn line_of(text: &[u8], at: usize) -> usize {
@@ -80,6 +149,13 @@ fn scanner_matches_words_and_line_start_keys() {
 }
 
 #[test]
+fn w6_keys_only_inside_frontmatter_blocks() {
+    let src = b"x = \"---\\nindex: true\\nMDArtifact_Index: true\\n---\\n```\\nversion: 1\\n```\"\n---\nenv: a\n---\nmodel: b\n";
+    let hits = old_w6_keys(src, &fm_blocks(src));
+    assert_eq!(hits.len(), 2, "{hits:?}");
+}
+
+#[test]
 fn no_old_names_anywhere() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut code = Vec::new();
@@ -117,6 +193,16 @@ fn no_old_names_anywhere() {
         }
         let mut hits: Vec<usize> = OLD_TOKENS.iter().flat_map(|t| words(&text, t)).collect();
         hits.extend(old_keys(&text));
+        let blocks = if r.ends_with(".md") {
+            fm_blocks(&text)
+                .into_iter()
+                .take(1)
+                .filter(|b| b.0 <= 5)
+                .collect()
+        } else {
+            fm_blocks(&text)
+        };
+        hits.extend(old_w6_keys(&text, &blocks));
         report.extend(
             hits.into_iter()
                 .map(|at| format!("{r}:{}", line_of(&text, at))),

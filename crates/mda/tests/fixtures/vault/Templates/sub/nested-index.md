@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
 title: Nested
-index: true
+MDArtifact_Index: true
 ---
 
 [[widget]]

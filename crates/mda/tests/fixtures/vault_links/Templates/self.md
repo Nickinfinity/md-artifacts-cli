@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
 title: Self
-index: true
+MDArtifact_Index: true
 ---
 
 [[self]]

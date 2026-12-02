@@ -10,7 +10,6 @@ pub mod leetcode;
 pub mod none;
 pub mod shared;
 pub mod template;
-pub mod union;
 
 #[cfg(test)]
 mod tests;
@@ -23,7 +22,6 @@ pub use leetcode::LeetCodeProperties;
 pub use none::NoOwnProperties;
 pub use shared::SharedProperties;
 pub use template::TemplateProperties;
-pub use union::UnionProperties;
 
 /// A kind's frontmatter keys. Pattern: Strategy (one schema per kind; parse, emit, patch and the
 /// catalog ask it instead of holding key lists).

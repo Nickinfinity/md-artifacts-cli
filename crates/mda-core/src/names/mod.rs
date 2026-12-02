@@ -115,7 +115,6 @@ pub fn prop_key(prefix: &str, part: &str) -> String {
 mod tests {
     use super::*;
     use crate::kinds::KindRegistry;
-    use crate::properties::{PropertySchema, UnionProperties};
     use crate::registry::ArtifactType;
 
     #[test]
@@ -181,21 +180,19 @@ mod tests {
             ArtifactType::from_name(TYPE_LEETCODE),
             Some(ArtifactType::LeetCode)
         );
-        let order = [
-            KEY_TYPE,
-            KEY_TITLE,
-            KEY_DESCRIPTION,
-            KEY_LANGUAGE,
-            KEY_EXTENSION,
-            KEY_PROVIDER,
-            KEY_MODEL,
-            KEY_VERSION,
-            KEY_ENV,
-            KEY_TARGET,
-            KEY_TAGS,
+        let prefixed = [
+            (KEY_TYPE, MD_PREFIX, "Type"),
+            (KEY_MD_INDEX, MD_PREFIX, "Index"),
+            (KEY_COMMAND_ENV, COMMAND_PREFIX, "Env"),
+            (KEY_TEMPLATE_EXTENSION, TEMPLATE_PREFIX, "Extension"),
+            (KEY_TEMPLATE_FILE_NAME, TEMPLATE_PREFIX, "FileName"),
+            (KEY_AGENTS_PROVIDER, AI_AGENTS_INS_PREFIX, "Provider"),
+            (KEY_AGENTS_MODEL, AI_AGENTS_INS_PREFIX, "Model"),
+            (KEY_AGENTS_VERSION, AI_AGENTS_INS_PREFIX, "Version"),
+            (KEY_AGENTS_TARGET, AI_AGENTS_INS_PREFIX, "Target"),
         ];
-        let rank: Vec<&str> = UnionProperties.rank().iter().map(|k| k.disk).collect();
-        assert_eq!(order.as_slice(), rank.as_slice());
-        assert_eq!((KEY_INDEX, KEY_PATHS), ("index", "paths"));
+        for (key, prefix, part) in prefixed {
+            assert_eq!(key, prop_key(prefix, part));
+        }
     }
 }

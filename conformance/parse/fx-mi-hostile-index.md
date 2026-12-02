@@ -1,6 +1,6 @@
 ---
 MDArtifact_Type: Template
-index: true
+MDArtifact_Index: true
 ---
 
 [[dir_2/subdir1/Button]]

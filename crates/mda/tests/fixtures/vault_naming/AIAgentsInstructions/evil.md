@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
 title: Evil
-target: ../x
+AIAgentsIns_Target: ../x
 ---
 
 ```markdown

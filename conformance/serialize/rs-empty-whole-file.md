@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
 title: Blank
-extension: ts
+Template_Extension: ts
 ---
 
 ```

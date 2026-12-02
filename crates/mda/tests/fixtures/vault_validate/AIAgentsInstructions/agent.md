@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
 title: Agent
-target: CLAUDE.md
+AIAgentsIns_Target: CLAUDE.md
 ---
 
 ```markdown

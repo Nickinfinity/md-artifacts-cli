@@ -1,6 +1,6 @@
 # 🔒 D-12: even a frontmatter-only edit of a payload-less note is refused; bytes unchanged.
 vault = "vault_nopayload"
-params = { path = "Templates/nopay.md", expectedHash = "66a76a3cdf6d9cc72b28eb08ce8f43276fe84b892cb2fb7bf05d9cc6eb446320", edit = { field = "title", value = "New" } }
+params = { path = "Templates/nopay.md", expectedHash = "ceee29fb3b57726bf4e1d42855c37f8a3814617df7809e0268eed9171438d882", edit = { field = "title", value = "New" } }
 expect_error = "artifact.no_payload"
 expect_error_params = { path = "Templates/nopay.md" }
-expect_files = { "Templates/nopay.md" = "---\nMDArtifact_Type: Template\ntitle: No Payload\nextension: txt\n---\n\nJust prose, no fence and no flags.\n" }
+expect_files = { "Templates/nopay.md" = "---\nMDArtifact_Type: Template\ntitle: No Payload\nTemplate_Extension: txt\n---\n\nJust prose, no fence and no flags.\n" }

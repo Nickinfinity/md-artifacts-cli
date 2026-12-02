@@ -39,7 +39,6 @@
   "frontmatter": {
     "artifactType": "Variables",
     "description": "Per-environment settings",
-    "env": "staging",
     "language": "yaml VKs",
     "tags": [
       "api",

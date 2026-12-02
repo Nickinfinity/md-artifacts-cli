@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
 title: Barrel
-extension: .ts
+Template_Extension: .ts
 ---
 
 ```ts

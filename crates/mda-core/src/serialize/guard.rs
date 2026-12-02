@@ -4,12 +4,12 @@
 use super::payload::flag_code;
 use super::{SerializeError, is_empty_str, lang_for, refuse, single_line, variables_subsets};
 use crate::error::FieldReason;
+use crate::kinds::KindRegistry;
 use crate::model::{ArtifactModel, ModelBlock, ParsedArtifact, PayloadKind};
 use crate::parse::flags::trim_blank_lines;
 use crate::parse::text::{js_trim, js_trim_end};
 use crate::parse::{PAYLOAD_LANG, parse_from_content};
-use crate::properties::shared;
-use crate::properties::{PropValue, PropertySchema, UnionProperties};
+use crate::properties::{PropValue, shared};
 use crate::registry::ArtifactType;
 
 /// Re-parse `out` and compare it with `model` (W-11). The first differing field is the error.
@@ -25,6 +25,9 @@ pub(super) fn guard(model: &ArtifactModel, out: &str) -> Result<(), SerializeErr
     let want_blocks = if sections { model.blocks.len() } else { 0 };
     if parsed.blocks.len() != want_blocks {
         return Err(refuse("blocks", FieldReason::RoundTrip));
+    }
+    if let Some(field) = foreign_field(model) {
+        return Err(refuse(field, FieldReason::RoundTrip));
     }
     let a = flatten(&canonical(model));
     let b = flatten(&canonical(&from_parsed(&parsed)));
@@ -49,6 +52,7 @@ fn canonical(m: &ArtifactModel) -> ArtifactModel {
         &mut c.title,
         &mut c.description,
         &mut c.extension,
+        &mut c.output_file_name,
         &mut c.provider,
         &mut c.model,
         &mut c.version,
@@ -108,7 +112,7 @@ fn canonical_layout(c: &mut ArtifactModel, sections: bool) {
         PayloadKind::Index => {
             for b in &mut c.blocks {
                 b.code = js_trim(&b.code).to_owned();
-                b.language = payload_language(t, &b.language);
+                b.language = payload_language(t);
             }
         }
         PayloadKind::Flags => {
@@ -126,16 +130,16 @@ fn canonical_layout(c: &mut ArtifactModel, sections: bool) {
             }
             for b in &mut c.blocks {
                 b.code = flag_code(&b.code);
-                b.language = payload_language(t, if sections { "" } else { &b.language });
+                b.language = payload_language(t);
             }
         }
     }
 }
 
-/// The language a flags / index payload reads back with: the type's fixed one, else the given one,
-/// else `markdown`.
-fn payload_language(t: ArtifactType, lang: &str) -> String {
-    let l = lang_for(t, lang);
+/// The language a flags / index payload reads back with: the type's fixed one, else `markdown`
+/// (W6, D-60: no frontmatter `language` can name another).
+fn payload_language(t: ArtifactType) -> String {
+    let l = lang_for(t, "");
     if l.is_empty() {
         PAYLOAD_LANG.to_owned()
     } else {
@@ -143,29 +147,40 @@ fn payload_language(t: ArtifactType, lang: &str) -> String {
     }
 }
 
+/// The wire field of the first non-empty value whose key belongs only to other kinds: the file's
+/// kind has no key for it, so writing would drop it silently (W6: refused, never lost).
+fn foreign_field(m: &ArtifactModel) -> Option<&'static str> {
+    let own = KindRegistry::of(m.artifact_type).props();
+    KindRegistry::all()
+        .iter()
+        .flat_map(|k| k.props().keys())
+        .filter(|k| own.find(k.disk).is_none())
+        .find(|k| match (k.write)(m) {
+            PropValue::Text(t) => !single_line(t).is_empty(),
+            PropValue::Flag(b) => b,
+            PropValue::List(l) => l.iter().any(|s| !js_trim(s).is_empty()),
+            PropValue::Absent => false,
+        })
+        .map(|k| k.wire)
+}
+
 /// `(path, value)` pairs; the first differing pair names the field.
 fn flatten(m: &ArtifactModel) -> Vec<(String, String)> {
     let kv = |k: &str, v: String| (k.to_owned(), v);
-    // Labels are wire names (D-56). Scalars and the flag in `keys()` order, then the lists with
-    // `tags` before `paths` (today's order, D-66; `keys()` has `paths` first).
+    // Labels are wire names (D-56): scalars and the flag in the kind's key order, then the lists
+    // with `tags` first (D-66).
     let mut v = Vec::new();
     let mut lists = Vec::new();
-    for k in UnionProperties.keys() {
+    for k in KindRegistry::of(m.artifact_type).props().keys() {
         match (k.write)(m) {
             PropValue::Text(t) => v.push(kv(k.wire, t.to_owned())),
             PropValue::Flag(b) => v.push(kv(k.wire, b.to_string())),
             PropValue::List(l) => lists.push(kv(k.wire, format!("{l:?}"))),
-            PropValue::Payload | PropValue::Absent => {}
+            PropValue::Absent => {}
         }
     }
-    // Depends on `keys()` ending `…paths, tags`: reversed, tags come first.
-    debug_assert!(
-        lists
-            .iter()
-            .map(|l| l.0.as_str())
-            .eq([shared::PATHS.wire, shared::TAGS.wire])
-    );
-    v.extend(lists.into_iter().rev());
+    lists.sort_by_key(|(k, _)| k != shared::TAGS.wire);
+    v.extend(lists);
     v.push(kv("blocks", m.blocks.len().to_string()));
     for (i, b) in m.blocks.iter().enumerate() {
         v.push(kv(&format!("blocks/{i}/heading"), b.heading.clone()));
@@ -246,6 +261,7 @@ pub fn from_parsed(p: &ParsedArtifact) -> ArtifactModel {
         description: s(&fm.description),
         tags: fm.tags.clone().unwrap_or_default(),
         extension: s(&fm.extension),
+        output_file_name: s(&fm.output_file_name),
         provider: s(&fm.provider),
         model: s(&fm.model),
         version: s(&fm.version),

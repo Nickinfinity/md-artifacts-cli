@@ -1,7 +1,6 @@
 ---
 MDArtifact_Type: Template
 title: rs-render-sep-gt-not-a-token
-language: js
 ---
 
 ```js

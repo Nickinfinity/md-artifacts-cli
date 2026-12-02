@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
 title: Esc
-extension: sh
+Template_Extension: sh
 ---
 
 ```sh

@@ -109,7 +109,7 @@ fn named_regions_and_notes_between_them_round_trip() {
 
 #[test]
 fn single_region_keeps_its_name_and_an_explicit_language() {
-    let src = "---\nMDArtifact_Type: AIAgentsInstructions\nlanguage: python\ntarget: run.py\n---\n\n%%oa:start Main%%\nprint(1)\n%%oa:end%%\n";
+    let src = "---\nMDArtifact_Type: AIAgentsInstructions\nAIAgentsIns_Target: run.py\n---\n\n%%oa:start Main%%\nprint(1)\n%%oa:end%%\n";
     assert_eq!(round_trip(src, "AIAgentsInstructions/a.md"), src);
 }
 
@@ -131,7 +131,7 @@ fn index_body_and_paths_round_trip() {
     let src = "---
 MDArtifact_Type: AIAgentsInstructions
 title: Harness
-index: true
+MDArtifact_Index: true
 paths:
   - agents
   - docs/agents

@@ -6,9 +6,10 @@
 mod common;
 
 use mda_core::error::FieldReason;
+use mda_core::kinds::KindRegistry;
 use mda_core::model::{ArtifactModel, ParsedArtifact};
 use mda_core::parse::parse_from_content;
-use mda_core::properties::{PropertySchema, UnionProperties};
+use mda_core::registry::ArtifactType;
 use mda_core::serialize::{SerializeError, from_parsed, serialize};
 use mda_core::vks::emit_body;
 use serde_json::{Value, json};
@@ -52,7 +53,6 @@ fn snippet_minimal_is_byte_exact() {
             "MDArtifact_Type: Snippet",
             "title: Minimal Snippet",
             "description: Smallest valid snippet.",
-            "language: javascript",
             "---",
             "",
             "```javascript",
@@ -104,7 +104,6 @@ fn quoted_default_emits_tags_and_a_vars_fence() {
             "MDArtifact_Type: Snippet",
             "title: Quoted Default Snippet",
             "description: Tests verbatim default preservation with quoted strings.",
-            "language: javascript",
             "tags:",
             "  - ui",
             "  - state",
@@ -134,7 +133,6 @@ fn command_locked_language_is_bash_regardless_of_the_block() {
             "MDArtifact_Type: Command",
             "title: Deploy Command",
             "description: Deploy to a named environment and region.",
-            "language: bash",
             "tags:",
             "  - deploy",
             "---",
@@ -214,21 +212,21 @@ fn blank_scalar_emits_no_line() {
 
 #[test]
 fn key_order_is_pinned() {
-    let keys: Vec<&str> = UnionProperties.keys().iter().map(|k| k.disk).collect();
+    let keys: Vec<&str> = KindRegistry::of(ArtifactType::Template)
+        .props()
+        .keys()
+        .iter()
+        .map(|k| k.disk)
+        .collect();
     assert_eq!(
         keys,
         [
             "MDArtifact_Type",
             "title",
             "description",
-            "language",
-            "extension",
-            "provider",
-            "model",
-            "version",
-            "env",
-            "target",
-            "index",
+            "Template_Extension",
+            "Template_FileName",
+            "MDArtifact_Index",
             "paths",
             "tags"
         ]
@@ -251,12 +249,12 @@ fn hostile_frontmatter_many_keys_last_duplicate_wins() {
 
 // ── Group B ──────────────────────────────────────────────────────────────────
 
-const MINIMAL: &str = "---\nMDArtifact_Type: Snippet\ntitle: Minimal Snippet\ndescription: Smallest valid snippet.\nlanguage: javascript\n---\n<!-- c -->\n\n```javascript\nconsole.log('hello');\n```\n";
-const QUOTED: &str = "---\nMDArtifact_Type: Snippet\ntitle: Q\nlanguage: javascript\ntags: [ui, state]\n---\n\n```javascript\nelement.className = <VK-x>;\n```\n\nvars:\n```yaml VKs\nVK-x: '\"active\"'\n```\n";
+const MINIMAL: &str = "---\nMDArtifact_Type: Snippet\ntitle: Minimal Snippet\ndescription: Smallest valid snippet.\n---\n<!-- c -->\n\n```javascript\nconsole.log('hello');\n```\n";
+const QUOTED: &str = "---\nMDArtifact_Type: Snippet\ntitle: Q\ntags: [ui, state]\n---\n\n```javascript\nelement.className = <VK-x>;\n```\n\nvars:\n```yaml VKs\nVK-x: '\"active\"'\n```\n";
 const PLAIN: &str = "---\nMDArtifact_Type: Snippet\ntitle: P\n---\n\n```\nSome plain text content.\nNo language highlight.\n```\n";
 const COMMAND: &str = "---\nMDArtifact_Type: Command\ntitle: Deploy Command\ntags: [deploy]\n---\n\n```\n./deploy.sh <VK-env> <VK-region>\n```\n\nvars:\n```yaml VKs\nVK-env: staging\nVK-region: us-east-1\n```\n";
 const MULTI: &str = "---\nMDArtifact_Type: Snippet\ntitle: API URLs\ntags: [api, urls]\n---\n\n## Development\nLocal development server URL.\n\n```javascript\nconst baseUrl = 'http://localhost:<VK-PORT>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-PORT: 3000\n```\n\n## Production\nProduction API base URL.\n\n```javascript\nconst baseUrl = 'https://api.<VK-DOMAIN>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-DOMAIN: example.com\n```\n";
-const ORPHAN: &str = "---\nMDArtifact_Type: Snippet\ntitle: O\nlanguage: javascript\n---\n\n```javascript\nconsole.log('no tokens here');\n```\n\nvars:\n```yaml VKs\nVK-extra: hello\n```\n";
+const ORPHAN: &str = "---\nMDArtifact_Type: Snippet\ntitle: O\n---\n\n```javascript\nconsole.log('no tokens here');\n```\n\nvars:\n```yaml VKs\nVK-extra: hello\n```\n";
 
 fn round_trip(src: &str, path: &str) -> (ParsedArtifact, ParsedArtifact, String) {
     let p1 = parse_from_content(src, path);
@@ -361,21 +359,25 @@ fn agent_keys_in_d3_order() {
     let md = ser(agent(json!({"tags":["review"]})));
     let at = |k: &str| md.find(k).unwrap();
     assert!(
-        md.contains("provider: Claude\n")
-            && md.contains("model: Opus\n")
-            && md.contains("version: 4.8\n")
+        md.contains("AIAgentsIns_Provider: Claude\n")
+            && md.contains("AIAgentsIns_Model: Opus\n")
+            && md.contains("AIAgentsIns_Version: 4.8\n")
     );
     assert!(
-        at("provider:") < at("model:")
-            && at("model:") < at("version:")
-            && at("version:") < at("tags:")
+        at("AIAgentsIns_Provider:") < at("AIAgentsIns_Model:")
+            && at("AIAgentsIns_Model:") < at("AIAgentsIns_Version:")
+            && at("AIAgentsIns_Version:") < at("tags:")
     );
 }
 
 #[test]
 fn empty_agent_keys_are_omitted() {
     let md = ser(agent(json!({"provider":"","model":"","version":""})));
-    assert!(!md.contains("provider:") && !md.contains("model:") && !md.contains("version:"));
+    assert!(
+        !md.contains("AIAgentsIns_Provider:")
+            && !md.contains("AIAgentsIns_Model:")
+            && !md.contains("AIAgentsIns_Version:")
+    );
 }
 
 #[test]
@@ -387,9 +389,26 @@ fn newline_injection_in_provider_cannot_override_the_type() {
 }
 
 #[test]
+fn a_field_of_another_kind_is_refused_not_dropped() {
+    for (field, v) in [
+        ("extension", "md"),
+        ("env", "e"),
+        ("outputFileName", "o.txt"),
+    ] {
+        let m = model(agent(json!({ field: v })));
+        match serialize(&m, MAX) {
+            Err(SerializeError::Field { field: f, reason }) => {
+                assert_eq!((f.as_str(), reason), (field, FieldReason::RoundTrip));
+            }
+            other => panic!("{field}: {other:?}"),
+        }
+    }
+}
+
+#[test]
 fn all_ten_frontmatter_strings_round_trip() {
     let m = model(agent(
-        json!({"description":"d","extension":"md","env":"e","target":"AGENTS.md","tags":["a"]}),
+        json!({"description":"d","target":"AGENTS.md","tags":["a"]}),
     ));
     let out = serialize(&m, MAX).unwrap();
     assert_eq!(
@@ -461,7 +480,7 @@ fn model_var_order_does_not_matter_and_locked_language_is_normalised() {
     );
     assert!(ok.is_ok(), "{ok:?}");
     let out = ser(json!({"artifactType":"Command","blocks":[{"language":"sh","code":"ls"}]}));
-    assert!(out.contains("language: bash\n") && out.contains("```bash\n"));
+    assert!(!out.contains("language:") && out.contains("```bash\n"));
 }
 
 #[test]

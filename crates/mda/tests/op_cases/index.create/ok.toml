@@ -5,15 +5,15 @@ params = { type = "Template", dir = "Templates/gen", paths = ["a.ts", "sub/b.ts"
 written = 5
 skipped = 0
 results = [
-  { relPath = "a.ts", status = "written", path = "Templates/gen/a.md", hash = "edbe2a3a54e750795db4571627562de96467a6a0e35847d7f592e1bf6828dcf2", warnings = [], containsEscape = false },
-  { relPath = "sub/b.ts", status = "written", path = "Templates/gen/sub/b.md", hash = "506803b0bbf0f48c99da3070f0e4a2178fac4f1d78357f6e7725faa0642ae04c", warnings = [], containsEscape = false },
-  { relPath = "dir/a.ts", status = "written", path = "Templates/gen/dir/a.md", hash = "edbe2a3a54e750795db4571627562de96467a6a0e35847d7f592e1bf6828dcf2", warnings = [], containsEscape = false },
-  { relPath = "dir/a.tsx", status = "written", path = "Templates/gen/dir/a-2.md", hash = "06f9052e4ec3fc17c486fe6246f5d625bfd6d8349e78bec462aaa1618e7c4940", warnings = [], containsEscape = false },
-  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "af68ac8b760ff232186b2e5b3875c8a103627521dcce99f6d52254327f9401e3", warnings = [], containsEscape = false },
+  { relPath = "a.ts", status = "written", path = "Templates/gen/a.md", hash = "5514e794d6012aa7aa8b47ec0c378d0da2c9924857ec5a33332375453ab316b2", warnings = [], containsEscape = false },
+  { relPath = "sub/b.ts", status = "written", path = "Templates/gen/sub/b.md", hash = "7081fc8c3e38e41e9ecc8a9e402f7d91303bdee06470afd9fb61e0e1de43835d", warnings = [], containsEscape = false },
+  { relPath = "dir/a.ts", status = "written", path = "Templates/gen/dir/a.md", hash = "5514e794d6012aa7aa8b47ec0c378d0da2c9924857ec5a33332375453ab316b2", warnings = [], containsEscape = false },
+  { relPath = "dir/a.tsx", status = "written", path = "Templates/gen/dir/a-2.md", hash = "fa01562ef1761193cb06210d8ae35ab28bd4aff3e12af87eec43fa8c7350c1e2", warnings = [], containsEscape = false },
+  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "a6d371a957ef0131b7c7ef41f611eab886dc4f309e97db460528f00e41a40691", warnings = [], containsEscape = false },
 ]
 [expect_files]
- "Templates/gen/a.md" = "---\nMDArtifact_Type: Template\ntitle: a\nextension: ts\n---\n\n```\n```\n"
-"Templates/gen/sub/b.md" = "---\nMDArtifact_Type: Template\ntitle: b\nextension: ts\n---\n\n```\n```\n"
-"Templates/gen/dir/a.md" = "---\nMDArtifact_Type: Template\ntitle: a\nextension: ts\n---\n\n```\n```\n"
-"Templates/gen/dir/a-2.md" = "---\nMDArtifact_Type: Template\ntitle: a-2\nextension: tsx\n---\n\n```\n```\n"
-"Templates/gen/index.md" = "---\nMDArtifact_Type: Template\ntitle: Index\nindex: true\n---\n\n1. [[a]]\n2. [[sub/b]]\n3. [[dir/a]]\n4. [[dir/a-2]]\n"
+ "Templates/gen/a.md" = "---\nMDArtifact_Type: Template\ntitle: a\nTemplate_Extension: ts\n---\n\n```\n```\n"
+"Templates/gen/sub/b.md" = "---\nMDArtifact_Type: Template\ntitle: b\nTemplate_Extension: ts\n---\n\n```\n```\n"
+"Templates/gen/dir/a.md" = "---\nMDArtifact_Type: Template\ntitle: a\nTemplate_Extension: ts\n---\n\n```\n```\n"
+"Templates/gen/dir/a-2.md" = "---\nMDArtifact_Type: Template\ntitle: a-2\nTemplate_Extension: tsx\n---\n\n```\n```\n"
+"Templates/gen/index.md" = "---\nMDArtifact_Type: Template\ntitle: Index\nMDArtifact_Index: true\n---\n\n1. [[a]]\n2. [[sub/b]]\n3. [[dir/a]]\n4. [[dir/a-2]]\n"

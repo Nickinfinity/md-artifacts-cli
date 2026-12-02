@@ -40,8 +40,6 @@ pub enum PropValue<'a> {
     Flag(bool),
     /// A list.
     List(&'a [String]),
-    /// The payload's language: the emitter substitutes the fence language, the guard skips it.
-    Payload,
     /// A key the model does not carry (LeetCode keys until W11).
     Absent,
 }

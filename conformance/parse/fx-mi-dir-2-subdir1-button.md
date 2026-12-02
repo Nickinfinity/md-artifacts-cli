@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
 title: Button
-extension: .tsx
+Template_Extension: .tsx
 ---
 
 ```tsx

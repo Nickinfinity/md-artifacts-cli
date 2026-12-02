@@ -6,8 +6,10 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use super::text::{compile, js_lines, js_trim};
+use crate::kinds::KindRegistry;
 use crate::model::Frontmatter;
-use crate::properties::{PropValue, PropertySchema, UnionProperties, ValueShape};
+use crate::properties::shared::TYPE;
+use crate::properties::{PropValue, PropertyKey, ValueShape};
 use crate::registry::ArtifactType;
 
 // `---x` closes too (no line-end anchor after the closing dashes) and `---\n---` is not a block:
@@ -24,20 +26,36 @@ pub(super) fn strip(content: &str) -> &str {
 }
 
 /// Frontmatter of `content`; `default` is the directory-derived type for files that name none.
+/// The type is resolved first (the last valid `MDArtifact_Type` wins), then only that kind's keys
+/// are read (W6): a key of another kind is ignored like any unknown key.
 pub(super) fn parse(content: &str, default: ArtifactType) -> Frontmatter {
     let mut fm = Frontmatter::new(default);
     let Some(block) = BLOCK_RE.captures(content).and_then(|c| c.get(1)) else {
         return fm;
     };
-    let mut lines = js_lines(block.as_str()).peekable();
+    read_keys(&mut fm, block.as_str(), &|k| {
+        (k == TYPE.disk).then_some(&TYPE)
+    });
+    let schema = KindRegistry::of(fm.artifact_type).props();
+    read_keys(&mut fm, block.as_str(), &|k| schema.find(k));
+    fm
+}
+
+/// One pass over the frontmatter lines, storing every key `find` knows (the last occurrence wins).
+fn read_keys(
+    fm: &mut Frontmatter,
+    block: &str,
+    find: &dyn Fn(&str) -> Option<&'static PropertyKey>,
+) {
+    let mut lines = js_lines(block).peekable();
     while let Some(line) = lines.next() {
         let Some((key, raw)) = split_kv(line) else {
             continue;
         };
-        let list_key = UnionProperties
-            .find(key)
-            .filter(|k| k.shape == ValueShape::List);
-        if let (true, Some(k)) = (raw.is_empty(), list_key) {
+        let Some(k) = find(key) else {
+            continue;
+        };
+        if raw.is_empty() && k.shape == ValueShape::List {
             // A YAML block list (`tags:` then `  - a` lines), as Obsidian's property editor writes
             // it; the TS parser reads inline arrays only (#56, deviation by #37).
             let mut items = Vec::new();
@@ -45,12 +63,11 @@ pub(super) fn parse(content: &str, default: ArtifactType) -> Frontmatter {
                 items.extend(item);
                 lines.next();
             }
-            (k.read)(&mut fm, PropValue::List(&items));
+            (k.read)(fm, PropValue::List(&items));
         } else {
-            apply(&mut fm, key, raw);
+            apply(fm, k, raw);
         }
     }
-    fm
 }
 
 /// `- value` (any indent) → `Some(Some(value))` without one pair of matching quotes, `Some(None)`
@@ -83,11 +100,8 @@ pub(crate) fn body_range(content: &str) -> Option<Range<usize>> {
     BLOCK_RE.captures(content)?.get(1).map(|m| m.range())
 }
 
-fn apply(fm: &mut Frontmatter, key: &str, raw: &str) {
-    let Some(k) = UnionProperties.find(key) else {
-        return;
-    };
-    // Exact match only: `snippet` (wrong case) falls back to the directory type (TYPE's read).
+/// Stores `raw` through `k`'s binding, shaped by the key (exact-case match already done by `find`).
+fn apply(fm: &mut Frontmatter, k: &PropertyKey, raw: &str) {
     let items;
     let value = match k.shape {
         ValueShape::Scalar => PropValue::Text(raw),
@@ -130,7 +144,7 @@ mod tests {
     #[test]
     fn block_list_tags_and_paths() {
         let f = fm(
-            "title: T\ntags:\n  - agents\n  - ai-config\npaths:\n- src/a.ts\n- 'b,c.ts'\nmodel: X",
+            "title: T\ntags:\n  - agents\n  - ai-config\npaths:\n- src/a.ts\n- 'b,c.ts'\nAIAgentsIns_Model: X",
         );
         assert_eq!(
             f.tags.as_deref(),
@@ -140,7 +154,8 @@ mod tests {
             f.paths.as_deref(),
             Some(&["src/a.ts".to_owned(), "b,c.ts".to_owned()][..])
         );
-        assert_eq!(f.model.as_deref(), Some("X"));
+        // Another kind's key is ignored like an unknown one (W6: a Snippet has no agent keys).
+        assert_eq!(f.model, None);
     }
 
     #[test]

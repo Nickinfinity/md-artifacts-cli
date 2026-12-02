@@ -49,7 +49,6 @@ fn description_replaced_others_unchanged() {
         "type: template",
         "title: My Template",
         "description: Original description",
-        "language: typescript",
         "---",
     ]);
     let want = c.replace("Original description", "Updated description");
@@ -77,15 +76,8 @@ fn absent_field_is_inserted_before_closing_dashes() {
 // Rust-only: §1.4 order, not "before ---".
 #[test]
 fn absent_field_is_inserted_in_key_order() {
-    let c = j(&["---", "title: T", "language: py", "tags: [a]", "---"]);
-    let want = j(&[
-        "---",
-        "title: T",
-        "description: d",
-        "language: py",
-        "tags: [a]",
-        "---",
-    ]);
+    let c = j(&["---", "title: T", "tags: [a]", "---"]);
+    let want = j(&["---", "title: T", "description: d", "tags: [a]", "---"]);
     assert_eq!(field(&c, FmField::Description, "d"), Ok(want));
 }
 
@@ -96,10 +88,9 @@ fn multi_field_frontmatter_keeps_order() {
         "type: command",
         "title: Deploy",
         "description: Deploy to production",
-        "language: bash",
         "tags: [deploy, prod]",
-        "env: production",
-        "target: terminal",
+        "Command_Env: production",
+        "AIAgentsIns_Target: terminal",
         "---",
     ]);
     let want = c.replace("title: Deploy\n", "title: Deploy to Prod\n");
@@ -165,7 +156,6 @@ fn single_replace_keeps_info_string() {
         "---",
         "type: snippet",
         "title: Counter",
-        "language: javascript",
         "---",
         "",
         "```javascript",
@@ -176,7 +166,6 @@ fn single_replace_keeps_info_string() {
         "---",
         "type: snippet",
         "title: Counter",
-        "language: javascript",
         "---",
         "",
         "```javascript",
@@ -286,15 +275,7 @@ fn unknown_heading_is_block_not_found() {
 
 #[test]
 fn round_trip_single() {
-    let c = j(&[
-        "---",
-        "language: python",
-        "---",
-        "",
-        "```python",
-        "print(\"old\")",
-        "```",
-    ]);
+    let c = j(&["---", "---", "", "```python", "print(\"old\")", "```"]);
     let new = "print(\"new\")\nprint(\"line2\")";
     let out = patch_code(&c, P, &CodeTarget::Single, new).unwrap();
     assert_eq!(parse_from_content(&out, P).code, new);

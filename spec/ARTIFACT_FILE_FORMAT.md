@@ -51,7 +51,6 @@ are defined in `mda-core/src/error.rs`, which cannot depend on the ops crate.
 MDArtifact_Type: Snippet
 title: Human-readable title
 description: Short explanation
-language: javascript
 tags: [tag1, tag2]
 ---
 
@@ -68,21 +67,30 @@ VK-variableName: defaultValue
 ### 1.1 Frontmatter
 
 YAML-*looking* lines between `---` fences at the very start of the file. **It is not parsed as YAML:**
-each line is split on its **first** `:`; the key and value are trimmed. Unknown keys are ignored.
+each line is split on its **first** `:`; the key and value are trimmed. The type is resolved first
+(the last valid `MDArtifact_Type` wins, else the directory, §5); then **only the keys of that type**
+are read (the table below and §5): a key of another type is ignored like any unknown key, and a
+model carrying a value the type has no key for is refused on write (`artifact.unrepresentable{field, reason: round_trip}`,
+never dropped). Own keys are `<Prefix>_<Property>` (prefix per type, §5); `title`, `description`,
+`paths` and `tags` are shared and unprefixed (until the title and index reformat).
 
 | Key | Kind | Notes |
 |---|---|---|
 | `MDArtifact_Type` | string | **Required in spirit.** Exact, case-sensitive PascalCase match against the registry: `Snippet`, `AIAgentsInstructions`, `Command`, `Template`, `Variables`, `AIPrompt`. Missing or unrecognised → the type derived from the artifact's **directory** (§5). Never a hardcoded default, never a case-insensitive match |
-| `title`, `description`, `language`, `env`, `target` | string | single line |
-| `extension` | string | `Template` only (§5.1) |
-| `provider`, `model`, `version` | string | `AIAgentsInstructions` only (§5.2) |
+| `title`, `description` | string | single line, every type |
+| `Template_Extension`, `Template_FileName` | string | `Template` only (§5.1); single line |
+| `AIAgentsIns_Provider`, `AIAgentsIns_Model`, `AIAgentsIns_Version`, `AIAgentsIns_Target` | string | `AIAgentsInstructions` only (§5.2); single line |
+| `Command_Env` | string | `Command` only; single line |
 | `tags`, `paths` | inline array or block list | `[a, b]`; brackets optional; split on `,`, trimmed, empties dropped. Or, with an empty value, the following `- item` lines (any indent; one pair of matching quotes stripped; empties dropped) — the form Obsidian's property editor writes (engine only; the extension reads inline arrays). **Emitted as a block list** (W7c). `paths` is index-only (§8) |
-| `index` | boolean | **only the exact value `true`** is true (§8) |
+| `MDArtifact_Index` | boolean | **only the exact value `true`** is true (§8) |
+
+There is **no `language` key**: the payload carries its language (the fence info string; `markdown`
+for a flags or index payload, or the type's fixed language). A `language:` line is an unknown key.
 
 - **`MDArtifact_Type` is the only type key.** A legacy `type: <lowercase>` line is **not read** — not as
   a fallback, not as a second key. It is an unrecognised line; the other keys still parse, and the type
   falls back to the directory default.
-- **`index` and `paths` are emitted** when the model sets them (§8.7; `paths` since W7c).
+- **`MDArtifact_Index` and `paths` are emitted** when the model sets them (§8.7; `paths` since W7c).
 - A blank line after the closing `---` is optional.
 
 ### 1.2 Code block
@@ -105,19 +113,20 @@ defaults section is kept, after the detected ones.
 
 ### 1.4 Emission rules (single block)
 
-- **Frontmatter key order** (W7c: `tags` last, where Obsidian's property editor keeps it):
-  `MDArtifact_Type`, `title`, `description`, `language`, `extension`, `provider`, `model`, `version`,
-  `env`, `target`, `index`, `paths`, `tags`. Empty values are omitted (`MDArtifact_Type` is always
-  emitted); `index` only as `index: true` (§8.7). `paths` and `tags` are YAML block lists
-  (`tags:` then one `  - item` line each).
-- **Single-line values.** `title`, `description`, `env`, `target`, `extension`, `provider`, `model`,
-  `version`: every `\r\n` / `\r` / `\n` becomes one space, runs of spaces collapse. A newline would
+- **Frontmatter key order** (per type; `tags` last, where Obsidian's property editor keeps it):
+  `MDArtifact_Type`, `title`, `description`, then the type's own keys (`Template_Extension`,
+  `Template_FileName` · `AIAgentsIns_Provider`, `AIAgentsIns_Model`, `AIAgentsIns_Version`,
+  `AIAgentsIns_Target` · `Command_Env`), then `MDArtifact_Index`, `paths`, `tags`. Empty values are
+  omitted (`MDArtifact_Type` is always emitted); `MDArtifact_Index` only as `MDArtifact_Index: true`
+  (§8.7). `paths` and `tags` are YAML block lists (`tags:` then one `  - item` line each).
+  `initialize.types` reports each type's list as `propertyKeys`.
+- **Single-line values.** Every string key: every `\r\n` / `\r` / `\n` becomes one space, runs of spaces collapse. A newline would
   otherwise inject a sibling key on re-parse. A `tags` / `paths` item must not contain `\n` or `\r`
   and must not be wrapped in one pair of matching quotes (the reader strips them); the round-trip guard
   refuses such an item (`artifact.unrepresentable`). A `,` is fine in a block list (W7c).
-- **Language in both places:** a single-block file emits `language:` in the frontmatter **and** on the
-  fence; the parser hoists the fence language into the model when frontmatter lacks it.
-- **Plain text** (`language` empty): a bare ```` ``` ```` fence and **no** `language` key at all.
+- **Language on the fence only:** the block's language is written as the fence info string and read
+  back from it; the frontmatter never carries it (W6).
+- **Plain text** (language empty): a bare ```` ``` ```` fence.
 - **Defaults:** a `vars:` label then a ```` ```yaml VKs ```` fence, emitted **only if** at least one var has
   a non-empty value or a structured value (§9.3). Body per §9.5.
 - **Empty whole-file body:** a `Template` / `AIAgentsInstructions` model with empty code is written with an
@@ -145,7 +154,7 @@ file**. Each section is a block.
 - **Nothing before the first `##`**: no top-level code fence and no top-level vks fence. The parser
   reads the first fence and first vks fence of the file unconditionally, so emitting one would hoist a
   block's content to file level on re-parse.
-- **No `language:` in frontmatter**; each block's fence carries its own.
+- Each block's fence carries its own language (no frontmatter `language`, §1.1).
 - **Per block:** `## <heading>`, optional one-line description, blank line, the code fence, then the
   optional defaults fence (same emit-when rule as §1.4).
 
@@ -186,7 +195,6 @@ and for **variable sets** (§6).
 ---
 MDArtifact_Type: Variables
 title: Local services
-env: dev
 ---
 
 ```yaml VKs
@@ -289,14 +297,14 @@ over-refuse on purpose — the scanner is a line scanner, not a shell parser (Po
 Each type lives in a fixed vault directory (directory names are not configurable, decision E-10). The
 registry (`registry.rs`) is the single source for these properties.
 
-| `MDArtifact_Type` | Directory | `language` | Payload | Multi-block | Whole-file | Notes |
+| `MDArtifact_Type` | Directory | Language | Payload | Multi-block | Whole-file | Notes |
 |---|---|---|---|---|---|---|
-| `Snippet` | `Snippets/` | free (or plain text) | code fence | yes | no | |
-| `Command` | `Commands/` | **locked to `bash`** | code fence | yes | no | The emitter writes `bash` in frontmatter (single-block) and on every fence; `sh` or an empty fence still parses and is normalised on write |
-| `Template` | `Templates/` | free | code fence or flags | **no** | **yes** | §5.1. May be an index (§8) |
-| `AIAgentsInstructions` | `AIAgentsInstructions/` | optional | flags or code fence | yes (authoring) / one region to write | **yes** | §5.2. May be an index (§8) |
-| `Variables` | `Variables/` | n/a | the vks fence | yes (sub-sets) | no | §3, §6 |
-| `AIPrompt` | `AIPrompts/` | always `markdown` | **flags** | yes (named regions) | no | §5.3 |
+| `Snippet` | `Snippets/` | free (or plain text) | code fence | yes | no | Prefix `Snippet` (no own keys) |
+| `Command` | `Commands/` | **locked to `bash`** | code fence | yes | no | Prefix `Command`, own key `Command_Env`. The emitter writes `bash` on every fence; `sh` or an empty fence still parses and is normalised on write |
+| `Template` | `Templates/` | free | code fence or flags | **no** | **yes** | §5.1. Prefix `Template`. May be an index (§8) |
+| `AIAgentsInstructions` | `AIAgentsInstructions/` | optional | flags or code fence | yes (authoring) / one region to write | **yes** | §5.2. Prefix `AIAgentsIns`. May be an index (§8) |
+| `Variables` | `Variables/` | n/a | the vks fence | yes (sub-sets) | no | §3, §6. Prefix `Variables` (no own keys) |
+| `AIPrompt` | `AIPrompts/` | always `markdown` | **flags** | yes (named regions) | no | §5.3. Prefix `AIPrompt` (no own keys) |
 | `LeetCode` | `LeetCode/` | n/a | its own format | n/a | no | Exercises: `spec/LEETCODE_FILE_FORMAT.md` (registry `format: leetcode`, disabled by default). Generic content ops answer `artifact.unsupported_type`; tree, rename (without a model), delete and `naming.check` accept it |
 
 **Whole-file types** produce a file in a workspace folder instead of text for insertion. Only these
@@ -307,11 +315,12 @@ supplies.
 
 - **Single block only.** A 2+ block template is a validation error at write time; nothing is written.
 - **Output file name — precedence:** the name the user typed (if it carries an extension it wins whole)
-  → frontmatter `extension:` (leading dot optional) → the extension of **frontmatter `language`**
-  (`language.rs`). A typed name without an extension gets the extension appended. The stem, when not
+  → `Template_Extension:` (leading dot optional) → the extension of the **payload language**
+  (`language.rs`; the fence info string). `Template_FileName` is read and written (wire
+  `outputFileName`) but does not name the output yet (the delivery reformat). A typed name without an extension gets the extension appended. The stem, when not
   typed, is the **raw title**, else the vault file's name (without `.md`), else `template` — trailing
   dots stripped, never slugified (W3 R-25(2), extension parity).
-- **Every input is a path-injection surface** — the typed name, `extension:` and the title fallback: a
+- **Every input is a path-injection surface** — the typed name, `Template_Extension:` and the title fallback: a
   value containing `/`, `\`, `..` or NUL is **rejected, never sanitised** (`naming.path_injection`).
   The final name is also validated, first failure wins: more than 255 bytes; empty; a leading or trailing
   space; a **trailing** dot (or all dots — a leading dot is allowed: `.env`, `.cursorrules`); any of
@@ -325,19 +334,19 @@ supplies.
 ---
 MDArtifact_Type: AIAgentsInstructions
 title: Code reviewer
-provider: Claude
-model: Opus
-version: "4.8"
-target: CLAUDE.md
+AIAgentsIns_Provider: Claude
+AIAgentsIns_Model: Opus
+AIAgentsIns_Version: "4.8"
+AIAgentsIns_Target: CLAUDE.md
 ---
 ~~~
 
-- `provider` / `model` / `version`: optional, free text, single line, metadata only (they change no
+- `AIAgentsIns_Provider` / `AIAgentsIns_Model` / `AIAgentsIns_Version`: optional, free text, single line, metadata only (they change no
   behaviour). Empty values are omitted. They round-trip.
-- **Output file name:** `target:` **verbatim** (e.g. `CLAUDE.md`, `.cursorrules`), never
+- **Output file name:** `AIAgentsIns_Target:` **verbatim** (e.g. `CLAUDE.md`, `.cursorrules`), never
   extension-appended; absent → the **raw title**, else the vault file's name (trailing dots stripped,
   not slugified) + `.md` unless it already carries an extension, else `agent.md`. A typed name is used
-  verbatim. The typed name, `target:` and the fallback are path-injection surfaces (same rejection and
+  verbatim. The typed name, `AIAgentsIns_Target:` and the fallback are path-injection surfaces (same rejection and
   validation rules as §5.1).
 - Writing requires a single block/region, even though authoring may use several.
 - Usually authored with flags (§7); a fence also works (§7.5).
@@ -371,7 +380,7 @@ comment syntax so they are invisible in reading view:
 ---
 MDArtifact_Type: AIAgentsInstructions
 title: Code reviewer
-target: CLAUDE.md
+AIAgentsIns_Target: CLAUDE.md
 ---
 
 Scratch notes — not part of the artifact.
@@ -411,7 +420,7 @@ npm test
   itself.
 - **One region → single-block file** (its name is decorative). **Two or more → one block per region**,
   the flag name as the block heading.
-- `language` defaults to `markdown` (an explicit `language:` wins).
+- The payload language is `markdown`, or the type's fixed language (there is no frontmatter `language`, §1.1).
 - **Lenient:** an unterminated start runs to end of file; a second start inside an open region is content.
 - **`***` inside a region is chrome:** every line consisting only of asterisks (`***`, `*****`, padded)
   between a start and an end is dropped. `**`, `* * *`, `***text***` are content. Outside regions, in
@@ -469,7 +478,7 @@ the same object back. Absent (the default) means **fenced** (§1–§2).
 
 ~~~md
 ---
-<frontmatter; no `language:` when it is the default `markdown`>
+<frontmatter (no `language`, §1.1)>
 ---
 
 <regions[0].notes>
@@ -513,16 +522,16 @@ vars:
   file; a code patch there stays refused.
 ---
 
-## 8. Template indexes — `index: true`
+## 8. Template indexes — `MDArtifact_Index: true`
 
-A whole-file artifact carrying `index: true` whose body **links** sibling artifacts; running it writes
+A whole-file artifact carrying `MDArtifact_Index: true` whose body **links** sibling artifacts; running it writes
 **every linked file** in one run. No new type, directory or command is involved.
 
 ~~~md
 ---
 MDArtifact_Type: Template
 title: React component scaffold
-index: true
+MDArtifact_Index: true
 paths: [src/components, packages/ui/src]
 ---
 
@@ -535,7 +544,7 @@ paths: [src/components, packages/ui/src]
 
 | Key | Meaning |
 |---|---|
-| `index` | Only the exact value `true` marks an index. Valid only on whole-file types; elsewhere it is ignored |
+| `MDArtifact_Index` | Only the exact value `true` marks an index. Valid only on whole-file types; elsewhere it is ignored |
 | `paths` | Extra destination folders offered for every link: workspace-relative, POSIX, file-level, suggestions only |
 
 An index is **never written verbatim**: running it writes the linked files, not itself.
@@ -603,9 +612,9 @@ is in-memory and per run; nothing is written to the vault.
 
 ### 8.7 Emission
 
-`index` is an ordinary frontmatter property of the model (W3b Q4): a model with `index: true` emits
-`index: true` (unquoted) and `index: false` is never written. `paths` is a model field too since W7c,
-emitted right after `index` as a block list; `tags` follows (§1.4). `index.create` and
+`MDArtifact_Index` is an ordinary frontmatter property (wire field `index`, W3b Q4): a model with
+`index: true` emits `MDArtifact_Index: true` (unquoted) and `false` is never written. `paths` is a model
+field too since W7c, emitted right after `MDArtifact_Index` as a block list; `tags` follows (§1.4). `index.create` and
 `artifact.create` both use them. `artifact.update` rewrites an index file when the model carries its
 `paths` (a model that drops them is refused, §7.6).
 

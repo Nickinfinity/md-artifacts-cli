@@ -38,6 +38,14 @@ path = "AIAgentsInstructions/reviewer.md"
 origin = "rust"
 
 [[cases]]
+id = "ft01-template-props"
+kind = "parse"
+input = "parse/ft01-template-props.md"
+expected = "parse/ft01-template-props.expected.json"
+path = "Templates/out.md"
+origin = "rust"
+
+[[cases]]
 id = "dev-bom"
 kind = "parse"
 input = "parse/dev-bom.md"
@@ -122,15 +130,6 @@ input = "parse/fp-an-existing-code-fence-still-wins-over-the-bare.md"
 expected = "parse/fp-an-existing-code-fence-still-wins-over-the-bare.expected.json"
 path = "AIAgentsInstructions/reviewer.md"
 origin = "ts@b368c20"
-
-[[cases]]
-id = "fp-an-explicit-frontmatter-language-still-wins"
-kind = "parse"
-input = "parse/fp-an-explicit-frontmatter-language-still-wins.md"
-expected = "parse/fp-an-explicit-frontmatter-language-still-wins.expected.json"
-path = "AIAgentsInstructions/reviewer.md"
-origin = "ts@b368c20"
-deviates_from_ts = "W7c: read reports the payload layout (spec §7.6)"
 
 [[cases]]
 id = "fp-each-region-becomes-a-block-keyed-by-its-flag-na"

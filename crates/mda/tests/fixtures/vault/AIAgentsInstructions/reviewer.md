@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
 title: Reviewer
-target: CLAUDE.md
+AIAgentsIns_Target: CLAUDE.md
 ---
 
 %%oa:start%%

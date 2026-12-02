@@ -3,6 +3,12 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-02): W6 format of plan `refactoring-reformat` (MAC-38) — breaking**: own frontmatter keys are prefixed
+> (`Template_Extension`, `Template_FileName` (wire `outputFileName`, new model field), `AIAgentsIns_Provider|Model|Version|Target`,
+> `Command_Env`), the index flag is `MDArtifact_Index`; `language` left the frontmatter (the payload's fence carries it; D-60);
+> parse reads only the resolved kind's keys (`ArtifactKind::props()`), emit iterates them, the guard refuses a foreign-kind field
+> `artifact.unrepresentable{field, reason: round_trip}` (D-67); `UnionProperties` deleted; `initialize.types` rows end with
+> `propertyKeys` (`TypeCatalogRow`); guard `no_old_names.rs` bans the old keys inside frontmatter blocks; protocol 3.0 (unreleased).
 > **Status (2026-12-02): W6 seam of plan `refactoring-reformat` (MAC-38) — behaviour-neutral**: `mda-core/src/properties/`
 > (`PropertyKey` statics with a read / write Strategy each, `PropertySchema` (`keys`, `find`, `rank`), `SharedProperties`, `CompositeSchema`,
 > per-kind schemas, `UnionProperties` (seam reads: every key for every type; deleted in the W6 format)); `ArtifactKind::props()`; `names.rs` →

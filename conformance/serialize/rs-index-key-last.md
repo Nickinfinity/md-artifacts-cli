@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
 title: Index
-target: CLAUDE.md
-index: true
+AIAgentsIns_Target: CLAUDE.md
+MDArtifact_Index: true
 tags:
   - a
 ---

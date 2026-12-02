@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
 title: Widget
-extension: ts
+Template_Extension: ts
 ---
 
 ```ts

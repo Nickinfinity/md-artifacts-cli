@@ -1,7 +1,6 @@
 ---
 MDArtifact_Type: Template
 title: rs-render-block-sep
-language: js
 ---
 
 ```js

@@ -3,22 +3,10 @@
 
 use std::collections::HashSet;
 
-use super::{SerializeError, frontmatter, is_empty_str, lang_for, vars_part};
+use super::{SerializeError, frontmatter, is_empty_str, vars_part};
 use crate::model::{ArtifactModel, ModelBlock, ParsedVar, RegionLayout};
-use crate::parse::PAYLOAD_LANG;
 use crate::parse::flags::{END_FLAG, start_flag, trim_blank_lines};
 use crate::parse::text::{js_trim, js_trim_end};
-
-/// The frontmatter `language:` of a one-block flagged or index payload: none when it is the
-/// parser's default, so the re-parse yields the same model.
-fn payload_lang(m: &ArtifactModel, b: &ModelBlock) -> String {
-    let lang = lang_for(m.artifact_type, &b.language);
-    if lang == PAYLOAD_LANG {
-        String::new()
-    } else {
-        lang
-    }
-}
 
 /// Region payload as the reader yields it: blank lines trimmed at both ends, no trailing space.
 pub(super) fn flag_code(code: &str) -> String {
@@ -30,11 +18,7 @@ pub(super) fn flags(m: &ArtifactModel) -> Result<String, SerializeError> {
     let one = [ModelBlock::default()];
     let blocks: &[ModelBlock] = if m.blocks.is_empty() { &one } else { &m.blocks };
     let multi = blocks.len() > 1;
-    let lang = match blocks.first() {
-        Some(b) if !multi => payload_lang(m, b),
-        _ => String::new(), // §2.1: a multi-block file has no frontmatter `language:`
-    };
-    let mut out = frontmatter(m, &lang);
+    let mut out = frontmatter(m);
     let none = RegionLayout::default();
     for (i, b) in blocks.iter().enumerate() {
         let r = m.layout.regions.get(i).unwrap_or(&none);
@@ -87,6 +71,6 @@ pub(super) fn index(m: &ArtifactModel) -> Result<Option<String>, SerializeError>
     if code.is_empty() {
         return Ok(None);
     }
-    let head = frontmatter(m, &payload_lang(m, b));
+    let head = frontmatter(m);
     Ok(Some(format!("{head}\n{code}\n{}", vars_part(&b.vars)?)))
 }

@@ -7,7 +7,7 @@ use common::{copy_tree, run};
 const VAULT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/vault");
 #[cfg(unix)]
 const HELLO: &str = "f76a5ce51104b82cb39ebdc5a5d85c5af7045066589bb77d641caf75db9937fa";
-const WIDGET: &str = "eb4dc1cf786c23a9664141869b34c5d1531f4887273a17c098fbcc5ca37c7605";
+const WIDGET: &str = "0e88cc1ac0ccc08894ed36768215ad3e8d729cb6c3dfa173e5e162998e175e19";
 
 fn temp_vault(name: &str) -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!("mda-rn-{}-{name}", std::process::id()));
@@ -67,11 +67,11 @@ fn human_update_links_prints_updated_rows_and_rewrites() {
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(
-        text.contains("updated Templates/index.md  05df29d3"),
+        text.contains("updated Templates/index.md  c93a467f"),
         "{text}"
     );
     assert!(
-        text.contains("updated Templates/sub/nested-index.md  bfdfffb7"),
+        text.contains("updated Templates/sub/nested-index.md  90ee1613"),
         "{text}"
     );
     assert!(String::from_utf8(out.stderr).unwrap().is_empty());

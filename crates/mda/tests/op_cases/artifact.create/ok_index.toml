@@ -1,4 +1,4 @@
 vault = "vault"
 params = { path = "Templates/new-index.md", model = { artifactType = "Template", title = "I", index = true, blocks = [{ code = "[[edit]]" }] } }
-expect = { path = "Templates/new-index.md", hash = "a0a96fd47205caec9463d9ec3b8fb3b073d6e6327ebaacba4282df50810d22c4" }
-expect_files = { "Templates/new-index.md" = "---\nMDArtifact_Type: Template\ntitle: I\nindex: true\n---\n\n```\n[[edit]]\n```\n" }
+expect = { path = "Templates/new-index.md", hash = "5c3138651430c2aeb9a748c9b29538cb2d77708729cb597dc2b4ca6f98c13132" }
+expect_files = { "Templates/new-index.md" = "---\nMDArtifact_Type: Template\ntitle: I\nMDArtifact_Index: true\n---\n\n```\n[[edit]]\n```\n" }

@@ -1,7 +1,6 @@
 ---
 MDArtifact_Type: Template
 title: rs-render-nested
-language: js
 ---
 
 ```js

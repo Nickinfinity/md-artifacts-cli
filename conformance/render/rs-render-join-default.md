@@ -1,7 +1,6 @@
 ---
 MDArtifact_Type: Template
 title: rs-render-join-default
-language: js
 ---
 
 ```js

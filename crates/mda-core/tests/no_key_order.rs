@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used)] // reason: test helper outside #[test] fns; a panic is the failure signal
-//! Source-grep guard: the old key-order constant is gone; `UnionProperties` owns the order (W6).
+//! Source-grep guard: the old key-order constant is gone; each kind's `PropertySchema` owns the order (W6).
 //!
 //! Pattern: Value Object (source guard). Scans comment-stripped `.rs` under `src/` and `tests/`;
 //! the symbol is built with `concat!` so this file never matches itself.

@@ -94,6 +94,7 @@ pub fn prefill(cx: &ExecutionContext<'_>, req: PrefillRequest) -> Result<Artifac
         description: String::new(),
         tags: vec![],
         extension: String::new(),
+        output_file_name: String::new(),
         provider: String::new(),
         model: String::new(),
         version: String::new(),
