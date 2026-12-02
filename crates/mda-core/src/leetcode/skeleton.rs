@@ -49,16 +49,24 @@ pub fn skeleton(input: &SkeletonInput) -> String {
         LeetCodeDifficulty::Hard => "hard",
     };
     let mut out = format!(
-        "---\n{}: {}\nleetcodeType: {kind}\ntitle: {}\ndifficulty: {diff}\nstatus: unsolved\n",
+        "---\n{}: {}\n{}: {kind}\n{}: {}\n{}: {diff}\n{}: unsolved\n",
         names::KEY_TYPE,
         names::TYPE_LEETCODE,
-        single_line(&input.title)
+        names::KEY_LEETCODE_TYPE,
+        names::KEY_TITLE,
+        single_line(&input.title),
+        names::KEY_DIFFICULTY,
+        names::KEY_STATUS,
     );
     if let Some(a) = &input.algorithm {
-        out.push_str(&format!("algorithm: {}\n", single_line(a)));
+        out.push_str(&format!("{}: {}\n", names::KEY_ALGORITHM, single_line(a)));
     }
     if !input.tags.is_empty() {
-        out.push_str(&format!("tags: [{}]\n", input.tags.join(", ")));
+        out.push_str(&format!(
+            "{}: [{}]\n",
+            names::KEY_TAGS,
+            input.tags.join(", ")
+        ));
     }
     out.push_str(
         "---\n\nDescribe the problem here.\n\n```yaml leetcode\n```\n\n## Examples\n\n## Tests\n\n# Setup\n\n# Solutions\n",

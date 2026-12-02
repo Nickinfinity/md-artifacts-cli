@@ -8,7 +8,8 @@ mod common;
 use mda_core::error::FieldReason;
 use mda_core::model::{ArtifactModel, ParsedArtifact};
 use mda_core::parse::parse_from_content;
-use mda_core::serialize::{FRONTMATTER_KEY_ORDER, SerializeError, from_parsed, serialize};
+use mda_core::properties::{PropertySchema, UnionProperties};
+use mda_core::serialize::{SerializeError, from_parsed, serialize};
 use mda_core::vks::emit_body;
 use serde_json::{Value, json};
 
@@ -199,9 +200,23 @@ fn orphan_default_is_emitted() {
 }
 
 #[test]
+fn blank_scalar_emits_no_line() {
+    let m = model(
+        json!({"artifactType":"Snippet","title":" \n ","description":"\n",
+        "blocks":[{"heading":"","description":"","language":"javascript","code":"x","vars":[]}]}),
+    );
+    let out = serialize(&m, MAX).unwrap();
+    assert!(
+        !out.contains("title:") && !out.contains("description:"),
+        "{out}"
+    );
+}
+
+#[test]
 fn key_order_is_pinned() {
+    let keys: Vec<&str> = UnionProperties.keys().iter().map(|k| k.disk).collect();
     assert_eq!(
-        FRONTMATTER_KEY_ORDER,
+        keys,
         [
             "MDArtifact_Type",
             "title",
@@ -213,9 +228,25 @@ fn key_order_is_pinned() {
             "version",
             "env",
             "target",
+            "index",
+            "paths",
             "tags"
         ]
     );
+}
+
+#[test]
+fn hostile_frontmatter_many_keys_last_duplicate_wins() {
+    use std::fmt::Write;
+    let mut fm = String::from("---\nMDArtifact_Type: Snippet\ntags:\n  - a\ntags: [x]\n");
+    for i in 0..10_000 {
+        let _ = writeln!(fm, "unknown{}: v", i % 5000);
+    }
+    fm.push_str("title: first\ntitle: last\n---\n\n```js\nx\n```\n");
+    assert!(fm.len() < 1 << 20);
+    let p = parse_from_content(&fm, "Snippets/h.md");
+    assert_eq!(p.frontmatter.title.as_deref(), Some("last"));
+    assert_eq!(p.frontmatter.tags.as_deref(), Some(&["x".to_owned()][..]));
 }
 
 // ── Group B ──────────────────────────────────────────────────────────────────

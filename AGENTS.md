@@ -3,6 +3,11 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-02): W6 seam of plan `refactoring-reformat` (MAC-38) — behaviour-neutral**: `mda-core/src/properties/`
+> (`PropertyKey` statics with a read / write Strategy each, `PropertySchema` (`keys`, `find`, `rank`), `SharedProperties`, `CompositeSchema`,
+> per-kind schemas, `UnionProperties` (seam reads: every key for every type; deleted in the W6 format)); `ArtifactKind::props()`; `names.rs` →
+> `names/{mod,types,keys}.rs`; parse / emit / guard / patch and the LeetCode `CANONICAL_ORDER` go through the schemas (`FRONTMATTER_KEY_ORDER`
+> deleted; guards `crates/mda-core/tests/{no_key_order,no_leetcode_key_literals}.rs`, `no_key_literals.rs` widened).
 > **Status (2026-12-02): W5 format of plan `refactoring-reformat` (MAC-37) — FT-01 names, breaking**: the on-disk type key is
 > `MDArtifact_Type` (`names::KEY_TYPE`; the wire field `artifactType` keeps its name, D-41), the agent type and its
 > folder are both named `AIAgentsInstructions` (`TYPE_/DIR_AI_AGENTS_INSTRUCTIONS`; fixtures moved), the LeetCode discriminator reads the
@@ -253,7 +258,8 @@ md-artifacts-cli/
 │   │       ├── serialize/     # THE .md emitter: mod.rs · payload.rs (flags; W7c; bare bodies deleted W3) · guard.rs (round-trip guard, from_parsed)
 │   │       ├── patch.rs       # surgical in-place edits
 │   │       ├── render/        # token substitution + the directive engine (paths, each/end, join, limits)
-│   │       ├── names.rs       # THE name catalogue: type / folder names, frontmatter keys, new-format prefixes, `prop_key` (W1; literals move in W2a, W5–W7)
+│   │       ├── names/         # THE name catalogue: types.rs (type / folder names), keys.rs (frontmatter disk keys), mod.rs (prefixes, `prop_key`) (W1; split W6)
+│   │       ├── properties/    # THE frontmatter keys (W6): PropertyKey (disk, wire, shape, read/write binding), PropertySchema, SharedProperties, CompositeSchema, per-kind schemas, UnionProperties (seam-only)
 │   │       ├── naming.rs      # output names, the vault stem rule, dir segments, default stem (§14.1); naming/{slug,reserved}.rs
 │   │       ├── multi_index.rs # index links, safe_rel_path (rejection authority)
 │   │       ├── varset/        # shapes, sub-sets, search text; score.rs: scoring, order, apply (W5b)
@@ -405,7 +411,8 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Artifact types and their properties | `mda-core/src/kinds/` (`KindRegistry`; `registry.rs` the `ArtifactType` enum) |
 | Language tables | `mda-core/src/language.rs` |
 | `.md` parsing | `mda-core/src/parse/` |
-| `.md` emission, frontmatter key order, the single-line rule, payload layout (W7c) | `mda-core/src/serialize/` |
+| Frontmatter keys: disk name, wire field, shape, order, binding | `mda-core/src/properties/` (`PropertySchema` per kind via `ArtifactKind::props()`) |
+| `.md` emission, the single-line rule, payload layout (W7c) | `mda-core/src/serialize/` (key order from `properties/`) |
 | `<VK-…>` token grammar | `mda-core/src/parse/tokens.rs` (`TOKEN_PATTERN`) |
 | The defaults fence info string (`yaml VKs`) | `mda-core/src/parse/fence.rs` (`DEFAULTS_INFO`) |
 | Token substitution, directives, expansion limits | `mda-core/src/render/` (tokenizes only through `TOKEN_PATTERN`) |

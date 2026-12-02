@@ -11,34 +11,11 @@ pub use guard::from_parsed;
 
 use crate::error::{FieldReason, Limit, Unrepresentable, VarsError};
 use crate::model::{ArtifactModel, ModelBlock, ParsedVar, PayloadKind};
-use crate::names;
 use crate::parse::DEFAULTS_INFO;
 use crate::parse::text::{js_trim, js_trim_end};
+use crate::properties::{PropValue, PropertySchema, UnionProperties};
 use crate::registry::{ArtifactType, LanguageMode};
 use crate::vks::{self, VksValue};
-
-/// Frontmatter key emission order (spec §1.4; W7c: `tags` last, as Obsidian's property editor keeps
-/// it, after `index` and `paths`, which are not in this list). The patcher inserts an absent key in
-/// this order too.
-///
-/// # Examples
-///
-/// ```
-/// assert_eq!(mda_core::serialize::FRONTMATTER_KEY_ORDER[0], "MDArtifact_Type");
-/// ```
-pub const FRONTMATTER_KEY_ORDER: [&str; 11] = [
-    names::KEY_TYPE,
-    names::KEY_TITLE,
-    names::KEY_DESCRIPTION,
-    names::KEY_LANGUAGE,
-    names::KEY_EXTENSION,
-    names::KEY_PROVIDER,
-    names::KEY_MODEL,
-    names::KEY_VERSION,
-    names::KEY_ENV,
-    names::KEY_TARGET,
-    names::KEY_TAGS,
-];
 
 /// The §1.4 single-line rule (`safeYamlValue`, `artifact-serializer.service.ts:328-330`): every
 /// `\r\n` / `\r` / `\n` becomes one space, runs of spaces collapse, then JS `trim`. A newline would
@@ -182,35 +159,27 @@ fn emit(m: &ArtifactModel) -> Result<String, SerializeError> {
     Ok(frontmatter(m, &lang) + &code + &vars_part(&b.vars)?)
 }
 
-/// Frontmatter in [`FRONTMATTER_KEY_ORDER`], `index` and `paths` before `tags`; empty values are
+/// Frontmatter in `UnionProperties` order (`index` and `paths` before `tags`); empty values are
 /// omitted, strings go through [`single_line`]. Lists are YAML block lists (Obsidian style), items
 /// emitted raw: the guard refuses any that do not survive the re-parse.
 fn frontmatter(m: &ArtifactModel, lang: &str) -> String {
-    let mut out = format!("---\n{}: {}\n", names::KEY_TYPE, m.artifact_type.as_str());
-    for key in FRONTMATTER_KEY_ORDER.iter().skip(1) {
-        let value = match *key {
-            names::KEY_TAGS => String::new(), // a list, emitted last below
-            names::KEY_TITLE => single_line(&m.title),
-            names::KEY_DESCRIPTION => single_line(&m.description),
-            names::KEY_LANGUAGE => lang.to_owned(),
-            names::KEY_EXTENSION => single_line(&m.extension),
-            names::KEY_PROVIDER => single_line(&m.provider),
-            names::KEY_MODEL => single_line(&m.model),
-            names::KEY_VERSION => single_line(&m.version),
-            names::KEY_ENV => single_line(&m.env),
-            names::KEY_TARGET => single_line(&m.target),
-            _ => String::new(),
-        };
-        if !value.is_empty() {
-            out.push_str(&format!("{key}: {value}\n"));
+    let mut out = String::from("---\n");
+    for k in UnionProperties.keys() {
+        match (k.write)(m) {
+            PropValue::Text(t) => {
+                let s = single_line(t);
+                if !s.is_empty() {
+                    out.push_str(&format!("{}: {s}\n", k.disk));
+                }
+            }
+            PropValue::Payload if !lang.is_empty() => {
+                out.push_str(&format!("{}: {lang}\n", k.disk));
+            }
+            PropValue::Flag(true) => out.push_str(&format!("{}: true\n", k.disk)),
+            PropValue::List(l) => out.push_str(&block_list(k.disk, l)),
+            _ => {}
         }
     }
-    // Not in `FRONTMATTER_KEY_ORDER` (it ranks the patcher's scalar insertions): just before `tags`.
-    if m.index {
-        out.push_str(&format!("{}: true\n", names::KEY_INDEX));
-    }
-    out.push_str(&block_list(names::KEY_PATHS, &m.paths));
-    out.push_str(&block_list(names::KEY_TAGS, &m.tags));
     out + "---\n"
 }
 

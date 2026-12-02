@@ -6,9 +6,9 @@ mod extract;
 #[cfg(test)]
 mod tests;
 
-use crate::names;
 use crate::parse::text::js_trim;
 use crate::parse::{body_range, frontmatter_end};
+use crate::properties::{LeetCodeProperties, PropertyKey};
 
 #[cfg(test)]
 pub(crate) use extract::ConfigBlocksResult;
@@ -31,16 +31,15 @@ pub(crate) const BODY_SET_KEYS: &[&str] = &[
     "program",
 ];
 
-/// The keys that stay in frontmatter, in the canonical order a clean artifact writes them.
-pub(crate) const CANONICAL_ORDER: &[&str] = &[
-    names::KEY_TYPE,
-    "leetcodeType",
-    "title",
-    "difficulty",
-    "status",
-    "algorithm",
-    "tags",
-];
+/// The keys that stay in frontmatter, in the canonical order a clean artifact writes them
+/// (the disk names of [`LeetCodeProperties::KEYS`]).
+pub(crate) const CANONICAL_ORDER: &[&str] = &disks(LeetCodeProperties::KEYS);
+
+/// The disk names of the seven schema keys; destructured, because indexing is denied.
+const fn disks(keys: [&'static PropertyKey; 7]) -> [&'static str; 7] {
+    let [a, b, c, d, e, f, g] = keys;
+    [a.disk, b.disk, c.disk, d.disk, e.disk, f.disk, g.disk]
+}
 
 /// [`CANONICAL_ORDER`] as the membership set most callers need (order is the authority).
 pub(crate) const RETAINED_FM_KEYS: &[&str] = CANONICAL_ORDER;
@@ -135,4 +134,23 @@ pub(crate) fn unquote_pair(value: &str) -> &str {
         .find_map(|&q| t.strip_prefix(q)?.strip_suffix(q))
         .filter(|inner| !inner.contains(['\n', '\r', '\u{2028}', '\u{2029}']))
         .unwrap_or(t)
+}
+
+#[cfg(test)]
+mod order_tests {
+    #[test]
+    fn canonical_order_is_the_seven_keys() {
+        assert_eq!(
+            super::CANONICAL_ORDER,
+            [
+                "MDArtifact_Type",
+                "leetcodeType",
+                "title",
+                "difficulty",
+                "status",
+                "algorithm",
+                "tags"
+            ]
+        );
+    }
 }

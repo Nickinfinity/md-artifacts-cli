@@ -15,6 +15,8 @@ pub mod variables;
 pub use descriptor::{DeliveryKind, KindDescriptor};
 pub use registry::KindRegistry;
 
+use crate::properties::PropertySchema;
+
 /// One artifact type's behaviour. Pattern: Abstract Factory (each kind hands out its type's
 /// strategies; W5: its descriptor). `Sync` so kinds live in a `static` registry.
 ///
@@ -26,4 +28,7 @@ pub use registry::KindRegistry;
 pub trait ArtifactKind: Sync {
     /// The type's static data (the row `initialize.types` reports).
     fn descriptor(&self) -> &'static KindDescriptor;
+
+    /// The type's frontmatter keys (W6).
+    fn props(&self) -> &'static dyn PropertySchema;
 }

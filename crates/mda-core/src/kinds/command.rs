@@ -37,4 +37,8 @@ impl ArtifactKind for CommandKind {
     fn descriptor(&self) -> &'static KindDescriptor {
         &DESCRIPTOR
     }
+
+    fn props(&self) -> &'static dyn crate::properties::PropertySchema {
+        &crate::properties::CommandProperties
+    }
 }

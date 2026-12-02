@@ -14,8 +14,9 @@ use crate::parse::{
     block_code_ranges, body_range, frontmatter_end, is_flagged, key_of, parse_from_content,
     top_code_range,
 };
+use crate::properties::{PropertySchema, UnionProperties};
 use crate::registry::ArtifactType;
-use crate::serialize::{FRONTMATTER_KEY_ORDER, single_line};
+use crate::serialize::single_line;
 
 /// The frontmatter fields a patch may set.
 ///
@@ -154,7 +155,8 @@ fn edit_lines(body: &str, key: &str, v: &str, eol: &str) -> String {
         }
         return lines.concat();
     }
-    let rank = |k: &str| FRONTMATTER_KEY_ORDER.iter().position(|o| *o == k);
+    let order = UnionProperties.rank();
+    let rank = |k: &str| order.iter().position(|o| o.disk == k);
     let mine = rank(key);
     let at = lines
         .iter()

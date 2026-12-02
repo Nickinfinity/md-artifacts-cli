@@ -35,4 +35,8 @@ impl ArtifactKind for LeetCodeKind {
     fn descriptor(&self) -> &'static KindDescriptor {
         &DESCRIPTOR
     }
+
+    fn props(&self) -> &'static dyn crate::properties::PropertySchema {
+        &crate::properties::LeetCodeProperties
+    }
 }

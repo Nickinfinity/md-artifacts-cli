@@ -15,6 +15,7 @@ pub mod naming;
 pub mod parse;
 pub mod patch;
 pub mod ports;
+pub mod properties;
 pub mod registry;
 pub mod render;
 pub mod serialize;

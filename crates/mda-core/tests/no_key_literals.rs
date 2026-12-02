@@ -6,14 +6,18 @@
 //! comments (so `///` docs and the doctests inside them) are removed by a char-state scanner that
 //! knows string, raw-string and char literals, and `#[cfg(test)]` modules are skipped. Attribute
 //! bodies (`#[...]`) are exempt because attributes cannot take consts. A literal matches only as
-//! a whole quoted string. Scope: the five files W2a (T2.6) owns; later waves widen `FILES`.
+//! a whole quoted string. Scope: the five files W2a (T2.6) owns plus the three LeetCode files W6
+//! (T6.3) moved onto `names` / `properties` (the other LeetCode literal sites stay until W11, D-59).
 
-const FILES: [&str; 5] = [
+const FILES: [&str; 8] = [
     "src/registry.rs",
     "src/serialize/mod.rs",
     "src/serialize/guard.rs",
     "src/parse/frontmatter.rs",
     "src/patch.rs",
+    "src/leetcode/config/mod.rs",
+    "src/leetcode/guard.rs",
+    "src/leetcode/skeleton.rs",
 ];
 
 const LITERALS: &[&str] = &[
@@ -31,6 +35,11 @@ const LITERALS: &[&str] = &[
     "tags",
     "index",
     "paths",
+    // the LeetCode frontmatter keys (today's values, W6)
+    "leetcodeType",
+    "difficulty",
+    "status",
+    "algorithm",
     // the seven type names and folders
     "Snippet",
     "AIAgentsInstructions",

@@ -102,6 +102,13 @@ mod tests {
     }
 
     #[test]
+    fn every_kind_has_a_schema_led_by_the_type_key() {
+        for k in KindRegistry::all() {
+            assert_eq!(k.props().keys()[0].disk, names::KEY_TYPE);
+        }
+    }
+
+    #[test]
     fn wire_value_is_the_type_name() {
         // FT-01: the serde variant (wire value) and `as_str` (disk value) are one spelling.
         for d in KindRegistry::descriptors() {

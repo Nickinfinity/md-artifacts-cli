@@ -37,4 +37,8 @@ impl ArtifactKind for AIAgentsInstructionsKind {
     fn descriptor(&self) -> &'static KindDescriptor {
         &DESCRIPTOR
     }
+
+    fn props(&self) -> &'static dyn crate::properties::PropertySchema {
+        &crate::properties::AIAgentsInsProperties
+    }
 }

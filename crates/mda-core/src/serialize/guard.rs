@@ -5,10 +5,11 @@ use super::payload::flag_code;
 use super::{SerializeError, is_empty_str, lang_for, refuse, single_line, variables_subsets};
 use crate::error::FieldReason;
 use crate::model::{ArtifactModel, ModelBlock, ParsedArtifact, PayloadKind};
-use crate::names;
 use crate::parse::flags::trim_blank_lines;
 use crate::parse::text::{js_trim, js_trim_end};
 use crate::parse::{PAYLOAD_LANG, parse_from_content};
+use crate::properties::shared;
+use crate::properties::{PropValue, PropertySchema, UnionProperties};
 use crate::registry::ArtifactType;
 
 /// Re-parse `out` and compare it with `model` (W-11). The first differing field is the error.
@@ -145,21 +146,27 @@ fn payload_language(t: ArtifactType, lang: &str) -> String {
 /// `(path, value)` pairs; the first differing pair names the field.
 fn flatten(m: &ArtifactModel) -> Vec<(String, String)> {
     let kv = |k: &str, v: String| (k.to_owned(), v);
-    let mut v = vec![
-        kv(names::KEY_TYPE, m.artifact_type.as_str().to_owned()),
-        kv(names::KEY_TITLE, m.title.clone()),
-        kv(names::KEY_DESCRIPTION, m.description.clone()),
-        kv(names::KEY_EXTENSION, m.extension.clone()),
-        kv(names::KEY_PROVIDER, m.provider.clone()),
-        kv(names::KEY_MODEL, m.model.clone()),
-        kv(names::KEY_VERSION, m.version.clone()),
-        kv(names::KEY_ENV, m.env.clone()),
-        kv(names::KEY_TARGET, m.target.clone()),
-        kv(names::KEY_INDEX, m.index.to_string()),
-        kv(names::KEY_TAGS, format!("{:?}", m.tags)),
-        kv(names::KEY_PATHS, format!("{:?}", m.paths)),
-        kv("blocks", m.blocks.len().to_string()),
-    ];
+    // Labels are wire names (D-56). Scalars and the flag in `keys()` order, then the lists with
+    // `tags` before `paths` (today's order, D-66; `keys()` has `paths` first).
+    let mut v = Vec::new();
+    let mut lists = Vec::new();
+    for k in UnionProperties.keys() {
+        match (k.write)(m) {
+            PropValue::Text(t) => v.push(kv(k.wire, t.to_owned())),
+            PropValue::Flag(b) => v.push(kv(k.wire, b.to_string())),
+            PropValue::List(l) => lists.push(kv(k.wire, format!("{l:?}"))),
+            PropValue::Payload | PropValue::Absent => {}
+        }
+    }
+    // Depends on `keys()` ending `…paths, tags`: reversed, tags come first.
+    debug_assert!(
+        lists
+            .iter()
+            .map(|l| l.0.as_str())
+            .eq([shared::PATHS.wire, shared::TAGS.wire])
+    );
+    v.extend(lists.into_iter().rev());
+    v.push(kv("blocks", m.blocks.len().to_string()));
     for (i, b) in m.blocks.iter().enumerate() {
         v.push(kv(&format!("blocks/{i}/heading"), b.heading.clone()));
         v.push(kv(

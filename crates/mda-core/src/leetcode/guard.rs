@@ -3,6 +3,8 @@
 
 use super::{Attempt, AttemptEntry, LeetCodeExercise, LeetCodeStatus, resolve_lang_id};
 use crate::error::{NotSerializableReason, Refused};
+use crate::properties::leetcode::{ALGORITHM, DIFFICULTY, LEETCODE_TYPE, STATUS};
+use crate::properties::shared::{DESCRIPTION, TAGS, TITLE};
 
 type MetaOf<'a> = (&'a String, &'a Option<String>, &'a Option<String>);
 
@@ -134,13 +136,13 @@ pub fn outcome_guard(
 /// ```
 pub fn write_guard(want: &LeetCodeExercise, out: &str) -> Result<(), Refused> {
     use serde_json::Value;
-    const FM: [&str; 6] = [
-        "title",
-        "leetcodeType",
-        "difficulty",
-        "status",
-        "algorithm",
-        "tags",
+    let fm = [
+        LEETCODE_TYPE.wire,
+        TITLE.wire,
+        DIFFICULTY.wire,
+        STATUS.wire,
+        ALGORITHM.wire,
+        TAGS.wire,
     ];
     let strip = |e: &LeetCodeExercise| match serde_json::to_value(e) {
         Ok(Value::Object(mut m)) => {
@@ -158,13 +160,13 @@ pub fn write_guard(want: &LeetCodeExercise, out: &str) -> Result<(), Refused> {
     }
     let mut keys: Vec<&String> = want.keys().chain(got.keys()).collect();
     keys.retain(|k| want.get(*k) != got.get(*k));
-    let reason = if keys.iter().any(|k| k.as_str() == "status") {
+    let reason = if keys.iter().any(|k| k.as_str() == STATUS.wire) {
         NotSerializableReason::Status
     } else if keys.iter().any(|k| k.as_str() == "attempts") {
         NotSerializableReason::Attempts
-    } else if keys.iter().any(|k| FM.contains(&k.as_str())) {
+    } else if keys.iter().any(|k| fm.contains(&k.as_str())) {
         NotSerializableReason::Frontmatter
-    } else if keys.iter().any(|k| k.as_str() != "description") {
+    } else if keys.iter().any(|k| k.as_str() != DESCRIPTION.wire) {
         NotSerializableReason::Fence
     } else {
         NotSerializableReason::Other

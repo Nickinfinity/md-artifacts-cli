@@ -7,7 +7,7 @@ use regex::Regex;
 
 use super::text::{compile, js_lines, js_trim};
 use crate::model::Frontmatter;
-use crate::names;
+use crate::properties::{PropValue, PropertySchema, UnionProperties, ValueShape};
 use crate::registry::ArtifactType;
 
 // `---x` closes too (no line-end anchor after the closing dashes) and `---\n---` is not a block:
@@ -34,7 +34,10 @@ pub(super) fn parse(content: &str, default: ArtifactType) -> Frontmatter {
         let Some((key, raw)) = split_kv(line) else {
             continue;
         };
-        if raw.is_empty() && (key == names::KEY_TAGS || key == names::KEY_PATHS) {
+        let list_key = UnionProperties
+            .find(key)
+            .filter(|k| k.shape == ValueShape::List);
+        if let (true, Some(k)) = (raw.is_empty(), list_key) {
             // A YAML block list (`tags:` then `  - a` lines), as Obsidian's property editor writes
             // it; the TS parser reads inline arrays only (#56, deviation by #37).
             let mut items = Vec::new();
@@ -42,11 +45,7 @@ pub(super) fn parse(content: &str, default: ArtifactType) -> Frontmatter {
                 items.extend(item);
                 lines.next();
             }
-            if key == names::KEY_TAGS {
-                fm.tags = Some(items);
-            } else {
-                fm.paths = Some(items);
-            }
+            (k.read)(&mut fm, PropValue::List(&items));
         } else {
             apply(&mut fm, key, raw);
         }
@@ -85,28 +84,20 @@ pub(crate) fn body_range(content: &str) -> Option<Range<usize>> {
 }
 
 fn apply(fm: &mut Frontmatter, key: &str, raw: &str) {
-    let text = || Some(raw.to_owned());
-    match key {
-        // Exact match only: `snippet` (wrong case) falls back to the directory type.
-        names::KEY_TYPE => {
-            if let Some(t) = ArtifactType::from_name(raw) {
-                fm.artifact_type = t;
-            }
+    let Some(k) = UnionProperties.find(key) else {
+        return;
+    };
+    // Exact match only: `snippet` (wrong case) falls back to the directory type (TYPE's read).
+    let items;
+    let value = match k.shape {
+        ValueShape::Scalar => PropValue::Text(raw),
+        ValueShape::Flag => PropValue::Flag(raw == "true"),
+        ValueShape::List => {
+            items = inline_array(raw);
+            PropValue::List(&items)
         }
-        names::KEY_TAGS => fm.tags = Some(inline_array(raw)),
-        names::KEY_PATHS => fm.paths = Some(inline_array(raw)),
-        names::KEY_INDEX => fm.index = Some(raw == "true"),
-        names::KEY_TITLE => fm.title = text(),
-        names::KEY_DESCRIPTION => fm.description = text(),
-        names::KEY_LANGUAGE => fm.language = text(),
-        names::KEY_ENV => fm.env = text(),
-        names::KEY_TARGET => fm.target = text(),
-        names::KEY_EXTENSION => fm.extension = text(),
-        names::KEY_PROVIDER => fm.provider = text(),
-        names::KEY_MODEL => fm.model = text(),
-        names::KEY_VERSION => fm.version = text(),
-        _ => {}
-    }
+    };
+    (k.read)(fm, value);
 }
 
 /// `[a, b]` or `a, b`: one optional bracket each side stripped, split on `,`, trimmed, empties dropped.
