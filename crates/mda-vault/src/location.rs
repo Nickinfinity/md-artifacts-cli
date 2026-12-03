@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use mda_core::naming::validate_dir_segment;
+use mda_core::naming::rules::SEGMENT_RULES;
 use mda_core::registry::ArtifactType;
 
 use crate::VaultError;
@@ -105,7 +105,7 @@ fn check_vault(v: &str) -> Result<&str, &'static str> {
 
 /// A leading dot is refused (D-14): `.obsidian` / `.mda` must never be a type dir.
 fn check_dir(d: &str) -> Result<&str, &'static str> {
-    if d.starts_with('.') || d.contains(['/', '\\']) || validate_dir_segment(d).is_err() {
+    if d.starts_with('.') || d.contains(['/', '\\']) || SEGMENT_RULES.judge(d).is_err() {
         return Err("dir");
     }
     Ok(d)

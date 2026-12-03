@@ -5,7 +5,8 @@
 use crate::command::ExecutionContext;
 use mda_core::language::map_language_id;
 use mda_core::model::{ArtifactModel, ModelBlock};
-use mda_core::naming::{NameField, check_injection, node_ext, validate_name};
+use mda_core::naming::rules::OUTPUT_RULES;
+use mda_core::naming::{NameField, check_injection, node_ext};
 use mda_core::registry::{ArtifactType, LanguageMode, OutputNameKey};
 
 use crate::artifact::generic_type;
@@ -120,7 +121,7 @@ pub fn prefill(cx: &ExecutionContext<'_>, req: PrefillRequest) -> Result<Artifac
             OpError::new(error::OP_BAD_REQUEST).with("reason", "fileName required")
         })?;
         check_injection(name, NameField::FileName)?;
-        validate_name(name)?;
+        OUTPUT_RULES.judge(name)?;
         match info.output_name_key {
             Some(OutputNameKey::Target) => model.target = name.to_owned(),
             Some(OutputNameKey::Extension) => model.extension = node_ext(name).to_owned(),

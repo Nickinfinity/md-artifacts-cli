@@ -8,7 +8,8 @@ use mda_core::document::DocumentWriter;
 use mda_core::hash::ContentHash;
 use mda_core::model::{ArtifactModel, ModelBlock, PayloadKind};
 use mda_core::multi_index::safe_rel_path;
-use mda_core::naming::{MAX_NAME_BYTES, NameError, node_ext, node_stem, slugify, validate_stem};
+use mda_core::naming::rules::STEM_RULES;
+use mda_core::naming::{MAX_NAME_BYTES, NameError, node_ext, node_stem, slugify};
 use mda_core::registry::{ArtifactType, OutputNameKey};
 
 use crate::artifact::{bad_path, check_dirs, generic_type, no_dot_below_root, segments};
@@ -162,7 +163,7 @@ fn derive_link(
     if file.len() + ".md".len() > MAX_NAME_BYTES {
         return Err(NameError::TooLong.into());
     }
-    validate_stem(file)?;
+    STEM_RULES.judge(file)?;
     used.insert(link.clone());
     Ok(link)
 }

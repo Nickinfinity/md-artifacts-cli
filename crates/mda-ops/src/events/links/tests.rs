@@ -1,4 +1,5 @@
 use super::*;
+use crate::events::{DomainEvent, EventSubscriber, LinkRewriter};
 use crate::testing::Fixture;
 use mda_vault::Root;
 use std::fs;
@@ -21,12 +22,28 @@ fn with_cx<T>(root: &Place, f: impl FnOnce(&ExecutionContext<'_>) -> T) -> T {
     Fixture::new(Some(root.root.clone())).with(f)
 }
 
+/// The outcome of renaming `old` to `new` as the subscriber sees it.
+fn outcome(root: &Place, old: &str, new: &str, update_links: bool) -> crate::events::EventOutcome {
+    let event = DomainEvent::ArtifactRenamed {
+        place: root.clone(),
+        old: old.to_owned(),
+        new: new.to_owned(),
+        update_links,
+    };
+    with_cx(root, |cx| LinkRewriter.on(&event, cx))
+}
+
 fn links_to(root: &Place, old: &str) -> Vec<OpError> {
-    with_cx(root, |cx| index_links_to(cx, root, old))
+    outcome(root, old, "", false).warnings
 }
 
 fn update(root: &Place, old: &str, new: &str) -> (Vec<OpError>, Vec<UpdatedIndex>) {
-    with_cx(root, |cx| update_index_links(cx, root, old, new))
+    let o = outcome(root, old, new, true);
+    let done = o
+        .updated
+        .into_iter()
+        .map(|(path, hash)| UpdatedIndex { path, hash });
+    (o.warnings, done.collect())
 }
 
 fn scan(

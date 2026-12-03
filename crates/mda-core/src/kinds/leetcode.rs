@@ -46,4 +46,8 @@ impl ArtifactKind for LeetCodeKind {
     ) -> &'static dyn crate::payload::PayloadFormat {
         &crate::payload::UNSUPPORTED
     }
+
+    fn output_name(&self) -> Option<&'static dyn crate::naming::policy::OutputNamePolicy> {
+        None
+    }
 }

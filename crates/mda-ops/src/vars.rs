@@ -3,87 +3,43 @@
 //! carries the hash the client last read and goes through the one rewrite path (X-12).
 
 use crate::command::ExecutionContext;
-use std::path::Path;
 
-use mda_core::document::DocumentWriter;
-use mda_core::hash::ContentHash;
-use mda_core::model::ArtifactModel;
-use mda_core::naming::{default_stem, validate_stem};
+use mda_core::edit::{
+    AddSubset, AddVar, DeleteSubset, DeleteVar, DescribeSubset, DocumentEdit, RenameSubset,
+    RenameVar, SetTags, SetVar,
+};
 use mda_core::parse::text::js_trim;
-use mda_core::variables::{self, EditError};
 
-use crate::artifact::{artifact_path, bad_path, check_dirs, locate, no_dot_below_root, segments};
-use crate::artifact_rewrite::rewrite_at;
-use crate::artifact_write::{WriteResponse, map_serialize, max_bytes};
-use crate::location::physical;
-use crate::write_file::exists_actual;
+use crate::artifact::{artifact_path, bad_path, locate};
+use crate::artifact_write::WriteResponse;
 use crate::{ArtifactType, OpError, error, index_create};
 
+mod create;
 mod list;
 mod requests;
 mod scan;
+pub(crate) use create::create_variables_file;
 pub use list::*;
 pub use requests::*;
 pub(crate) use scan::to_virtual;
 pub(crate) use scan::{Scanned, scan, walk_types};
 
-/// The one edit path: the file must sit under `Variables/` **and** parse as a Variables file (a
-/// Snippet parked there must not be rewritten as vars), then `f` edits the model and `rewrite`
-/// does the hash check, serialize + guard and atomic replace.
+/// The one edit path: the file must sit under `Variables/`; the edit (a model edit, which refuses a
+/// note that is not a Variables file with `WrongType`, so a Snippet parked there is never rewritten
+/// as vars) goes through the rewriter.
 fn edit(
     cx: &ExecutionContext<'_>,
     path: &str,
     hash: &str,
-    f: impl FnOnce(&mut ArtifactModel) -> Result<(), EditError>,
+    edit: &dyn DocumentEdit,
 ) -> Result<WriteResponse, OpError> {
     if artifact_path(path)? != ArtifactType::Variables {
         return Err(bad_path(path));
     }
-    rewrite_at(cx, &locate(cx, path)?, hash, |cur| {
-        if cur.frontmatter.artifact_type != ArtifactType::Variables {
-            return Err(bad_path(path));
-        }
-        let mut m = variables::model_of(&cur)?;
-        f(&mut m)?;
-        Ok(m)
-    })
-}
-
-/// Create `<dir>/<slug(title)>.md` from `model`, never overwriting (`file.exists`). `dir` defaults
-/// to `Variables` and must be it or under it. Shared with `varsets.save` (W5b).
-pub(crate) fn create_variables_file(
-    cx: &ExecutionContext<'_>,
-    dir: Option<&str>,
-    model: ArtifactModel,
-) -> Result<WriteResponse, OpError> {
-    let dir = dir.unwrap_or(ArtifactType::Variables.info().dir);
-    let segs = segments(dir).map_err(|()| bad_path(dir))?;
-    if segs.first() != Some(&ArtifactType::Variables.info().dir) {
-        return Err(bad_path(dir));
-    }
-    let at = physical(cx, dir)?;
-    no_dot_below_root(cx, &at.place, &at.rel, dir)?;
-    check_dirs(cx, &at.place, mid_dirs_of(&segs))?;
-    let stem = default_stem(&model.title);
-    validate_stem(&stem)?;
-    let path = format!("{dir}/{stem}.md");
-    let text = DocumentWriter::new()
-        .write(&model, max_bytes())
-        .map_err(|e| map_serialize(e, &path))?;
-    // `rel` is empty for `Variables` at a root location (the vault root itself).
-    let phys = if at.rel.is_empty() {
-        format!("{stem}.md")
-    } else {
-        format!("{}/{stem}.md", at.rel)
-    };
-    let (root, rel) = (&at.place.root, Path::new(&phys));
     cx.services
-        .stores
-        .store(root)
-        .create_new(rel, text.as_bytes())
-        .map_err(|e| exists_actual(cx, root, rel, &path, e))?;
-    let hash = ContentHash::of(text.as_bytes()).as_str().to_owned();
-    Ok(WriteResponse { path, hash })
+        .artifacts
+        .rewriter()
+        .rewrite(cx, &locate(cx, path)?, hash, edit)
 }
 
 /// `vars.file.new`: create a blank Variables file; never overwrites (`file.exists`).
@@ -117,10 +73,12 @@ pub fn file_new(cx: &ExecutionContext<'_>, req: NewFileRequest) -> Result<WriteR
 /// assert_eq!(Fixture::new(None).with(|cx| meta_tags(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn meta_tags(cx: &ExecutionContext<'_>, req: TagsRequest) -> Result<WriteResponse, OpError> {
-    edit(cx, &req.path, &req.expected_hash, |m| {
-        m.tags = req.tags;
-        Ok(())
-    })
+    edit(
+        cx,
+        &req.path,
+        &req.expected_hash,
+        &SetTags { tags: req.tags },
+    )
 }
 
 /// `vars.subset.add`: append an empty sub-set.
@@ -137,9 +95,14 @@ pub fn subset_add(
     cx: &ExecutionContext<'_>,
     req: SubsetAddRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(cx, &req.path, &req.expected_hash, |m| {
-        variables::add_subset(m, &req.heading)
-    })
+    edit(
+        cx,
+        &req.path,
+        &req.expected_hash,
+        &AddSubset {
+            heading: req.heading,
+        },
+    )
 }
 
 /// `vars.subset.rename`: rename a sub-set.
@@ -156,9 +119,15 @@ pub fn subset_rename(
     cx: &ExecutionContext<'_>,
     req: SubsetRenameRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(cx, &req.path, &req.expected_hash, |m| {
-        variables::rename_subset(m, &req.subset, &req.heading)
-    })
+    edit(
+        cx,
+        &req.path,
+        &req.expected_hash,
+        &RenameSubset {
+            at: req.subset,
+            heading: req.heading,
+        },
+    )
 }
 
 /// `vars.subset.describe`: set or remove a sub-set's description.
@@ -175,9 +144,15 @@ pub fn subset_describe(
     cx: &ExecutionContext<'_>,
     req: SubsetDescribeRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(cx, &req.path, &req.expected_hash, |m| {
-        variables::describe_subset(m, &req.subset, &req.description)
-    })
+    edit(
+        cx,
+        &req.path,
+        &req.expected_hash,
+        &DescribeSubset {
+            at: req.subset,
+            description: req.description,
+        },
+    )
 }
 
 /// `vars.subset.delete`: delete a sub-set.
@@ -194,9 +169,12 @@ pub fn subset_delete(
     cx: &ExecutionContext<'_>,
     req: SubsetDeleteRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(cx, &req.path, &req.expected_hash, |m| {
-        variables::delete_subset(m, &req.subset)
-    })
+    edit(
+        cx,
+        &req.path,
+        &req.expected_hash,
+        &DeleteSubset { at: req.subset },
+    )
 }
 
 /// `vars.var.add`: add a variable.
@@ -210,9 +188,16 @@ pub fn subset_delete(
 /// assert_eq!(Fixture::new(None).with(|cx| var_add(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn var_add(cx: &ExecutionContext<'_>, req: VarAddRequest) -> Result<WriteResponse, OpError> {
-    edit(cx, &req.path, &req.expected_hash, |m| {
-        variables::add_var(m, req.subset.as_ref(), &req.name, req.value)
-    })
+    edit(
+        cx,
+        &req.path,
+        &req.expected_hash,
+        &AddVar {
+            at: req.subset,
+            name: req.name,
+            value: req.value,
+        },
+    )
 }
 
 /// `vars.var.rename`: rename a variable, keeping its value.
@@ -229,9 +214,16 @@ pub fn var_rename(
     cx: &ExecutionContext<'_>,
     req: VarRenameRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(cx, &req.path, &req.expected_hash, |m| {
-        variables::rename_var(m, req.subset.as_ref(), &req.name, &req.new_name)
-    })
+    edit(
+        cx,
+        &req.path,
+        &req.expected_hash,
+        &RenameVar {
+            at: req.subset,
+            name: req.name,
+            new_name: req.new_name,
+        },
+    )
 }
 
 /// `vars.var.set`: set a variable's value.
@@ -245,9 +237,16 @@ pub fn var_rename(
 /// assert_eq!(Fixture::new(None).with(|cx| var_set(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn var_set(cx: &ExecutionContext<'_>, req: VarSetRequest) -> Result<WriteResponse, OpError> {
-    edit(cx, &req.path, &req.expected_hash, |m| {
-        variables::set_var(m, req.subset.as_ref(), &req.name, req.value)
-    })
+    edit(
+        cx,
+        &req.path,
+        &req.expected_hash,
+        &SetVar {
+            at: req.subset,
+            name: req.name,
+            value: req.value,
+        },
+    )
 }
 
 /// `vars.var.delete`: delete a variable (every var of that name).
@@ -264,20 +263,22 @@ pub fn var_delete(
     cx: &ExecutionContext<'_>,
     req: VarDeleteRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(cx, &req.path, &req.expected_hash, |m| {
-        variables::delete_var(m, req.subset.as_ref(), &req.name)
-    })
-}
-
-/// The directory segments below the type dir of `dir`'s segments (all of them; `dir` has no file).
-fn mid_dirs_of<'a>(segs: &'a [&'a str]) -> &'a [&'a str] {
-    segs.get(1..).unwrap_or_default()
+    edit(
+        cx,
+        &req.path,
+        &req.expected_hash,
+        &DeleteVar {
+            at: req.subset,
+            name: req.name,
+        },
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use mda_core::ports::ArtifactReader;
+    use std::path::Path;
 
     #[test]
     fn file_new_writes_through_the_store() {

@@ -350,6 +350,7 @@ mod tests {
             Box::new(MemoryStoreFactory::default()),
             Box::new(MemoryStoreFactory::default()),
             Some(Box::new(cfg)),
+            crate::events::EventPublisher::standard(),
         );
         let session = Session::new(SessionState::NoVault, Some(dir.clone()));
         let cx = ExecutionContext {
@@ -382,6 +383,7 @@ mod tests {
             Box::new(MemoryStoreFactory::default()),
             Box::new(MemoryStoreFactory::default()),
             Some(Box::new(Rc::clone(&cfg))),
+            crate::events::EventPublisher::standard(),
         );
         let session = Session::new(
             SessionState::NoVault,

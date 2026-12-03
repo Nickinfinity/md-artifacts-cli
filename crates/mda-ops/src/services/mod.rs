@@ -2,8 +2,10 @@
 //! composition root. Stores are made per root because the active vault switches (`vault.use`) and
 //! a type's place can be another vault (D-31).
 
+pub mod artifact;
 #[cfg(any(test, feature = "test-fakes"))]
 pub mod memory;
+pub mod type_move;
 
 use std::path::PathBuf;
 
@@ -14,6 +16,8 @@ use mda_vault::adapters::{
 
 use crate::Root;
 use crate::error::ErrorTranslator;
+use crate::events::EventPublisher;
+use crate::services::artifact::ArtifactService;
 
 /// Makes the vault-side adapters for a root. Pattern: Abstract Factory.
 ///
@@ -109,6 +113,10 @@ pub struct Services {
     /// The machine config file; `None` when the process has no config dir.
     pub machine: Option<Box<dyn ConfigStore>>,
     pub errors: ErrorTranslator,
+    /// Domain events: who hears about writes (W8).
+    pub events: EventPublisher,
+    /// The artifact use-cases (W8).
+    pub artifacts: ArtifactService,
 }
 
 impl Services {
@@ -117,12 +125,15 @@ impl Services {
         stores: Box<dyn StoreFactory>,
         sinks: Box<dyn FileSinkFactory>,
         machine: Option<Box<dyn ConfigStore>>,
+        events: EventPublisher,
     ) -> Self {
         Self {
             stores,
             sinks,
             machine,
             errors: ErrorTranslator,
+            events,
+            artifacts: ArtifactService::new(),
         }
     }
 
@@ -134,6 +145,7 @@ impl Services {
             Box::new(FsStoreFactory),
             Box::new(FsFileSinkFactory),
             machine,
+            EventPublisher::standard(),
         )
     }
 }

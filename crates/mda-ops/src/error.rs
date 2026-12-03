@@ -340,6 +340,12 @@ impl From<mda_core::variables::EditError> for OpError {
                 .with("block", i.map(|i| i.to_string()).unwrap_or_default()),
             EditError::Mixed => Self::new(ARTIFACT_NOT_SERIALIZABLE)
                 .with("reason", mda_core::error::Refusal::Variables.as_str()),
+            // W8: rewriter maps these with the path (D-112); never constructed yet.
+            EditError::Patch(_) => Self::new(ARTIFACT_NOT_SERIALIZABLE),
+            EditError::WrongType(_) => Self::new(ARTIFACT_BAD_PATH),
+            EditError::TooLarge { size } => {
+                Self::new(FILE_TOO_LARGE).with("size", size.to_string())
+            }
         }
     }
 }

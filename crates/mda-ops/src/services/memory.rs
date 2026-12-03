@@ -95,7 +95,12 @@ pub(crate) fn run<T>(
     let factory = MemoryStoreFactory::default();
     let store = factory.seed(&root);
     let sinks = MemoryStoreFactory::default();
-    let services = Services::new(Box::new(factory), Box::new(sinks), None);
+    let services = Services::new(
+        Box::new(factory),
+        Box::new(sinks),
+        None,
+        crate::events::EventPublisher::standard(),
+    );
     let session = Session::new(
         SessionState::ActiveVault {
             root,

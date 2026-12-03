@@ -4,6 +4,9 @@
 
 use mda_core::document::DocumentParser;
 use mda_core::document::{DocumentWriter, SerializeError};
+use mda_core::edit::{
+    AddSubset, AddVar, DeleteSubset, DeleteVar, DescribeSubset, RenameSubset, RenameVar, SetVar,
+};
 use mda_core::error::FieldReason;
 use mda_core::model::ArtifactModel;
 use mda_core::variables::{EditError as E, SubsetRef, *};
@@ -31,6 +34,75 @@ fn at(index: usize, heading: &str) -> SubsetRef {
         index,
         heading: heading.into(),
     }
+}
+fn add_var(
+    m: &mut ArtifactModel,
+    at: Option<&SubsetRef>,
+    name: &str,
+    value: VksValue,
+) -> Result<(), E> {
+    AddVar {
+        at: at.cloned(),
+        name: name.into(),
+        value,
+    }
+    .run(m)
+}
+fn rename_var(
+    m: &mut ArtifactModel,
+    at: Option<&SubsetRef>,
+    name: &str,
+    new_name: &str,
+) -> Result<(), E> {
+    RenameVar {
+        at: at.cloned(),
+        name: name.into(),
+        new_name: new_name.into(),
+    }
+    .run(m)
+}
+fn set_var(
+    m: &mut ArtifactModel,
+    at: Option<&SubsetRef>,
+    name: &str,
+    value: VksValue,
+) -> Result<(), E> {
+    SetVar {
+        at: at.cloned(),
+        name: name.into(),
+        value,
+    }
+    .run(m)
+}
+fn delete_var(m: &mut ArtifactModel, at: Option<&SubsetRef>, name: &str) -> Result<(), E> {
+    DeleteVar {
+        at: at.cloned(),
+        name: name.into(),
+    }
+    .run(m)
+}
+fn add_subset(m: &mut ArtifactModel, heading: &str) -> Result<(), E> {
+    AddSubset {
+        heading: heading.into(),
+    }
+    .run(m)
+}
+fn rename_subset(m: &mut ArtifactModel, at: &SubsetRef, heading: &str) -> Result<(), E> {
+    RenameSubset {
+        at: at.clone(),
+        heading: heading.into(),
+    }
+    .run(m)
+}
+fn describe_subset(m: &mut ArtifactModel, at: &SubsetRef, description: &str) -> Result<(), E> {
+    DescribeSubset {
+        at: at.clone(),
+        description: description.into(),
+    }
+    .run(m)
+}
+fn delete_subset(m: &mut ArtifactModel, at: &SubsetRef) -> Result<(), E> {
+    DeleteSubset { at: at.clone() }.run(m)
 }
 fn bytes(m: &ArtifactModel) -> String {
     DocumentWriter::new().write(m, 1 << 20).unwrap()

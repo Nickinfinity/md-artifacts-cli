@@ -4,8 +4,9 @@
 mod common;
 use mda_core::document::DocumentParser;
 use mda_core::naming::{
-    NameError as E, NameField as F, check_injection, default_stem, output_name, validate_name,
-    validate_stem,
+    NameError as E, NameField as F, check_injection, default_stem,
+    policy::output_name,
+    rules::{OUTPUT_RULES, STEM_RULES},
 };
 
 /// `fm` split into the frontmatter lines and the note head (`# title` + description lines): the
@@ -167,7 +168,7 @@ fn agent_chain() {
     )
     .unwrap();
     assert_eq!(c, ".cursorrules");
-    assert_eq!(validate_name(&c), Ok(()));
+    assert_eq!(OUTPUT_RULES.judge(&c), Ok(()));
     assert_eq!(
         name(&agent("r", "title: Claude reviewer"), None).unwrap(),
         "Claude reviewer.md"
@@ -208,26 +209,26 @@ fn validate_cases() {
         "CONsole",
         ".cursorrules",
     ] {
-        assert_eq!(validate_name(ok), Ok(()), "{ok}");
+        assert_eq!(OUTPUT_RULES.judge(ok), Ok(()), "{ok}");
     }
-    assert_eq!(validate_name(""), Err(E::Empty));
-    assert_eq!(validate_name("   "), Err(E::Empty));
-    assert_eq!(validate_name(" a"), Err(E::EdgeSpace));
-    assert_eq!(validate_name("a "), Err(E::EdgeSpace));
-    assert_eq!(validate_name("a."), Err(E::EdgeDot));
-    assert_eq!(validate_name(".."), Err(E::EdgeDot));
+    assert_eq!(OUTPUT_RULES.judge(""), Err(E::Empty));
+    assert_eq!(OUTPUT_RULES.judge("   "), Err(E::Empty));
+    assert_eq!(OUTPUT_RULES.judge(" a"), Err(E::EdgeSpace));
+    assert_eq!(OUTPUT_RULES.judge("a "), Err(E::EdgeSpace));
+    assert_eq!(OUTPUT_RULES.judge("a."), Err(E::EdgeDot));
+    assert_eq!(OUTPUT_RULES.judge(".."), Err(E::EdgeDot));
     for c in [
         "a:b", "a*b", "a\"b", "a|b", "a?b", "a<b", "a>b", "a/b", "a\\b",
     ] {
-        assert_eq!(validate_name(c), Err(E::IllegalChar), "{c}");
+        assert_eq!(OUTPUT_RULES.judge(c), Err(E::IllegalChar), "{c}");
     }
-    assert_eq!(validate_name("a\x01b"), Err(E::ControlChar));
-    assert_eq!(validate_name("a\x7fb"), Err(E::ControlChar));
+    assert_eq!(OUTPUT_RULES.judge("a\x01b"), Err(E::ControlChar));
+    assert_eq!(OUTPUT_RULES.judge("a\x7fb"), Err(E::ControlChar));
     for r in ["CON", "con", "Com1", "LPT9", "CON.txt", "nul.tar.gz"] {
-        assert_eq!(validate_name(r), Err(E::Reserved), "{r}");
+        assert_eq!(OUTPUT_RULES.judge(r), Err(E::Reserved), "{r}");
     }
-    assert_eq!(validate_name(&"a".repeat(256)), Err(E::TooLong));
-    assert_eq!(validate_name(&"a".repeat(255)), Ok(()));
+    assert_eq!(OUTPUT_RULES.judge(&"a".repeat(256)), Err(E::TooLong));
+    assert_eq!(OUTPUT_RULES.judge(&"a".repeat(255)), Ok(()));
 }
 
 #[test]
@@ -263,7 +264,7 @@ fn fuzz_ok_names_are_safe() {
         for p in &arts {
             for typed in [None, Some(s.as_str())] {
                 if let Ok(n) = output_name(p, typed) {
-                    assert_eq!(validate_name(&n), Ok(()), "{n:?}");
+                    assert_eq!(OUTPUT_RULES.judge(&n), Ok(()), "{n:?}");
                     assert!(!n.contains(['/', '\\', '\0']) && !n.contains(".."), "{n:?}");
                 }
             }
@@ -313,7 +314,7 @@ fn slugify_cases() {
             !s.contains("--") && !s.starts_with('-') && !s.ends_with('-'),
             "{x:?} {s:?}"
         );
-        let v = validate_stem(&default_stem(&x));
+        let v = STEM_RULES.judge(&default_stem(&x));
         assert!(
             !matches!(v, Err(E::NotNfc | E::TooLong | E::ControlChar)),
             "{x:?} {v:?}"

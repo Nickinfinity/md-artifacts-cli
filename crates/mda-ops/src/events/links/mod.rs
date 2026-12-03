@@ -54,19 +54,16 @@ fn start(place: &Place) -> &str {
     place.base.as_deref().unwrap_or_default()
 }
 
-/// One `rename.index_link` per (index, link) under `old`'s type directory that resolves to `old`;
-/// a walk that stops early appends one `rename.links_unchecked`.
-pub(crate) fn index_links_to(cx: &ExecutionContext<'_>, place: &Place, old: &str) -> Vec<OpError> {
+/// The warn-only scan behind [`LinkRewriter`].
+pub(crate) fn warn_links(cx: &ExecutionContext<'_>, place: &Place, old: &str) -> Vec<OpError> {
     let Some((dir, _)) = old.split_once('/') else {
         return vec![];
     };
     warnings(collect(cx, place, old, dir, |visit| walk(cx, place, visit)))
 }
 
-/// With `updateLinks`: rewrite the links to `old` in every linking index (spec §14.3). Returns the warnings
-/// and the indexes updated. The rename has already happened; nothing here undoes it. The scan finishes
-/// before the first write.
-pub(crate) fn update_index_links(
+/// The scan-then-rewrite behind [`LinkRewriter`].
+pub(crate) fn rewrite_links_to(
     cx: &ExecutionContext<'_>,
     place: &Place,
     old: &str,
@@ -129,6 +126,9 @@ fn apply(
         if moved.is_some() && store.canonical(Path::new(&hit.phys)).ok() == moved {
             continue;
         }
+        // D-114 exception: no `ArtifactWritten` per index write. This runs inside a subscriber
+        // (`LinkRewriter::on`, called by `publish`), whose outcome would have to absorb a nested
+        // publish; nothing subscribes to `ArtifactWritten` yet, so the nested publish waits for one.
         match rewrite_one(cx, place, hit, old, new) {
             Ok(row) => done.push(row),
             Err(reason) => {

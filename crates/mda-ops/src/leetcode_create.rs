@@ -7,7 +7,7 @@ use mda_core::error::BadField;
 use mda_core::leetcode::{
     LeetCodeDifficulty, LeetcodeType, SkeletonInput, skeleton, validate_tag, validate_title,
 };
-use mda_core::naming::validate_stem;
+use mda_core::naming::rules::STEM_RULES;
 
 use crate::artifact::{bad_path, check_dirs, leetcode_path, locate, mid_dirs, segments};
 use crate::artifact_write::{WriteResponse, too_large, written};
@@ -73,7 +73,7 @@ pub(crate) fn check_new_path(
     let segs = segments(path).map_err(|()| bad_path(path))?;
     check_dirs(cx, &r.place, mid_dirs(&segs))?;
     let file = path.rsplit('/').next().unwrap_or_default();
-    validate_stem(file.strip_suffix(".md").unwrap_or(file))?;
+    STEM_RULES.judge(file.strip_suffix(".md").unwrap_or(file))?;
     Ok(())
 }
 

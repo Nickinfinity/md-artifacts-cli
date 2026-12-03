@@ -46,4 +46,8 @@ impl ArtifactKind for VariablesKind {
     ) -> &'static dyn crate::payload::PayloadFormat {
         &crate::payload::VARIABLE_SETS
     }
+
+    fn output_name(&self) -> Option<&'static dyn crate::naming::policy::OutputNamePolicy> {
+        None
+    }
 }

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use mda_core::hash::ContentHash;
 use mda_core::model::ParsedArtifact;
-use mda_core::naming::output_name;
+use mda_core::naming::policy::output_name;
 use mda_core::render::{Values, Warning, check_values, render_artifact};
 use mda_vault::{Root, VaultError};
 

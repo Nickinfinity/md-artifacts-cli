@@ -5,7 +5,7 @@
 use crate::command::ExecutionContext;
 use mda_core::registry::ArtifactType;
 
-use mda_core::naming::output_name;
+use mda_core::naming::policy::output_name;
 
 use crate::OpError;
 use crate::artifact::{load_at, locate_generic};
@@ -78,7 +78,8 @@ pub fn check(_cx: &ExecutionContext<'_>, req: CheckRequest) -> Result<CheckRespo
         Some(f) => f,
         None => mda_core::naming::default_stem(req.title.as_deref().unwrap_or("")),
     };
-    let error = mda_core::naming::validate_stem(&file_name)
+    let error = mda_core::naming::rules::STEM_RULES
+        .judge(&file_name)
         .err()
         .map(OpError::from);
     Ok(CheckResponse {

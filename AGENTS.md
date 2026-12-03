@@ -3,6 +3,14 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-03): W8 seam of plan `refactoring-reformat` (MAC-40) — behaviour-neutral**: name rules are `NameRule` structs in three
+> `NameChain` statics (`mda-core/src/naming/rules/`; `Mode` / `check` / `validate_*` gone, guard `tests/no_old_name_check.rs`), `StemTitle`,
+> `OutputNamePolicy` via `ArtifactKind::output_name`; `mda-core/src/edit/` (`DocumentEdit` with `mode()` → `Edited::{Model, Bytes}`, the
+> Variables / update / patch / tags edits; `RepairTitle`, `AddBlock`, `DeleteBlock` declared for the format); `Services.artifacts`
+> (`ArtifactService` Facade: reader, creator, `ArtifactRewriter` Template Method, renamer, deleter; op fns are thin shells;
+> `artifact_rewrite.rs` deleted, `artifact_write.rs` split into `artifact_write/`); domain events (`EventPublisher::standard()`,
+> `LinkRewriter` subscriber returning `EventOutcome`; `rename_links` → `events/links/`); `StepRunner` + `ReversibleStep` (type move as
+> copy / verify / switch / delete steps, `MovePlan`, `TypeMoveCommand`); protocol 3.0 (unreleased).
 > **Status (2026-12-02): W7 format of plan `refactoring-reformat` (MAC-39) — breaking**: title / description leave the
 > frontmatter: the H1 right after the frontmatter is the title, the lines under it the description (`document/head.rs`, one owner;
 > no H1 → no title, D-76; wire fields unchanged, D-77; LeetCode keeps its keys until W11); the writer refuses titles with line
@@ -285,7 +293,8 @@ md-artifacts-cli/
 │   │       ├── render/        # token substitution + the directive engine (paths, each/end, join, limits)
 │   │       ├── names/         # THE name catalogue: types.rs (type / folder names), keys.rs (frontmatter disk keys), mod.rs (prefixes, `prop_key`) (W1; split W6)
 │   │       ├── properties/    # THE frontmatter keys (W6): PropertyKey (disk, wire, shape, read/write binding), PropertySchema, SharedProperties, CompositeSchema, per-kind schemas, UnionProperties (seam-only)
-│   │       ├── naming.rs      # output names, the vault stem rule, dir segments, default stem (§14.1); naming/{slug,reserved}.rs
+│   │       ├── naming.rs      # NameError, NameField, default stem (§14.1); naming/{slug,reserved}.rs; naming/rules/ (W8: NameRule structs, NameChain statics STEM_RULES / SEGMENT_RULES / OUTPUT_RULES); naming/stem.rs (StemTitle); naming/policy.rs (OutputNamePolicy: TemplateNaming, AgentTargetNaming, `output_name`)
+│   │       ├── edit/          # THE edits (W8): DocumentEdit (mode + apply → Edited), EditContext, EditError; artifact.rs (UpdateDocument, PatchField, SetTags), vars.rs (the 8 Variables edits), title.rs (RepairTitle), blocks.rs (AddBlock, DeleteBlock)
 │   │       ├── multi_index.rs # index links, safe_rel_path (rejection authority)
 │   │       ├── varset/        # shapes, sub-sets, search text; score.rs: scoring, order, apply (W5b)
 │   │       ├── variables.rs   # Variables-file edits: sub-sets, vars, name rule, shapes (W5)
@@ -308,14 +317,16 @@ md-artifacts-cli/
 │   │       ├── system.rs · system/catalog.rs  # system.version / system.ops · TypeCatalog (the `initialize.types` rows from KindRegistry; W5)
 │   │       ├── testing.rs     # `Fixture`: a Session + Services by constructor, for tests and doctests (W4c)
 │   │       ├── session/       # Session (State), VaultResolver (FlagStep, DefaultStep), VaultInspector (W4b)
-│   │       ├── services/      # Services, StoreFactory, FileSinkFactory (Fs + memory impls) (W4b)
+│   │       ├── services/      # Services (artifacts, events, factories), StoreFactory, FileSinkFactory (Fs + memory impls) (W4b); artifact/ (W8: ArtifactService Facade over ArtifactReaderService, ArtifactCreator, ArtifactRewriter (Template Method), ArtifactRenamer, ArtifactDeleter); type_move/ (MovePlan, TypeMoveCommand)
+│   │       ├── events/        # DomainEvent, EventPublisher (`standard()`), EventSubscriber, EventOutcome; link_rewriter.rs (LinkRewriter); links/ (index-link scan and rewrite) (W8)
+│   │       ├── steps.rs       # ReversibleStep, StepRunner (compensation; W8)
 │   │       ├── ops_list.rs    # THE registration list: a `static FACTORY: CommandFactory`, one `entry::<XRequest>(summary)` per op (W2)
 │   │       ├── command/       # OpMeta + OpRun → OpCommand, OpClass, ExecutionContext, `respond`; factory.rs (CommandFactory), catalog.rs (OpCatalog) (W1); every request struct implements OpMeta + OpRun next to its op fn (W2); `factory()`
 │   │       ├── executor/      # OpExecutor, Policy, Caller; direct.rs (CoreExecutor), guarded.rs (GuardedExecutor), policy.rs (AllowAll, AllOf, AnyOf) (W1)
 │   │       ├── client/        # EngineClient port; logging.rs (LoggingClient decorator: the op log lines) (W1); in_process.rs (InProcessClient: factory + GuardedExecutor; W2)
 │   │       ├── error.rs       # OpError { code, params } — the ONLY error shape clients see; error/translate.rs ErrorTranslator (W4a)
-│   │       ├── artifact_write.rs · artifact_rewrite.rs  # create/update/patch/delete · the one rewrite path (`prepare`, `rewrite`)
-│   │       ├── artifact_rename.rs · rename_links.rs  # artifact.rename · index links to a path (warnings, `updateLinks`)
+│   │       ├── artifact_write/  # create/update/patch/delete request shells over `cx.services.artifacts` (W8)
+│   │       ├── artifact_rename.rs  # artifact.rename shell over ArtifactRenamer (links via the ArtifactRenamed event)
 │   │       ├── naming.rs      # naming.check, naming.output
 │   │       ├── render.rs · write_file.rs · prefill.rs  # artifact.render / write_file / prefill (W3)
 │   │       ├── index.rs · index_create.rs  # index.plan / run / create (W3b)
@@ -452,9 +463,14 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | The vks codec · walks over a value (emit, limits, search text) | `mda-core/src/vks/` · `vks/visit.rs` (`VarValueVisitor`) |
 | `vks.*` codes | `mda-core/src/error.rs` (listed in `mda-ops` `ALL_CODES`) |
 | JS trim / line split / decoding | `mda-core/src/parse/text.rs` |
-| Slugs, file names, the vault stem rule | `mda-core/src/naming.rs` (`validate_stem`, `default_stem`) |
+| Slugs, file names, the vault stem rule | `mda-core/src/naming/rules/` (`STEM_RULES`, `SEGMENT_RULES`, `OUTPUT_RULES`) · `naming/stem.rs` (`StemTitle`) · `naming.rs` (`default_stem`) |
+| Output file names per kind | `mda-core/src/naming/policy.rs` (`OutputNamePolicy` via `ArtifactKind::output_name`) |
+| Edits to a document (one per change) | `mda-core/src/edit/` (`DocumentEdit`) |
+| read → hash → refuse → edit → serialize → guard → replace | `mda-ops/src/services/artifact/rewriter.rs` (`ArtifactRewriter`) |
+| Index-link updates on rename | `mda-ops/src/events/` (`LinkRewriter`, subscriber of `ArtifactRenamed`) |
+| Compensation (undo in reverse) | `mda-ops/src/steps.rs` (`StepRunner`) |
 | Vault-authored relative paths (index links, `paths:`) | `mda-core/src/multi_index.rs` — `safe_rel_path` |
-| Variables-file edits (addressing, shape transitions, names) | `mda-core/src/variables.rs` |
+| Variables-file addressing, names, model (`SubsetRef`, `is_var_name`, `model_of`) · the edits | `mda-core/src/variables.rs` · `mda-core/src/edit/vars.rs` |
 | The bounded walk (symlink rule, starts) · its caps | `mda-vault/src/adapters/walk.rs` (`FsVaultWalk`) · `mda-core/src/ports/budget.rs` (`WalkBudget`) |
 | The validate / type-move scope walk | `mda-ops/src/scope.rs` (`scope`) over `VaultWalk` |
 | Var-set scoring, apply, search text | `mda-core/src/varset/` |

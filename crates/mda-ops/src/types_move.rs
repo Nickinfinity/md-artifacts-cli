@@ -4,10 +4,10 @@
 //! writes. Non-`.md` entries are left behind (warned); a crashed move is not resumed (D-18).
 
 use crate::OpError;
-use crate::location::{
-    LocationSpec, LocationView, check_location, persist_location, place_for, resolve,
-};
+use crate::location::{LocationSpec, LocationView, check_location, place_for, resolve};
 use crate::scope::FileRef;
+use crate::services::type_move::{MovePlan, TypeMoveCommand};
+use crate::steps::StepRunner;
 use crate::vault::machine;
 use mda_core::registry::ArtifactType;
 
@@ -35,8 +35,7 @@ impl OpRun for ApplyRequest {
     }
 }
 
-mod apply;
-mod shared;
+pub(crate) mod shared;
 
 /// `types.move.plan` request: the type and where it would go (`{}` = the default location).
 ///
@@ -159,30 +158,5 @@ pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse,
 /// assert_eq!(Fixture::new(None).with(|cx| apply(cx, req)).unwrap_err().code, "config.invalid");
 /// ```
 pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<ApplyResponse, OpError> {
-    let t = req.artifact_type;
-    let (dir, cfg) = machine(cx)?; // read once: its hash guards the switch
-    let loc = req.to.to_location(t)?;
-    check_location(cx, &cfg, t, loc.as_ref())?;
-    let target = place_for(cx, t, loc.as_ref())?;
-    let src = resolve(cx, t)?; // kept: after the switch `resolve` points at the target
-    apply::overlap(&src, &target)?;
-    apply::bounds(t, &req.files)?;
-    let (files, left) = shared::walk_source(cx, t, &src)?;
-    apply::matches_plan(&files, &req.files)?;
-    let rels = files
-        .iter()
-        .map(|s| shared::target_rel(cx, t, &target, &s.virt))
-        .collect::<Result<Vec<_>, _>>()?;
-    let made = apply::copy_verified(cx, &target, &files, &rels)?;
-    if let Err(e) = persist_location(cx, &dir, cfg, t, loc) {
-        apply::rollback(cx, &target, &made);
-        return Err(e);
-    }
-    let mut warnings: Vec<OpError> = shared::left_warning(left).into_iter().collect();
-    warnings.extend(apply::delete_sources(cx, &src, &files));
-    Ok(ApplyResponse {
-        moved: files.len(),
-        location: LocationView::of(&target),
-        warnings,
-    })
+    TypeMoveCommand::new(MovePlan::build(cx, &req)?).execute(cx, &StepRunner)
 }

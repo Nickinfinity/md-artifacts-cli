@@ -52,4 +52,8 @@ impl ArtifactKind for TemplateKind {
             _ => &crate::payload::MARKDOWN_TEMPLATE,
         }
     }
+
+    fn output_name(&self) -> Option<&'static dyn crate::naming::policy::OutputNamePolicy> {
+        Some(&crate::naming::policy::TemplateNaming)
+    }
 }

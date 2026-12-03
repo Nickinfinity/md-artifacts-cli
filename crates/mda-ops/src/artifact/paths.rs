@@ -2,7 +2,8 @@
 
 use std::path::Path;
 
-use mda_core::naming::{NameError, validate_dir_segment};
+use mda_core::naming::NameError;
+use mda_core::naming::rules::SEGMENT_RULES;
 use mda_core::ports::{ArtifactReader, DirState};
 use mda_core::registry::{ArtifactType, Format, type_for_dir};
 
@@ -51,7 +52,7 @@ fn check_dirs_in(
             prefix.push('/');
         }
         prefix.push_str(sk);
-        let Err(e) = validate_dir_segment(sk) else {
+        let Err(e) = SEGMENT_RULES.judge(sk) else {
             continue;
         };
         if e == NameError::Reserved || store.dir_state(Path::new(&prefix)) != DirState::Present {

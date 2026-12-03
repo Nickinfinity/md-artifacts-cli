@@ -5,7 +5,8 @@
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use mda_core::naming::{NameError, validate_dir_segment};
+use mda_core::naming::NameError;
+use mda_core::naming::rules::SEGMENT_RULES;
 
 use crate::contain::MAX_PATH_BYTES;
 use crate::{Root, VaultError};
@@ -110,7 +111,7 @@ impl Containment {
             .skip(skip)
             .any(|g| {
                 matches!(
-                    validate_dir_segment(g),
+                    SEGMENT_RULES.judge(g),
                     Err(NameError::EdgeDot | NameError::EdgeSpace | NameError::Reserved)
                 )
             });

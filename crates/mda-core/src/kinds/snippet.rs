@@ -48,4 +48,8 @@ impl ArtifactKind for SnippetKind {
     ) -> &'static dyn crate::payload::PayloadFormat {
         crate::payload::standard(self.descriptor(), layout)
     }
+
+    fn output_name(&self) -> Option<&'static dyn crate::naming::policy::OutputNamePolicy> {
+        None
+    }
 }

@@ -14,7 +14,6 @@ use mda_core::leetcode::{
 use mda_core::parse::decode;
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, leetcode_path, locate};
-use crate::artifact_rewrite::read_checked_at;
 use crate::artifact_write::{WriteResponse, too_large, written};
 use crate::leetcode_create::check_new_path;
 use crate::leetcode_write::refuse_at;
@@ -109,7 +108,7 @@ pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteRespon
             (assemble(&req.exercise, req.layout.as_deref()), None)
         }
         Some(h) => {
-            let bytes = read_checked_at(cx, &r, h)?;
+            let bytes = cx.services.artifacts.rewriter().read_checked(cx, &r, h)?;
             let text = decode(&bytes);
             if discriminator(&text) != Discriminator::Exact {
                 return Err(OpError::new(error::LEETCODE_NOT_EXERCISE).with("path", r.virt));

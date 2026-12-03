@@ -2,21 +2,10 @@
 //! verbatim, or rewritten from a model in the same op — never overwriting, and report the template
 //! indexes that link the old path (spec §14.2, §14.3).
 
-use crate::command::ExecutionContext;
-use std::path::Path;
-
-use mda_core::hash::ContentHash;
 use mda_core::model::ArtifactModel;
-use mda_vault::{Root, VaultError};
 
-use crate::artifact::{
-    MAX_ARTIFACT_BYTES, artifact_path, bad_path, check_dirs, generic_path, locate, mid_dirs,
-    no_dot_below_root, segments,
-};
-use crate::artifact_rewrite::prepare_at;
-use crate::location::{Resolved, map};
-use crate::rename_links::{index_links_to, update_index_links};
-use crate::{OpError, error};
+use crate::OpError;
+use crate::command::ExecutionContext;
 
 /// `artifact.rename` params: the file at `path` (hash `expectedHash`) moves to `newPath` in the same
 /// type directory; with `model`, the moved file's content is that model, serialized as `artifact.update`
@@ -101,101 +90,5 @@ pub struct RenameResponse {
 /// assert!(Fixture::new(None).with(|cx| rename(cx, req)).is_err());
 /// ```
 pub fn rename(cx: &ExecutionContext<'_>, req: RenameRequest) -> Result<RenameResponse, OpError> {
-    if req.model.is_some() {
-        generic_path(&req.path)?;
-    }
-    let r = locate(cx, &req.path)?;
-    let (root, t) = (&r.place.root, r.ty);
-    let new = req.new_path.as_str();
-    // Same type dir; `newPath` maps against the SAME place (resolved once) and passes the same
-    // guards: `.md` path rule, dot rule at a root location, canonical dot check.
-    if artifact_path(new)? != t || new.split('/').next() != req.path.split('/').next() {
-        return Err(bad_path(new));
-    }
-    let new_rel = map(t, &r.place, new)?;
-    no_dot_below_root(cx, &r.place, &new_rel, new)?;
-    let new_segs = segments(new).map_err(|()| bad_path(new))?;
-    check_dirs(cx, &r.place, mid_dirs(&new_segs))?;
-    let stem = new.rsplit('/').next().and_then(|f| f.strip_suffix(".md"));
-    mda_core::naming::validate_stem(stem.unwrap_or_default())?;
-    if new == req.path {
-        return Err(OpError::new(error::OP_BAD_REQUEST).with("reason", "same_path"));
-    }
-    // Type-dir pin: canonical, so a symlinked type dir works, an in-vault symlink to another type
-    // dir does not; a symlink out of the vault is `contain`'s own `path.outside_root`.
-    let store = cx.services.stores.store(root);
-    let pin = |rel: &Path| {
-        store
-            .canonical(rel)
-            .map_err(|e| cx.services.errors.at_virtual(e, root, new))
-    };
-    let dir_abs = pin(Path::new(r.place.base.as_deref().unwrap_or_default()))?;
-    let new_abs = pin(Path::new(&new_rel))?;
-    if !new_abs.starts_with(&dir_abs) {
-        return Err(bad_path(new));
-    }
-    let hash_of = ContentHash::from_hex(&req.expected_hash);
-    let store = cx.services.stores.store(root);
-    let hash = match req.model {
-        None => {
-            // Verbatim: the file is never parsed; `rename_new` does the one hash check.
-            store
-                .rename_new(
-                    Path::new(&r.rel),
-                    Path::new(&new_rel),
-                    &hash_of,
-                    None,
-                    MAX_ARTIFACT_BYTES,
-                )
-                .map_err(|e| rename_err(cx, root, &r, &new_rel, new, e))?;
-            req.expected_hash
-        }
-        Some(model) => {
-            // Same guards as `artifact.update`; type mismatch names the old path, as there.
-            let text = prepare_at(cx, &r, new, &req.expected_hash, |_| {
-                if t == model.artifact_type {
-                    Ok(model)
-                } else {
-                    Err(bad_path(&req.path))
-                }
-            })?;
-            store
-                .rename_new(
-                    Path::new(&r.rel),
-                    Path::new(&new_rel),
-                    &hash_of,
-                    Some(text.as_bytes()),
-                    MAX_ARTIFACT_BYTES,
-                )
-                .map_err(|e| rename_err(cx, root, &r, &new_rel, new, e))?;
-            ContentHash::of(text.as_bytes()).as_str().to_owned()
-        }
-    };
-    let (warnings, updated) = if req.update_links {
-        update_index_links(cx, &r.place, &req.path, new)
-    } else {
-        (index_links_to(cx, &r.place, &req.path), Vec::new())
-    };
-    Ok(RenameResponse {
-        path: req.new_path,
-        hash,
-        warnings,
-        updated_indexes: req.update_links.then_some(updated),
-    })
-}
-
-/// A `rename_new` error with virtual paths (D-1): `Exists` names the target (plus `actual`); any
-/// other error names the target when it carries the target's physical path, else the source.
-fn rename_err(
-    cx: &ExecutionContext<'_>,
-    root: &Root,
-    r: &Resolved,
-    new_rel: &str,
-    new: &str,
-    e: VaultError,
-) -> OpError {
-    let store = cx.services.stores.store(root);
-    cx.services
-        .errors
-        .renamed(&*store, root, &r.virt, new_rel, new, e)
+    cx.services.artifacts.renamer().rename(cx, req)
 }

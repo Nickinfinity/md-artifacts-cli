@@ -4,6 +4,7 @@
 //! Every client reaches it through `mda-ops`.
 
 pub mod document;
+pub mod edit;
 pub mod error;
 pub mod hash;
 pub mod kinds;

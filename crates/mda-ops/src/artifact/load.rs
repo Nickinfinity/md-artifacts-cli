@@ -82,5 +82,5 @@ pub(crate) fn read_at(cx: &ExecutionContext<'_>, r: &Resolved) -> Result<Vec<u8>
 /// assert_eq!(Fixture::new(None).with(|cx| artifact::read(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn read(cx: &ExecutionContext<'_>, req: ReadRequest) -> Result<ReadResponse, OpError> {
-    load_at(cx, &locate_generic(cx, &req.path)?)
+    cx.services.artifacts.reader().read(cx, req)
 }

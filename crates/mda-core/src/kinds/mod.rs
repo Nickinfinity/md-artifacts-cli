@@ -16,6 +16,7 @@ pub use descriptor::{DeliveryKind, KindDescriptor};
 pub use registry::KindRegistry;
 
 use crate::model::PayloadKind;
+use crate::naming::policy::OutputNamePolicy;
 use crate::payload::PayloadFormat;
 use crate::properties::PropertySchema;
 
@@ -36,4 +37,27 @@ pub trait ArtifactKind: Sync {
 
     /// The format that carries the payload of a note of this type laid out as `layout` (W7, D-68).
     fn payload(&self, layout: PayloadKind) -> &'static dyn PayloadFormat;
+
+    /// The type's output-file-name policy; `None` for kinds that are not written to a workspace as
+    /// a file of their own name (W8, T8.1 routes `naming::output_name` through it).
+    fn output_name(&self) -> Option<&'static dyn OutputNamePolicy>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::registry::ArtifactType as T;
+
+    #[test]
+    fn every_kind_maps_its_output_name_policy() {
+        // Zero-sized policies share one address, so presence per kind is what can be pinned; the
+        // name keys the descriptors carry say which kinds compose a name (D-107).
+        assert_eq!(KindRegistry::all().len(), 7);
+        for k in KindRegistry::all() {
+            let d = k.descriptor();
+            let want = matches!(d.artifact_type, T::Template | T::AIAgentsInstructions);
+            assert_eq!(k.output_name().is_some(), want, "{:?}", d.artifact_type);
+            assert_eq!(d.output_name_key.is_some(), want, "{:?}", d.artifact_type);
+        }
+    }
 }

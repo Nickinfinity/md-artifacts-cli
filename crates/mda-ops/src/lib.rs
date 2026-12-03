@@ -3,11 +3,11 @@
 
 pub mod artifact;
 pub mod artifact_rename;
-mod artifact_rewrite;
 pub mod artifact_write;
 pub mod client;
 pub mod command;
 pub mod error;
+pub mod events;
 pub mod executor;
 pub mod index;
 pub mod index_create;
@@ -20,11 +20,11 @@ pub mod naming;
 mod ops_list;
 pub mod prefill;
 pub mod registry;
-mod rename_links;
 pub mod render;
 pub mod scope;
 pub mod services;
 pub mod session;
+pub mod steps;
 pub mod system;
 pub mod testing;
 pub mod types;

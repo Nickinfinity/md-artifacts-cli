@@ -14,7 +14,8 @@ use crate::location::{Place, map};
 use crate::vars::to_virtual;
 
 /// One source file, retained whole: the walk is the only read of it (D-9).
-pub(super) struct Src {
+#[derive(Debug)]
+pub(crate) struct Src {
     /// Physical vault-relative path in the source place.
     pub rel: String,
     /// The virtual path the client sees.
@@ -22,14 +23,22 @@ pub(super) struct Src {
     pub bytes: Vec<u8>,
 }
 
+/// The `file.conflict` error for a buffer whose hash is not the planned one.
+pub(crate) fn conflict(virt: &str, expected: &str, actual: &str) -> OpError {
+    OpError::new(crate::error::FILE_CONFLICT)
+        .with("path", virt)
+        .with("expected", expected)
+        .with("actual", actual)
+}
+
 /// The hex content hash of `bytes` (the plan's and the copies' form).
-pub(super) fn hash_of(bytes: &[u8]) -> String {
+pub(crate) fn hash_of(bytes: &[u8]) -> String {
     ContentHash::of(bytes).as_str().to_owned()
 }
 
 /// Walk the source place once (`VaultWalk`, move mode), sorted by virtual path. Any per-file error refuses
 /// the call; the count of entries a move leaves behind is returned.
-pub(super) fn walk_source(
+pub(crate) fn walk_source(
     cx: &ExecutionContext<'_>,
     t: ArtifactType,
     place: &Place,
@@ -69,13 +78,13 @@ pub(super) fn walk_source(
 }
 
 /// The `move.left_behind` warning, when something stays.
-pub(super) fn left_warning(left: usize) -> Option<OpError> {
+pub(crate) fn left_warning(left: usize) -> Option<OpError> {
     (left > 0).then(|| OpError::new(MOVE_LEFT_BEHIND).with("count", left.to_string()))
 }
 
 /// The physical path of `virt` in the target `place`. The mapping's `artifact.bad_path` (a
 /// `.`-segment headed for a root location, string-level or through a symlink) is `move.bad_path`.
-pub(super) fn target_rel(
+pub(crate) fn target_rel(
     cx: &ExecutionContext<'_>,
     t: ArtifactType,
     place: &Place,
@@ -96,7 +105,7 @@ pub(super) fn target_rel(
 /// Does anything already sit at `rel` in `place`? `len` contains first (a dangling or escaping
 /// symlink is its error, as `contain` was); a file or any non-file entry is occupied, only
 /// `NotFound` is free.
-pub(super) fn occupied(
+pub(crate) fn occupied(
     cx: &ExecutionContext<'_>,
     place: &Place,
     rel: &str,

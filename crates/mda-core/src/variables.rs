@@ -3,10 +3,11 @@
 //! runs the codec's checks; every function here validates fully before its first model write.
 
 use crate::document::DocumentMapper;
-use crate::model::{ArtifactModel, ModelBlock, ParsedArtifact, ParsedVar};
+use crate::model::{ArtifactModel, ModelBlock, ParsedArtifact};
 use crate::parse::text::js_trim;
 use crate::parse::tokens::TOKEN_RE;
-use crate::vks::VksValue;
+
+pub use crate::edit::EditError;
 
 /// Which sub-set an edit targets: its index in the model's blocks and its heading; both must
 /// match (X-10). `{index: 0, heading: ""}` is a flat file's untitled block.
@@ -24,34 +25,6 @@ use crate::vks::VksValue;
 pub struct SubsetRef {
     pub index: usize,
     pub heading: String,
-}
-
-/// Why an edit was refused. Codes live in `mda-ops` (`From<EditError> for OpError`).
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::variables::EditError;
-/// assert_ne!(EditError::BlockNotFound(None), EditError::BlockNotFound(Some(0)));
-/// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EditError {
-    /// Not a token-referenceable name (`VK-` + identifier, no dots).
-    BadName(String),
-    /// The name already exists in that sub-set.
-    VarExists(String),
-    /// No var of that exact name in that sub-set.
-    VarNotFound(String),
-    /// Another block already has that (trimmed) heading.
-    SubsetExists(String),
-    /// The heading is empty after trimming.
-    EmptyHeading,
-    /// A description on the untitled block.
-    UntitledDescription,
-    /// The sub-set reference matches no block (`None` = no sub-set given where one is needed).
-    BlockNotFound(Option<usize>),
-    /// A top untitled fence plus `##` sections: an edit would drop the top vars (RISK 3).
-    Mixed,
 }
 
 /// Whether `name` is a variable name a plain token can reference: `VK-` + a letter, then
@@ -109,207 +82,12 @@ pub fn model_of(p: &ParsedArtifact) -> Result<ArtifactModel, EditError> {
     Ok(DocumentMapper.model_of(p))
 }
 
-/// Add `name` = `value` to the targeted block (absent `at` on a blank file creates the flat block).
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::{document::DocumentParser, variables::{add_var, model_of}, vks::VksValue};
-/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Variables\n---\n# B\n", "Variables/b.md");
-/// let mut m = model_of(&p).unwrap();
-/// let _ = add_var(&mut m, None, "VK-a", VksValue::Str("x".into()));
-/// ```
-pub fn add_var(
-    m: &mut ArtifactModel,
-    at: Option<&SubsetRef>,
-    name: &str,
-    value: VksValue,
-) -> Result<(), EditError> {
-    if !is_var_name(name) {
-        return Err(EditError::BadName(name.to_owned()));
-    }
-    // Only now is a push safe: nothing below can fail for a blank file.
-    if at.is_none() && m.blocks.is_empty() {
-        m.blocks.push(ModelBlock::default());
-    }
-    let b = block(m, target(m, at)?)?;
-    if b.vars.iter().any(|v| v.name == name) {
-        return Err(EditError::VarExists(name.to_owned()));
-    }
-    b.vars.push(ParsedVar {
-        name: name.to_owned(),
-        value,
-    });
-    Ok(())
-}
-
-/// Rename `name` to `new_name` in the targeted block, keeping value and position.
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::{document::DocumentParser, variables::{rename_var, model_of}};
-/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Variables\n---\n# B\n", "Variables/b.md");
-/// let mut m = model_of(&p).unwrap();
-/// let _ = rename_var(&mut m, None, "VK-a", "VK-b");
-/// ```
-pub fn rename_var(
-    m: &mut ArtifactModel,
-    at: Option<&SubsetRef>,
-    name: &str,
-    new_name: &str,
-) -> Result<(), EditError> {
-    if !is_var_name(new_name) {
-        return Err(EditError::BadName(new_name.to_owned()));
-    }
-    let b = block(m, target(m, at)?)?;
-    let k = var_at(b, name)?;
-    if new_name != name && b.vars.iter().any(|v| v.name == new_name) {
-        return Err(EditError::VarExists(new_name.to_owned()));
-    }
-    if let Some(v) = b.vars.get_mut(k) {
-        v.name = new_name.to_owned();
-    }
-    Ok(())
-}
-
-/// Set the value of the first var named `name` in the targeted block.
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::{document::DocumentParser, variables::{set_var, model_of}, vks::VksValue};
-/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Variables\n---\n# B\n", "Variables/b.md");
-/// let mut m = model_of(&p).unwrap();
-/// let _ = set_var(&mut m, None, "VK-a", VksValue::Str("x".into()));
-/// ```
-pub fn set_var(
-    m: &mut ArtifactModel,
-    at: Option<&SubsetRef>,
-    name: &str,
-    value: VksValue,
-) -> Result<(), EditError> {
-    let b = block(m, target(m, at)?)?;
-    let k = var_at(b, name)?;
-    if let Some(v) = b.vars.get_mut(k) {
-        v.value = value;
-    }
-    Ok(())
-}
-
-/// Delete every var named `name` in the targeted block.
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::{document::DocumentParser, variables::{delete_var, model_of}};
-/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Variables\n---\n# B\n", "Variables/b.md");
-/// let mut m = model_of(&p).unwrap();
-/// let _ = delete_var(&mut m, None, "VK-a");
-/// ```
-pub fn delete_var(
-    m: &mut ArtifactModel,
-    at: Option<&SubsetRef>,
-    name: &str,
-) -> Result<(), EditError> {
-    let b = block(m, target(m, at)?)?;
-    var_at(b, name)?;
-    b.vars.retain(|v| v.name != name);
-    Ok(())
-}
-
-/// Append an empty sub-set; a flat file's untitled block is titled `Default` (or `Default N`) first.
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::{document::DocumentParser, variables::{add_subset, model_of}};
-/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Variables\n---\n# B\n", "Variables/b.md");
-/// let mut m = model_of(&p).unwrap();
-/// let _ = add_subset(&mut m, "Dev");
-/// ```
-pub fn add_subset(m: &mut ArtifactModel, heading: &str) -> Result<(), EditError> {
-    let h = new_heading(m, heading, None)?;
-    if is_flat(m) {
-        // TS :278–281: the new heading is the only name taken.
-        if let Some(b) = m.blocks.first_mut() {
-            b.heading = unique_default_name(&[&h]);
-        }
-    }
-    m.blocks.push(ModelBlock {
-        heading: h,
-        ..ModelBlock::default()
-    });
-    Ok(())
-}
-
-/// Rename the targeted sub-set (heading trimmed, unique per file).
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::{document::DocumentParser, variables::{rename_subset, model_of, SubsetRef}};
-/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Variables\n---\n# B\n", "Variables/b.md");
-/// let mut m = model_of(&p).unwrap();
-/// let _ = rename_subset(&mut m, &SubsetRef { index: 0, heading: "A".into() }, "B");
-/// ```
-pub fn rename_subset(
-    m: &mut ArtifactModel,
-    at: &SubsetRef,
-    heading: &str,
-) -> Result<(), EditError> {
-    let i = target(m, Some(at))?;
-    let h = new_heading(m, heading, Some(i))?;
-    block(m, i)?.heading = h;
-    Ok(())
-}
-
-/// Set (trimmed) or remove (`""`) the targeted sub-set's description.
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::{document::DocumentParser, variables::{describe_subset, model_of, SubsetRef}};
-/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Variables\n---\n# B\n", "Variables/b.md");
-/// let mut m = model_of(&p).unwrap();
-/// let _ = describe_subset(&mut m, &SubsetRef { index: 0, heading: "A".into() }, "d");
-/// ```
-pub fn describe_subset(
-    m: &mut ArtifactModel,
-    at: &SubsetRef,
-    description: &str,
-) -> Result<(), EditError> {
-    let i = target(m, Some(at))?;
-    let b = block(m, i)?;
-    if b.heading.is_empty() {
-        return Err(EditError::UntitledDescription);
-    }
-    b.description = js_trim(description).to_owned();
-    Ok(())
-}
-
-/// Delete the targeted sub-set (the last one leaves a blank file).
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::{document::DocumentParser, variables::{delete_subset, model_of, SubsetRef}};
-/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Variables\n---\n# B\n", "Variables/b.md");
-/// let mut m = model_of(&p).unwrap();
-/// let _ = delete_subset(&mut m, &SubsetRef { index: 0, heading: "A".into() });
-/// ```
-pub fn delete_subset(m: &mut ArtifactModel, at: &SubsetRef) -> Result<(), EditError> {
-    let i = target(m, Some(at))?;
-    m.blocks.remove(i);
-    Ok(())
-}
-
-fn is_flat(m: &ArtifactModel) -> bool {
+pub(crate) fn is_flat(m: &ArtifactModel) -> bool {
     matches!(m.blocks.as_slice(), [b] if b.heading.is_empty())
 }
 
 /// Block `i`, mutably; `target` already vouched for `i`, so the error arm is unreachable.
-fn block(m: &mut ArtifactModel, i: usize) -> Result<&mut ModelBlock, EditError> {
+pub(crate) fn block(m: &mut ArtifactModel, i: usize) -> Result<&mut ModelBlock, EditError> {
     m.blocks.get_mut(i).ok_or(EditError::BlockNotFound(Some(i)))
 }
 
@@ -337,7 +115,7 @@ pub fn target(m: &ArtifactModel, at: Option<&SubsetRef>) -> Result<usize, EditEr
 }
 
 /// The trimmed heading, unique among the blocks other than `except`.
-fn new_heading(
+pub(crate) fn new_heading(
     m: &ArtifactModel,
     heading: &str,
     except: Option<usize>,
@@ -358,7 +136,7 @@ fn new_heading(
 }
 
 /// Index of the first var named exactly `name`.
-fn var_at(b: &ModelBlock, name: &str) -> Result<usize, EditError> {
+pub(crate) fn var_at(b: &ModelBlock, name: &str) -> Result<usize, EditError> {
     b.vars
         .iter()
         .position(|v| v.name == name)

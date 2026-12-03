@@ -316,6 +316,7 @@ mod tests {
             Box::new(factory),
             Box::new(MemoryStoreFactory::default()),
             None,
+            crate::events::EventPublisher::standard(),
         );
         let session = Session::new(
             SessionState::ActiveVault {
