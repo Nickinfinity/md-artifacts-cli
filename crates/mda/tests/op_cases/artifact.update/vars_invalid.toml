@@ -1,5 +1,5 @@
 vault = "vault"
-params = { path = "Snippets/bad-vars.md", expectedHash = "923acfdb807ed7b3d503c9a235aca6aba5a2513fa954606ba4a5cf9c0356f9ed", model = { artifactType = "Snippet" } }
+params = { path = "Snippets/bad-vars.md", expectedHash = "5fc0ce746623c0f8e129767a96777d19e4272309b450f22a243fe2f38bfc6eea", model = { artifactType = "Snippet" } }
 expect_error = "artifact.vars_invalid"
 expect_error_params = { path = "Snippets/bad-vars.md" }
-expect_files = { "Snippets/bad-vars.md" = "---\nMDArtifact_Type: Snippet\ntitle: Bad vars\n---\n\n```bash\necho <VK-a>\n```\n\nvars:\n```yaml VKs\nVK-a: x # c\n```\n" }
+expect_files = { "Snippets/bad-vars.md" = "---\nMDArtifact_Type: Snippet\n---\n# Bad vars\n\n```bash\necho <VK-a>\n```\n\nvars:\n```yaml VKs\nVK-a: x # c\n```\n" }

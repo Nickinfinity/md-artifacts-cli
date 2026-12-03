@@ -1,7 +1,7 @@
 Notes above.
 
-%%oa:start%%
+%%MD:start%%
 Review <VK-file>.
-%%oa:end%%
+%%MD:end%%
 
 Notes below.

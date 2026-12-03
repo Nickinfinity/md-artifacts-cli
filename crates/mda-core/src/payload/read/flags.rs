@@ -5,16 +5,15 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::fence::{is_defaults_opener, is_vars_label};
+use super::fence::{closes, is_vars_label, opener};
 use crate::model::RegionLayout;
 use crate::parse::text::{compile, js_lines, js_trim};
+use crate::payload::DEFAULTS_INFO;
 
-// Line-local, so `\A…\z` (JS `^…$` without `m`). `[A-Za-z0-9_]`-style classes are not needed here.
+// A whole line, column 0, exact case, no whitespace tolerated (D-78): `\A…\z`.
 static START_FLAG_RE: LazyLock<Regex> =
-    LazyLock::new(|| compile(r"\A[ \t]*%%[ \t]*oa:start(?:[ \t]([^%\n]*))?%%[ \t]*\z"));
-static END_FLAG_RE: LazyLock<Regex> =
-    LazyLock::new(|| compile(r"\A[ \t]*%%[ \t]*oa:end[ \t]*%%[ \t]*\z"));
-static FENCE_RE: LazyLock<Regex> = LazyLock::new(|| compile(r"\A {0,3}(`{3,}|~{3,})"));
+    LazyLock::new(|| compile(r"\A%%MD:start(?: ([^%\n]*))?%%\z"));
+static END_FLAG_RE: LazyLock<Regex> = LazyLock::new(|| compile(r"\A%%MD:end%%\z"));
 
 /// One flagged region: its name (`""` when unnamed) and its trimmed content. Pattern: DTO.
 ///
@@ -31,21 +30,22 @@ pub struct FlaggedRegion {
     pub content: String,
 }
 
+/// Whether `line` is a start or end flag line (what the note head's description must not contain).
+///
+/// # Examples
+///
+/// ```
+/// use mda_core::payload::read::flags::is_flag_line;
+/// assert!(is_flag_line("%%MD:end%%") && !is_flag_line("text"));
+/// ```
+pub fn is_flag_line(line: &str) -> bool {
+    START_FLAG_RE.is_match(line) || END_FLAG_RE.is_match(line)
+}
+
 /// `***` visual rule: 3+ asterisks and nothing else but surrounding whitespace.
 fn is_visual_rule(line: &str) -> bool {
     let t = js_trim(line);
     t.len() >= 3 && t.bytes().all(|b| b == b'*')
-}
-
-/// The fence run a line opens, if any.
-fn fence_opener(line: &str) -> Option<&str> {
-    FENCE_RE.captures(line)?.get(1).map(|m| m.as_str())
-}
-
-/// Same char, run at least as long; info after the run is tolerated.
-fn closes_fence(marker: &str, line: &str) -> bool {
-    let run = fence_opener(line).unwrap_or("");
-    run.chars().next() == marker.chars().next() && !run.is_empty() && run.len() >= marker.len()
 }
 
 /// Blank lines trimmed at both ends only (indentation of the first line survives).
@@ -59,20 +59,20 @@ fn region_content(lines: &[&str]) -> String {
     lines.get(start..end).unwrap_or(&[]).join("\n")
 }
 
-/// The start flag line the emitter writes (W7c): `%%oa:start%%`, or with ` <name>` when named.
+/// The start flag line the emitter writes (W7c): `%%MD:start%%`, or with ` <name>` when named.
 ///
 /// # Examples
 ///
 /// ```
 /// use mda_core::payload::read::flags::start_flag;
-/// assert_eq!(start_flag(""), "%%oa:start%%");
-/// assert_eq!(start_flag("Dev"), "%%oa:start Dev%%");
+/// assert_eq!(start_flag(""), "%%MD:start%%");
+/// assert_eq!(start_flag("Dev"), "%%MD:start Dev%%");
 /// ```
 pub fn start_flag(name: &str) -> String {
     if name.is_empty() {
-        "%%oa:start%%".to_owned()
+        "%%MD:start%%".to_owned()
     } else {
-        format!("%%oa:start {name}%%")
+        format!("%%MD:start {name}%%")
     }
 }
 
@@ -81,9 +81,9 @@ pub fn start_flag(name: &str) -> String {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::payload::read::flags::END_FLAG, "%%oa:end%%");
+/// assert_eq!(mda_core::payload::read::flags::END_FLAG, "%%MD:end%%");
 /// ```
-pub const END_FLAG: &str = "%%oa:end%%";
+pub const END_FLAG: &str = "%%MD:end%%";
 
 /// `s` with whole blank lines trimmed at both ends, lines joined by `\n`: the rule region content
 /// and notes are read with, so the emitter writes exactly what a re-parse yields.
@@ -106,7 +106,7 @@ pub fn trim_blank_lines(s: &str) -> String {
 ///
 /// ```
 /// use mda_core::payload::read::flags::extract_flagged_regions;
-/// let r = extract_flagged_regions("%%oa:start Dev%%\nrun it\n%%oa:end%%");
+/// let r = extract_flagged_regions("%%MD:start Dev%%\nrun it\n%%MD:end%%");
 /// assert_eq!((r[0].name.as_str(), r[0].content.as_str()), ("Dev", "run it"));
 /// ```
 pub fn extract_flagged_regions(body: &str) -> Vec<FlaggedRegion> {
@@ -154,30 +154,30 @@ impl<'a> Open<'a> {
 ///
 /// ```
 /// use mda_core::payload::read::flags::scan_flags;
-/// let s = scan_flags("note\n%%oa:start%%\n***\nx\n***\n%%oa:end%%\nafter\nvars:\n```yaml VKs\nVK-a: 1\n```\n");
+/// let s = scan_flags("note\n%%MD:start%%\n***\nx\n***\n%%MD:end%%\nafter\nvars:\n```yaml VKs\nVK-a: 1\n```\n");
 /// assert_eq!(s.regions[0].content, "x");
 /// assert_eq!((s.layouts[0].notes.as_str(), s.layouts[0].rule), ("note", true));
 /// assert_eq!(s.notes, "after");
 /// ```
 pub fn scan_flags(body: &str) -> FlagScan {
     let mut out = FlagScan::default();
-    let mut fence: Option<&str> = None;
+    let mut fence: Option<usize> = None;
     let mut open: Option<Open> = None;
     let mut gap: Vec<&str> = Vec::new();
     // `Some(true)` while skipping the defaults fence; `Some(false)` once it is skipped.
     let mut defaults: Option<bool> = None;
     for line in js_lines(body) {
-        if let Some(m) = fence {
-            if closes_fence(m, line) {
+        if let Some(len) = fence {
+            if closes(len, line) {
                 fence = None;
                 if defaults == Some(true) {
                     defaults = Some(false);
                     continue;
                 }
             }
-        } else if let Some(m) = fence_opener(line) {
-            fence = Some(m);
-            if open.is_none() && defaults.is_none() && is_defaults_opener(js_trim(line)) {
+        } else if let Some((len, info)) = opener(line) {
+            fence = Some(len);
+            if open.is_none() && defaults.is_none() && info == DEFAULTS_INFO {
                 defaults = Some(true);
                 drop_vars_label(&mut gap);
             }
@@ -257,6 +257,5 @@ mod tests {
     fn statics_compile() {
         LazyLock::force(&START_FLAG_RE);
         LazyLock::force(&END_FLAG_RE);
-        LazyLock::force(&FENCE_RE);
     }
 }

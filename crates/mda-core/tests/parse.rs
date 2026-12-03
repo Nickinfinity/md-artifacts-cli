@@ -26,7 +26,7 @@ fn names(code: &str) -> Vec<String> {
 #[test]
 fn single_block_command_file() {
     let a = p(
-        "---\nMDArtifact_Type: Command\ntitle: T\n---\n\n```bash\nls <VK-dir>\n```\n",
+        "---\nMDArtifact_Type: Command\n---\n# T\n\n```bash\nls <VK-dir>\n```\n",
         "Commands/sub/a.md",
     );
     assert_eq!(a.file_name, "a");
@@ -230,7 +230,7 @@ fn unrecognised_directory_falls_back_to_snippet() {
 
 #[test]
 fn reads_provider_model_version_off_an_agent_file() {
-    let md = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Code reviewer\nAIAgentsIns_Provider: Claude\nAIAgentsIns_Model: Opus\nAIAgentsIns_Version: 4.8\n---\n\n```md\nYou are a reviewer.\n```\n";
+    let md = "---\nMDArtifact_Type: AIAgentsInstructions\nAIAgentsIns_Provider: Claude\nAIAgentsIns_Model: Opus\nAIAgentsIns_Version: 4.8\n---\n# Code reviewer\n\n```md\nYou are a reviewer.\n```\n";
     let f = p(md, "AIAgentsInstructions/reviewer.md").frontmatter;
     assert_eq!(f.artifact_type, ArtifactType::AIAgentsInstructions);
     assert_eq!(f.provider.as_deref(), Some("Claude"));
@@ -240,7 +240,7 @@ fn reads_provider_model_version_off_an_agent_file() {
 
 #[test]
 fn leaves_the_keys_none_when_the_file_omits_them() {
-    let md = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Bare\n---\n\n```md\nhi\n```\n";
+    let md = "---\nMDArtifact_Type: AIAgentsInstructions\n---\n# Bare\n\n```md\nhi\n```\n";
     let f = p(md, "AIAgentsInstructions/bare.md").frontmatter;
     assert_eq!((f.provider, f.model, f.version), (None, None, None));
 }
@@ -269,7 +269,7 @@ const AGENT: &str = "AIAgentsInstructions/reviewer.md";
 
 #[test]
 fn agent_note_with_no_fence_has_no_payload() {
-    let c = "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: Reviewer\nAIAgentsIns_Target: CLAUDE.md\n---\n\n# Reviewer\n\nBe terse with <VK-repo_name>.";
+    let c = "---\nMDArtifact_Type: AIAgentsInstructions\nAIAgentsIns_Target: CLAUDE.md\n---\n# Reviewer\n\n# Reviewer\n\nBe terse with <VK-repo_name>.";
     let a = p(c, AGENT);
     assert!(a.layout.payload.is_fence() && a.code.is_empty() && a.blocks.is_empty());
     assert_eq!(a.frontmatter.target.as_deref(), Some("CLAUDE.md"));
@@ -290,8 +290,7 @@ fn flag_less_note_with_a_rule_has_no_payload() {
 
 #[test]
 fn template_with_no_fence_has_no_payload() {
-    let c =
-        "---\nMDArtifact_Type: Template\ntitle: Readme\n---\n# <VK-project_name>\n\nDocs go here.";
+    let c = "---\nMDArtifact_Type: Template\n---\n# Readme\n# <VK-project_name>\n\nDocs go here.";
     let a = p(c, "Templates/readme.md");
     assert!(a.layout.payload.is_fence() && a.code.is_empty() && a.blocks.is_empty());
 }
@@ -362,7 +361,7 @@ fn quirk_failing_first_vks_fence_inside_a_block_errors_file_and_block() {
 fn flagged_file(regions: usize, defaults: usize) -> String {
     let mut c = String::from("---\nMDArtifact_Type: AIAgentsInstructions\n---\n");
     for i in 0..regions {
-        c.push_str(&format!("%%oa:start r{i}%%\nx <VK-a>\n%%oa:end%%\n"));
+        c.push_str(&format!("%%MD:start r{i}%%\nx <VK-a>\n%%MD:end%%\n"));
     }
     c.push_str("```yaml VKs\n");
     for i in 0..defaults {
@@ -410,8 +409,12 @@ fn quirk_variables_file_code_is_the_defaults_body_and_language_is_its_info() {
 }
 
 #[test]
-fn quirk_fence_closes_on_the_first_triple_backtick_mid_line() {
-    assert_eq!(p("```js\nabc```def\n```\n", "Snippets/x.md").code, "abc");
+fn a_mid_line_triple_backtick_never_closes_a_fence() {
+    // D-80 (was a TS quirk): the closer is a whole line.
+    assert_eq!(
+        p("```js\nabc```def\n```\n", "Snippets/x.md").code,
+        "abc```def"
+    );
 }
 
 #[test]
@@ -423,14 +426,21 @@ fn quirk_c_plus_plus_fence_is_skipped() {
 
 #[test]
 fn quirk_closing_dashes_followed_by_text_still_close_frontmatter() {
-    let a = p("---\ntitle: T\n---x\n```js\nq\n```", "Snippets/x.md");
-    assert_eq!(a.frontmatter.title.as_deref(), Some("T"));
+    let a = p(
+        "---\nMDArtifact_Type: Snippet\n---x\n```js\nq\n```",
+        "Snippets/x.md",
+    );
+    // The text after the `---` starts the body, so it is no H1 and there is no title.
+    assert_eq!(a.frontmatter.title, None);
     assert_eq!(a.code, "q");
 }
 
 #[test]
 fn quirk_dashes_only_is_not_frontmatter() {
-    let a = p("---\n---\n```js\nq\n```", "Commands/x.md");
+    let a = p(
+        "---\nMDArtifact_Type: Command\n---\n```js\nq\n```",
+        "Commands/x.md",
+    );
     assert_eq!(a.frontmatter.title, None);
     assert_eq!(a.frontmatter.artifact_type, ArtifactType::Command);
     assert_eq!(a.code, "q");
@@ -458,22 +468,23 @@ fn quirk_type_key_is_ignored_and_lowercase_artifact_type_falls_back_to_dir() {
 
 #[test]
 fn quirk_lone_cr_and_unicode_separators_start_a_heading() {
+    // A heading starts after any JS terminator, but a fence closes on `\n` lines only (D-80): the
+    // `## B` after U+2028 sits inside A's fence.
     let c = "intro\r## A\n```js\na\n```\u{2028}## B\n```js\nb\n```";
     let h: Vec<_> = p(c, "Snippets/x.md")
         .blocks
         .into_iter()
         .map(|b| b.heading)
         .collect();
-    assert_eq!(h, ["A", "B"]);
+    assert_eq!(h, ["A"]);
 }
 
 #[test]
 fn quirk_heading_stops_at_a_lone_cr() {
-    let b = p("## A\r```js\nx\n```", "Snippets/x.md").blocks;
-    assert_eq!(b[0].heading, "A");
-    assert_eq!(b[0].code, "x");
-    // The first `\n` lies past the fence start, so JS `slice(b < a)` is "".
-    assert_eq!(b[0].description, "");
+    // A lone CR ends the heading but not the line a fence opens on (D-80): no fence, no block.
+    assert!(p("## A\r```js\nx\n```", "Snippets/x.md").blocks.is_empty());
+    let b = p("## A\r\n```js\nx\n```", "Snippets/x.md").blocks;
+    assert_eq!((b[0].heading.as_str(), b[0].code.as_str()), ("A", "x"));
 }
 
 // ---- fuzz: no panic ----

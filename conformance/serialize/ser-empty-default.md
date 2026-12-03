@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
-title: T
 ---
+# T
 
 ```
 <VK-host>

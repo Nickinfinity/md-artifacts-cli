@@ -1,9 +1,9 @@
 ---
 MDArtifact_Type: Variables
-title: Solo
-description: A single, heading-less variable set
 tags: [solo]
 ---
+# Solo
+A single, heading-less variable set
 
 ```yaml VKs
 VK-api_key: abc123

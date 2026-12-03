@@ -46,6 +46,10 @@ impl ArtifactKind for TemplateKind {
         &self,
         layout: crate::model::PayloadKind,
     ) -> &'static dyn crate::payload::PayloadFormat {
-        crate::payload::standard(self.descriptor(), layout)
+        use crate::model::PayloadKind::Index;
+        match layout {
+            Index => crate::payload::standard(self.descriptor(), layout),
+            _ => &crate::payload::MARKDOWN_TEMPLATE,
+        }
     }
 }

@@ -11,11 +11,7 @@ fn rows(s: &dyn PropertySchema) -> Vec<Row> {
     s.keys().iter().map(|k| (k.disk, k.wire, k.shape)).collect()
 }
 
-const HEAD: [Row; 3] = [
-    ("MDArtifact_Type", "artifactType", Scalar),
-    ("title", "title", Scalar),
-    ("description", "description", Scalar),
-];
+const HEAD: [Row; 1] = [("MDArtifact_Type", "artifactType", Scalar)];
 const TAIL: [Row; 3] = [
     ("MDArtifact_Index", "index", Flag),
     ("paths", "paths", List),
@@ -82,27 +78,6 @@ fn leetcode_keys() {
 }
 
 #[test]
-fn rank_skips_index_and_paths() {
-    let t: Vec<_> = KindRegistry::of(ArtifactType::Template)
-        .props()
-        .rank()
-        .iter()
-        .map(|k| k.disk)
-        .collect();
-    assert_eq!(
-        t,
-        [
-            "MDArtifact_Type",
-            "title",
-            "description",
-            "Template_Extension",
-            "Template_FileName",
-            "tags"
-        ]
-    );
-}
-
-#[test]
 fn find_is_exact_case_and_per_kind() {
     let c = KindRegistry::of(ArtifactType::Command).props();
     assert!(c.find("command_env").is_none());
@@ -118,14 +93,12 @@ fn read_and_write_bind_the_fields() {
     use crate::model::{ArtifactModel, Frontmatter};
     let snippet = KindRegistry::of(ArtifactType::Snippet).props();
     let mut fm = Frontmatter::new(ArtifactType::Snippet);
-    (snippet.find("title").unwrap().read)(&mut fm, PropValue::Text("T"));
+    // A body field is no property of a Snippet (D-55): its schema has no `title` key.
+    assert!(snippet.find("title").is_none());
     (snippet.find("MDArtifact_Index").unwrap().read)(&mut fm, PropValue::Flag(true));
     let tags = vec!["a".to_owned()];
     (snippet.find("tags").unwrap().read)(&mut fm, PropValue::List(&tags));
-    assert_eq!(
-        (fm.title.as_deref(), fm.index, fm.tags),
-        (Some("T"), Some(true), Some(tags))
-    );
+    assert_eq!((fm.index, fm.tags), (Some(true), Some(tags)));
     let m: ArtifactModel = serde_json::from_str(r#"{"artifactType":"Command","env":"E"}"#).unwrap();
     let command = KindRegistry::of(ArtifactType::Command).props();
     assert_eq!(

@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: rs-render-join-in-loop
 ---
+# rs-render-join-in-loop
 
 ```js
 <VK-each:users:"; ">(<VK-users.name>: <VK-join:users.tags>)<VK-end:users>

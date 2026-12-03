@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/one-set.md", "expectedHash" = "58057c15a180556e62940e208596bf50a56ab8eac705bfc0513d47f671edffc4", "subset" = { "index" = 0, "heading" = "Only" } }
-expect = { "path" = "Variables/one-set.md", "hash" = "d4045d7f27fbe8ce333750c61acfd890e1467087e1674176f58f92c81a1d9be2" }
-expect_files = { "Variables/one-set.md" = "---\nMDArtifact_Type: Variables\ntitle: One\n---\n" }
+params = { "path" = "Variables/one-set.md", "expectedHash" = "42feb85223457408639dd1a81ff8d0a168137a641d4813c4b8faf53369f1ab68", "subset" = { "index" = 0, "heading" = "Only" } }
+expect = { "path" = "Variables/one-set.md", "hash" = "99f26bcd510043948ce1657828231ffc51d776b0feaff334bbabdb73f076a1b8" }
+expect_files = { "Variables/one-set.md" = "---\nMDArtifact_Type: Variables\n---\n# One\n" }

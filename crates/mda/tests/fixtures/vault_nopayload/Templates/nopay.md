@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: No Payload
 Template_Extension: txt
 ---
+# No Payload
 
 Just prose, no fence and no flags.

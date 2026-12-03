@@ -9,8 +9,10 @@ use crate::document::SerializeError;
 use crate::error::FieldReason;
 use crate::kinds::KindRegistry;
 use crate::model::{ArtifactModel, Layout, ModelBlock, PayloadKind};
+use crate::names;
 use crate::parse::text::{js_trim, js_trim_end};
 use crate::payload::PAYLOAD_LANG;
+use crate::payload::markdown_template::{flag_chrome, outputs_markdown};
 use crate::payload::read::flags::trim_blank_lines;
 use crate::payload::write::{flag_code, is_empty_str, lang_for, variables_subsets};
 use crate::properties::{PropValue, PropertyKey, shared};
@@ -78,8 +80,6 @@ fn canonical(m: &ArtifactModel) -> ArtifactModel {
     };
     let mut c = m.clone();
     for s in [
-        &mut c.title,
-        &mut c.description,
         &mut c.extension,
         &mut c.output_file_name,
         &mut c.provider,
@@ -130,6 +130,16 @@ fn canonical(m: &ArtifactModel) -> ArtifactModel {
 /// several; the payload language defaults to `markdown`; an empty index body is the fenced shape.
 fn canonical_layout(c: &mut ArtifactModel, sections: bool) {
     let t = c.artifact_type;
+    // A Markdown Template is written as flags, any other as one fence (F7.5): compare in that form.
+    if t == ArtifactType::Template && c.layout.payload != PayloadKind::Index {
+        if outputs_markdown(&c.extension, &c.output_file_name) {
+            c.layout.payload = PayloadKind::Flags;
+        } else if !flag_chrome(&c.layout) {
+            c.layout.payload = PayloadKind::Fence;
+            c.layout.regions.clear();
+            c.layout.notes.clear();
+        }
+    }
     let kind = c.layout.payload;
     let one_code = c.blocks.first().map_or("", |b| b.code.as_str());
     if kind == PayloadKind::Index && !sections && js_trim(one_code).is_empty() {
@@ -184,6 +194,8 @@ fn foreign_field(m: &ArtifactModel) -> Option<&'static str> {
         .iter()
         .flat_map(|k| k.props().keys())
         .filter(|k| own.find(k.disk).is_none())
+        // The body fields (LeetCode's frontmatter keeps them until W11) are carried by every kind.
+        .filter(|k| ![names::KEY_TITLE, names::KEY_DESCRIPTION].contains(&k.disk))
         .find(|k| match (k.write)(m) {
             PropValue::Text(t) => !single_line(t).is_empty(),
             PropValue::Flag(b) => b,
@@ -199,6 +211,8 @@ fn foreign_field(m: &ArtifactModel) -> Option<&'static str> {
 struct Flatten {
     pairs: Vec<(String, String)>,
     lists: Vec<(String, String)>,
+    title: String,
+    description: String,
     blocks: usize,
     flushed: bool,
 }
@@ -214,6 +228,10 @@ impl Flatten {
             return;
         }
         self.flushed = true;
+        // The body fields are no longer frontmatter pairs; compared verbatim (D-76).
+        let (title, description) = (self.title.clone(), self.description.clone());
+        self.push(names::KEY_TITLE, title);
+        self.push(names::KEY_DESCRIPTION, description);
         let mut lists = std::mem::take(&mut self.lists);
         lists.sort_by_key(|(k, _)| k != shared::TAGS.wire);
         self.pairs.extend(lists);
@@ -259,6 +277,8 @@ fn flatten(m: &ArtifactModel) -> Vec<(String, String)> {
     let mut f = Flatten {
         pairs: Vec::new(),
         lists: Vec::new(),
+        title: m.title.clone(),
+        description: m.description.clone(),
         blocks: m.blocks.len(),
         flushed: false,
     };
@@ -283,11 +303,11 @@ mod tests {
             .collect();
         let want = [
             "artifactType=Template",
-            "title=T",
-            "description=D",
             "extension=rs",
             "outputFileName=o",
             "index=true",
+            "title=T",
+            "description=D",
             "tags=[\"a\", \"b\"]",
             "paths=[\"p\"]",
             "blocks=1",

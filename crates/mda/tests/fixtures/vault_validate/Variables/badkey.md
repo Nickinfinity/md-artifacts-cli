@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
-title: B
 ---
+# B
 
 ```yaml VKs
 VK-a.b: 1

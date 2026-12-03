@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: Template
-title: Button Test
 Template_Extension: .tsx
 ---
+# Button Test
 
 ```tsx
 test('<VK-language> renders', () => {});

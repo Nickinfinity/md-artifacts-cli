@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: Readme
 ---
+# Readme
 # <VK-project_name>
 
 Docs go here.

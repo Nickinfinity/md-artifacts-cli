@@ -49,10 +49,10 @@ are defined in `mda-core/src/error.rs`, which cannot depend on the ops crate.
 ~~~md
 ---
 MDArtifact_Type: Snippet
-title: Human-readable title
-description: Short explanation
 tags: [tag1, tag2]
 ---
+# Human-readable title
+Short explanation
 
 ```javascript
 const x = <VK-variableName>;
@@ -71,13 +71,14 @@ each line is split on its **first** `:`; the key and value are trimmed. The type
 (the last valid `MDArtifact_Type` wins, else the directory, §5); then **only the keys of that type**
 are read (the table below and §5): a key of another type is ignored like any unknown key, and a
 model carrying a value the type has no key for is refused on write (`artifact.unrepresentable{field, reason: round_trip}`,
-never dropped). Own keys are `<Prefix>_<Property>` (prefix per type, §5); `title`, `description`,
-`paths` and `tags` are shared and unprefixed (until the title and index reformat).
+never dropped). Own keys are `<Prefix>_<Property>` (prefix per type, §5); `paths` and `tags` are shared
+and unprefixed (`paths` until the index reformat). The title and the description are **not** frontmatter
+keys: they live in the body (§1.5); a `title:` / `description:` line is an unknown key (LeetCode keeps
+its own keys, `LEETCODE_FILE_FORMAT.md`).
 
 | Key | Kind | Notes |
 |---|---|---|
 | `MDArtifact_Type` | string | **Required in spirit.** Exact, case-sensitive PascalCase match against the registry: `Snippet`, `AIAgentsInstructions`, `Command`, `Template`, `Variables`, `AIPrompt`. Missing or unrecognised → the type derived from the artifact's **directory** (§5). Never a hardcoded default, never a case-insensitive match |
-| `title`, `description` | string | single line, every type |
 | `Template_Extension`, `Template_FileName` | string | `Template` only (§5.1); single line |
 | `AIAgentsIns_Provider`, `AIAgentsIns_Model`, `AIAgentsIns_Version`, `AIAgentsIns_Target` | string | `AIAgentsInstructions` only (§5.2); single line |
 | `Command_Env` | string | `Command` only; single line |
@@ -91,13 +92,25 @@ for a flags or index payload, or the type's fixed language). A `language:` line 
   a fallback, not as a second key. It is an unrecognised line; the other keys still parse, and the type
   falls back to the directory default.
 - **`MDArtifact_Index` and `paths` are emitted** when the model sets them (§8.7; `paths` since W7c).
-- A blank line after the closing `---` is optional.
+- The line right after the closing `---` is the title line (§1.5); without a title, a blank line
+  after the closing `---` is optional.
 
 ### 1.2 Code block
 
-The **first fenced block** after the frontmatter that is not a ```` ```yaml VKs ```` fence. Its info string
-may be a language (`javascript`), `code`, or **empty** (plain text). Trailing whitespace is trimmed on
-parse; the emitter trims too. A file may instead delimit its payload with **flags** (§7).
+The **first fenced block** after the title and description that is not a ```` ```yaml VKs ```` fence. Its
+info string may be a language (`javascript`), `code`, or **empty** (plain text). Trailing whitespace is
+trimmed on parse; the emitter trims too. A file may instead delimit its payload with **flags** (§7).
+
+**Fences** *(protocol 3.0, W7)*: one rule everywhere (payload, defaults, flag scanning, `##` sections). A
+fence opens on a line of up to 3 spaces, a run of **3 or more backticks**, then the info string; it closes
+on a line holding (after up to 3 spaces) a backtick run **at least as long** as the opener's, then only
+spaces or tabs. A backtick run in the middle of a line never closes a fence; `~~~` is plain text. An
+opener without a closer runs to the end of the file. The writer makes each code fence one backtick longer
+than the longest backtick run inside the code (at least 3), so any code can be carried; the
+```` ```yaml VKs ```` fence is always exactly three backticks (a vks body cannot hold a run of three). A code block whose
+language is `yaml VKs` cannot be written (it would read back as the defaults section):
+`artifact.unrepresentable{field: language, reason: round_trip}`. A line breaks only at `\n` (a CR before it is
+dropped); a lone CR is not a line break.
 
 ### 1.3 Variable defaults
 
@@ -114,24 +127,44 @@ defaults section is kept, after the detected ones.
 ### 1.4 Emission rules (single block)
 
 - **Frontmatter key order** (per type; `tags` last, where Obsidian's property editor keeps it):
-  `MDArtifact_Type`, `title`, `description`, then the type's own keys (`Template_Extension`,
+  `MDArtifact_Type`, then the type's own keys (`Template_Extension`,
   `Template_FileName` · `AIAgentsIns_Provider`, `AIAgentsIns_Model`, `AIAgentsIns_Version`,
   `AIAgentsIns_Target` · `Command_Env`), then `MDArtifact_Index`, `paths`, `tags`. Empty values are
   omitted (`MDArtifact_Type` is always emitted); `MDArtifact_Index` only as `MDArtifact_Index: true`
   (§8.7). `paths` and `tags` are YAML block lists (`tags:` then one `  - item` line each).
   `initialize.types` reports each type's list as `propertyKeys`.
 - **Single-line values.** Every string key: every `\r\n` / `\r` / `\n` becomes one space, runs of spaces collapse. A newline would
-  otherwise inject a sibling key on re-parse. A `tags` / `paths` item must not contain `\n` or `\r`
+  otherwise inject a sibling key on re-parse. (Title and description are body text, §1.5, and are never
+  collapsed.) A `tags` / `paths` item must not contain `\n` or `\r`
   and must not be wrapped in one pair of matching quotes (the reader strips them); the round-trip guard
   refuses such an item (`artifact.unrepresentable`). A `,` is fine in a block list (W7c).
 - **Language on the fence only:** the block's language is written as the fence info string and read
   back from it; the frontmatter never carries it (W6).
-- **Plain text** (language empty): a bare ```` ``` ```` fence.
+- **Plain text** (language empty): a bare ```` ``` ```` fence (longer when the code holds a backtick run, §1.2).
+- **Title and description** (§1.5) right after the frontmatter, then a blank line, then the payload;
+  without a title the frontmatter is followed by a blank line and the payload.
 - **Defaults:** a `vars:` label then a ```` ```yaml VKs ```` fence, emitted **only if** at least one var has
   a non-empty value or a structured value (§9.3). Body per §9.5.
 - **Empty whole-file body:** a `Template` / `AIAgentsInstructions` model with empty code is written with an
   **empty fence** (```` ``` ```` then ```` ``` ````, no language), which reads back as one empty block. *(Protocol 3.0;
   was frontmatter only, which §7.5 now refuses as having no payload.)*
+
+### 1.5 Title and description *(protocol 3.0, W7)*
+
+- **Title:** the first line after the closing `---`, when it is `# <text>` (one `#`, one space, non-empty
+  text), is the title, verbatim. No blank line may come between: if the first body line is not such an H1,
+  the note has no title and no description. (Title = file stem and the `artifact.title_mismatch` check
+  arrive with the title rules, W8.)
+- **Description:** the lines right after the H1 up to, not including, the first blank line, flag line,
+  fence opener, or line starting `#` (`##` included), `>`, `-` or `---`; joined with `\n`; may be empty or
+  multi-line; opaque text. These lines are never payload, flag-region notes or block text.
+- **Writing:** `# <title>`, the description lines, a blank line, the payload. A title with a line break or
+  any control character, a description without a title, and a description line that would end the
+  description early (blank, or starting with `#`, `>`, `-`, `---`, a fence or a flag) are refused
+  `artifact.unrepresentable{field: title|description, reason: round_trip}` — never collapsed. On the wire
+  they stay `frontmatter.title` / `frontmatter.description` (read) and `title` / `description` (model).
+- `artifact.patch` with `title` / `description` edits these body lines; removing the title while a
+  description exists is refused (`artifact.unrepresentable{field: description}`).
 
 ---
 
@@ -142,7 +175,8 @@ file**. Each section is a block.
 
 - Sections split on `## ` **only**; `###`+ stays inside a block. An emitter never writes `## ` inside code.
 - The text between a `## Heading` line and the section's code fence is that block's **description**.
-  The frontmatter `description` is the file-level description; both may coexist.
+  The note's description (§1.5, under the H1) is the file-level description; both may coexist.
+- A `## ` line inside a fence is code, never a heading.
 - A section may carry its own defaults: a ```` ```yaml VKs ```` fence **anywhere after** its code fence
   (blank lines, a `### VKs:` marker, prose in between are ignored). Per-block vars = tokens detected in
   that block's code, overlaid with that fence's values (code order kept; vks-only keys appended).
@@ -161,8 +195,8 @@ file**. Each section is a block.
 ~~~md
 ---
 MDArtifact_Type: Snippet
-title: API URLs
 ---
+# API URLs
 
 ## Development
 Local dev server.
@@ -194,8 +228,8 @@ and for **variable sets** (§6).
 ~~~md
 ---
 MDArtifact_Type: Variables
-title: Local services
 ---
+# Local services
 
 ```yaml VKs
 VK-api_url: http://localhost:3000
@@ -207,7 +241,7 @@ VK-db_url: mongodb://localhost:27017
 
 | Shape | On disk |
 |---|---|
-| `blank` | frontmatter only |
+| `blank` | frontmatter only (an H1 and description may follow) |
 | `flat` | one **untitled** ```` ```yaml VKs ```` fence |
 | `sets` | one or more `## Title` + fence — **even one** titled section is `sets` |
 
@@ -314,6 +348,12 @@ supplies.
 ### 5.1 `Template`
 
 - **Single block only.** A 2+ block template is a validation error at write time; nothing is written.
+- **Payload form** *(protocol 3.0, W7)*: a Template whose output is Markdown (`Template_Extension: md`, or
+  `Template_FileName` ending in `.md`; case-sensitive, so `MD` is not Markdown) is written with **flags** (§7, one unnamed region); every other
+  Template with **one code fence**. Either form is read. A non-Markdown Template model carrying flag notes
+  or a region name a fence cannot hold is refused (`artifact.unrepresentable{field: layout, reason:
+  round_trip}`), never dropped. A flagged Template refuses `artifact.patch` code edits
+  (`artifact.not_serializable{reason: flagged}`), as every flagged note does.
 - **Output file name — precedence:** the name the user typed (if it carries an extension it wins whole)
   → `Template_Extension:` (leading dot optional) → the extension of the **payload language**
   (`language.rs`; the fence info string). `Template_FileName` is read and written (wire
@@ -333,12 +373,12 @@ supplies.
 ~~~md
 ---
 MDArtifact_Type: AIAgentsInstructions
-title: Code reviewer
 AIAgentsIns_Provider: Claude
 AIAgentsIns_Model: Opus
 AIAgentsIns_Version: "4.8"
 AIAgentsIns_Target: CLAUDE.md
 ---
+# Code reviewer
 ~~~
 
 - `AIAgentsIns_Provider` / `AIAgentsIns_Model` / `AIAgentsIns_Version`: optional, free text, single line, metadata only (they change no
@@ -379,13 +419,14 @@ comment syntax so they are invisible in reading view:
 ~~~md
 ---
 MDArtifact_Type: AIAgentsInstructions
-title: Code reviewer
 AIAgentsIns_Target: CLAUDE.md
 ---
+# Code reviewer
+One-line description of the agent.
 
 Scratch notes — not part of the artifact.
 
-%%oa:start%%
+%%MD:start%%
 # Reviewer
 
 Review <VK-repo_name> and report findings.
@@ -393,20 +434,22 @@ Review <VK-repo_name> and report findings.
 ```bash
 npm test
 ```
-%%oa:end%%
+%%MD:end%%
 ~~~
 
 ### 7.1 Syntax
 
 | Flag | Form |
 |---|---|
-| Start | `%%oa:start%%` or `%%oa:start Some name%%` |
-| End | `%%oa:end%%` |
+| Start | `%%MD:start%%` or `%%MD:start Some name%%` |
+| End | `%%MD:end%%` |
 | Visual rule | `***` alone on a line **inside** a region — dropped from the payload |
 
-- A flag is the only thing on its line; surrounding whitespace and spaces inside `%%…%%` are tolerated
-  (`%% oa:start Dev %%`). The name is everything after `oa:start`, trimmed. Case-sensitive, lowercase.
-- One module spells the marker: `mda-core/src/parse/` (flags).
+- *(protocol 3.0, W7)* A flag is a **whole line at column 0**, spelled exactly: `%%MD:start%%`,
+  `%%MD:start <name>%%` (one space, then a name without `%` or a line break) or `%%MD:end%%`. Uppercase
+  `MD`, case-sensitive; no surrounding whitespace, no spaces inside `%%…%%`. Anything else (`%%md:start%%`,
+  ` %%MD:start%%`, the pre-3.0 lowercase marker) is plain text. Flags are recognised only outside code fences.
+- One module spells the marker: `mda-core/src/payload/read/flags.rs`.
 
 ### 7.2 Parsing rules
 
@@ -415,9 +458,11 @@ npm test
 - **Text outside the flags is not payload.** It never reaches render or insert; `artifact.read` reports
   it as **notes** (§7.6) so that writing the file back keeps it.
 - **Content is verbatim**, inner fences included; only blank lines at the two ends are trimmed.
-- **Fenced regions are skipped while scanning** (CommonMark rules: a fence closes on the same character,
-  same length or longer), so a payload documenting the flag syntax inside a sample fence does not end
-  itself.
+- **Fenced regions are skipped while scanning** (the one fence rule of §1.2: backtick fences, closed by a
+  run at least as long), so a payload documenting the flag syntax inside a sample fence does not end
+  itself — also inside an open region: an end flag inside a fence inside a region is content.
+- **A region is opaque:** `##` headings, fences and ```` ```yaml VKs ```` fences inside it are content,
+  never blocks or defaults.
 - **One region → single-block file** (its name is decorative). **Two or more → one block per region**,
   the flag name as the block heading.
 - The payload language is `markdown`, or the type's fixed language (there is no frontmatter `language`, §1.1).
@@ -480,14 +525,16 @@ the same object back. Absent (the default) means **fenced** (§1–§2).
 ---
 <frontmatter (no `language`, §1.1)>
 ---
+# <title>
+<description>
 
 <regions[0].notes>
 
-%%oa:start <name>%%
+%%MD:start <name>%%
 ***
 <payload>
 ***
-%%oa:end%%
+%%MD:end%%
 
 <regions[1].notes, then region 1 …>
 
@@ -499,7 +546,8 @@ vars:
 ```
 ~~~
 
-  Blank lines separate the parts; an empty part is left out with its blank line; `***` lines only
+  The title and description (§1.5) are written only with a title; without one the frontmatter is
+  followed by a blank line. Blank lines separate the parts; an empty part is left out with its blank line; `***` lines only
   when `rule` is true. The defaults fence is file-level (§7.3) and holds **every valued var of every
   block** (the reader gives every region every default, so blocks that disagree on a value are refused).
 - **Normalisations** (the round-trip guard applies them to both sides, nothing else): notes and
@@ -518,8 +566,8 @@ vars:
   is not `flags`, or on an index whose model drops its `index` layout or `paths`, is refused
   `artifact.not_serializable{reason: flagged | index}` with the file unchanged — the engine cannot
   represent the request without erasing notes, regions or members. A flagged **Variables** file is
-  always refused (`flagged`). A frontmatter `artifact.patch` is byte-surgical and allowed on a flagged
-  file; a code patch there stays refused.
+  always refused (`flagged`). A title / description `artifact.patch` (§1.5) is byte-surgical and allowed on a
+  flagged file; a code patch there stays refused.
 ---
 
 ## 8. Template indexes — `MDArtifact_Index: true`
@@ -530,10 +578,10 @@ A whole-file artifact carrying `MDArtifact_Index: true` whose body **links** sib
 ~~~md
 ---
 MDArtifact_Type: Template
-title: React component scaffold
 MDArtifact_Index: true
 paths: [src/components, packages/ui/src]
 ---
+# React component scaffold
 
 1. [[dir_2/subdir1/Button]]
 2. [T](dir_2/subdir1/Button.test.md)
@@ -616,7 +664,8 @@ is in-memory and per run; nothing is written to the vault.
 `index: true` emits `MDArtifact_Index: true` (unquoted) and `false` is never written. `paths` is a model
 field too since W7c, emitted right after `MDArtifact_Index` as a block list; `tags` follows (§1.4). `index.create` and
 `artifact.create` both use them. `artifact.update` rewrites an index file when the model carries its
-`paths` (a model that drops them is refused, §7.6).
+`paths` (a model that drops them is refused, §7.6). The index note's title and description are body lines
+(§1.5) written before the member list.
 
 ---
 

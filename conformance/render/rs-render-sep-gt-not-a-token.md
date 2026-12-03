@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: rs-render-sep-gt-not-a-token
 ---
+# rs-render-sep-gt-not-a-token
 
 ```js
 <VK-each:x:"a>b">

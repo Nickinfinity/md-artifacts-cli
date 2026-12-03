@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
-title: ts-render-multiple
 ---
+# ts-render-multiple
 
 ```text
 Host: <VK-host>, Port: <VK-port>

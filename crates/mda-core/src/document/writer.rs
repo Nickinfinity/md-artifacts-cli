@@ -1,11 +1,12 @@
 //! [`DocumentWriter`] (W7, T7.3): the one path that emits a note's bytes, and the §1.4 single-line
 //! rule. The frontmatter opener lives only here (guard `tests/no_unguarded_write.rs`).
 
-use super::RoundTripGuard;
+use super::{RoundTripGuard, head};
 use crate::document::SerializeError;
 use crate::error::FieldReason;
 use crate::kinds::KindRegistry;
 use crate::model::ArtifactModel;
+use crate::names;
 use crate::parse::text::js_trim;
 use crate::properties::PropValue;
 use crate::vks;
@@ -35,8 +36,8 @@ pub fn single_line(s: &str) -> String {
 
 /// Emits a model as file bytes (spec §1.4, §2.1, §3, §7.6; vks bodies as YAML only, D-8) —
 /// frontmatter, then the payload through the kind's `PayloadFormat` — and always runs the
-/// [`RoundTripGuard`] before returning them. Title and description are frontmatter keys of the
-/// kind's schema (own steps arrive with the W7 format). Pattern: Template Method.
+/// [`RoundTripGuard`] before returning them. The title and description follow the frontmatter as an
+/// H1 and plain lines (D-55). Pattern: Template Method.
 ///
 /// # Examples
 ///
@@ -74,13 +75,46 @@ impl DocumentWriter {
         let payload = KindRegistry::of(m.artifact_type)
             .payload(m.layout.payload)
             .write(m)?;
-        let out = frontmatter(m) + &payload;
+        let out = frontmatter(m) + &head(m)? + &payload;
         if out.len() > max_bytes {
             return Err(SerializeError::TooLarge { size: out.len() });
         }
         self.guard.check(m, &out)?;
         Ok(out)
     }
+}
+
+/// The note head: `# <title>` and the description lines, only for a non-empty title (D-76). A
+/// description without a title, a title with a control character and a description line that
+/// would end the description early or change the parse are refused, never collapsed; LeetCode
+/// keeps both in its frontmatter until W11.
+fn head(m: &ArtifactModel) -> Result<String, SerializeError> {
+    let refuse = |field: &str| SerializeError::Field {
+        field: field.to_owned(),
+        reason: FieldReason::RoundTrip,
+    };
+    if !head::in_body(m.artifact_type) {
+        return Ok(String::new());
+    }
+    if m.title.is_empty() {
+        return if m.description.is_empty() {
+            Ok(String::new())
+        } else {
+            Err(refuse(names::KEY_DESCRIPTION))
+        };
+    }
+    if !head::title_ok(&m.title) {
+        return Err(refuse(names::KEY_TITLE));
+    }
+    if !m.description.is_empty() && !head::description_ok(&m.description) {
+        return Err(refuse(names::KEY_DESCRIPTION));
+    }
+    let desc = if m.description.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", m.description)
+    };
+    Ok(format!("# {}\n{desc}", m.title))
 }
 
 /// Frontmatter in the kind's schema order (`MDArtifact_Index` and `paths` before `tags`); empty

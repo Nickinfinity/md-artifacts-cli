@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
-title: ts-render-no-value-no-default
 ---
+# ts-render-no-value-no-default
 
 ```text
 <VK-host>

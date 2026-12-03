@@ -4,6 +4,7 @@ pub mod state;
 
 use state::{PayloadScan, ScanState};
 
+use crate::document::head::{self, Head};
 use crate::kinds::KindRegistry;
 use crate::model::{Frontmatter, ParsedArtifact, PayloadKind};
 use crate::parse::fm_lines::{body_range, split_kv, strip};
@@ -13,6 +14,7 @@ use crate::payload::read::{fence, flags, sections};
 use crate::properties::shared::TYPE;
 use crate::properties::{PropValue, PropertyKey, ValueShape};
 use crate::registry::{ArtifactType, type_for_dir};
+use std::borrow::Cow;
 
 /// Parses a note: frontmatter, title, description, payload (through the kind's
 /// `PayloadFormat`), defaults — one step per [`state::ScanState`]. Pattern: Template Method.
@@ -34,14 +36,18 @@ impl DocumentParser {
     }
 
     /// Parse `content`; `path` is vault-relative POSIX (`<TypeDir>/<rel>.md`) and decides the
-    /// default type, `fileName` and `relativePath`. Frontmatter first, then the payload (flags
-    /// win over an index flag, which wins over a fence); title and description still come from
-    /// the frontmatter, and sections are the payload reader's job (D-73).
+    /// default type, `fileName` and `relativePath`. Frontmatter first, then the H1 title and the
+    /// description lines (D-76; LeetCode keeps both in its frontmatter), then the payload read
+    /// without them (flags win over an index flag, which wins over a fence); sections are the
+    /// payload reader's job (D-73).
     pub fn parse(&self, content: &str, path: &str) -> ParsedArtifact {
         let (dir, relative_path) = path.split_once('/').unwrap_or((path, ""));
         let default = type_for_dir(dir).unwrap_or(ArtifactType::Snippet);
         let mut fm = Frontmatter::new(default);
         let mut payload = PayloadParts::default();
+        let mut head = Head::default();
+        // What the payload readers see: the note without its H1 + description lines.
+        let mut src = Cow::Borrowed(content);
         let mut state = ScanState::Frontmatter;
         while state != ScanState::Done {
             state = match state {
@@ -49,10 +55,22 @@ impl DocumentParser {
                     fm = read_frontmatter(content, default);
                     ScanState::Title
                 }
-                ScanState::Title => ScanState::Description,
-                ScanState::Description => ScanState::Payload(payload_scan(content, &fm)),
+                ScanState::Title => {
+                    head = Head::of(content, fm.artifact_type);
+                    if head::in_body(fm.artifact_type) {
+                        fm.title = head.title.clone();
+                    }
+                    ScanState::Description
+                }
+                ScanState::Description => {
+                    if head::in_body(fm.artifact_type) {
+                        fm.description = head.description.take();
+                    }
+                    src = head.payload_view(content);
+                    ScanState::Payload(payload_scan(&src, &fm))
+                }
                 ScanState::Payload(scan) => {
-                    payload = read_payload(content, &fm, scan);
+                    payload = read_payload(&src, &fm, scan);
                     ScanState::Defaults
                 }
                 // The file-level defaults fence is read inside the payload reader.
@@ -99,7 +117,7 @@ fn payload_scan(content: &str, fm: &Frontmatter) -> PayloadScan {
     } else if fm.index == Some(true) {
         PayloadScan::Index
     } else {
-        PayloadScan::Fence(3)
+        PayloadScan::Fence(fence::first_fence(strip(content)).map_or(3, |f| f.len))
     }
 }
 
@@ -221,7 +239,7 @@ mod tests {
     #[test]
     fn block_list_tags_and_paths() {
         let f = fm(
-            "title: T\ntags:\n  - agents\n  - ai-config\npaths:\n- src/a.ts\n- 'b,c.ts'\nAIAgentsIns_Model: X",
+            "tags:\n  - agents\n  - ai-config\npaths:\n- src/a.ts\n- 'b,c.ts'\nAIAgentsIns_Model: X",
         );
         assert_eq!(
             f.tags.as_deref(),
@@ -237,22 +255,25 @@ mod tests {
 
     #[test]
     fn block_list_ends_at_first_non_item_and_crlf_ok() {
-        let f = fm("tags:\r\n  - a\r\n  - \"b\"\r\n  -\r\ntitle: T");
+        let f = fm("tags:\r\n  - a\r\n  - \"b\"\r\n  -\r\nMDArtifact_Index: true");
         assert_eq!(
             f.tags.as_deref(),
             Some(&["a".to_owned(), "b".to_owned()][..])
         );
-        assert_eq!(f.title.as_deref(), Some("T"));
+        assert_eq!(f.index, Some(true));
     }
 
     #[test]
     fn empty_tags_with_no_items_is_empty_and_inline_unchanged() {
-        assert_eq!(fm("tags:\ntitle: T").tags.as_deref(), Some(&[][..]));
+        assert_eq!(
+            fm("tags:\nMDArtifact_Index: true").tags.as_deref(),
+            Some(&[][..])
+        );
         assert_eq!(
             fm("tags: [a, b]").tags.as_deref(),
             Some(&["a".to_owned(), "b".to_owned()][..])
         );
         // An item line under another key is not a tag.
-        assert_eq!(fm("title: T\n  - x").tags, None);
+        assert_eq!(fm("MDArtifact_Index: true\n  - x").tags, None);
     }
 }

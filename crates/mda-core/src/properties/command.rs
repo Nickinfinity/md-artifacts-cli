@@ -40,8 +40,4 @@ impl PropertySchema for CommandProperties {
     fn find(&self, disk: &str) -> Option<&'static PropertyKey> {
         OWN.find(disk)
     }
-
-    fn rank(&self) -> Vec<&'static PropertyKey> {
-        OWN.rank()
-    }
 }

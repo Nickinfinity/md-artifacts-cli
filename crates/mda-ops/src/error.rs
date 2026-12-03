@@ -93,7 +93,7 @@ pub const ARTIFACT_VARS_INVALID: &str = "artifact.vars_invalid";
 /// No block with the given index and heading. Param `block` (index, or `""`).
 pub const ARTIFACT_BLOCK_NOT_FOUND: &str = "artifact.block_not_found";
 /// The engine will not rewrite this file. Param `reason` (`flagged` | `index` | `variables` |
-/// `no_frontmatter` | `no_fence`).
+/// `no_fence`).
 pub const ARTIFACT_NOT_SERIALIZABLE: &str = "artifact.not_serializable";
 
 /// A render expansion limit was reached; the whole render is refused. Params `limit`

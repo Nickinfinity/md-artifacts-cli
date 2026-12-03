@@ -109,13 +109,13 @@ fn pat(
         .map_err(|e| v.no_abs(e))
 }
 
-const BODY: &str = "---\nMDArtifact_Type: Template\ntitle: T\n---\n\n```\nold\n```\n";
+const BODY: &str = "---\nMDArtifact_Type: Template\n---\n# T\n\n```\nold\n```\n";
 
 #[cfg(unix)]
 #[test]
 fn symlink_target_is_never_written_or_deleted() {
     let v = vault("link");
-    let out_body = "---\nMDArtifact_Type: Template\ntitle: Out\n---\n\n```\nsecret\n```\n";
+    let out_body = "---\nMDArtifact_Type: Template\n---\n# Out\n\n```\nsecret\n```\n";
     let out = v.link_out(out_body);
     let h = hash(out_body);
     // update/patch resolve through contain(): the target is outside the root.
@@ -230,7 +230,7 @@ fn conflict_is_reported_before_refusals() {
     let v = vault("order");
     v.put(
         "Templates/f.md",
-        "---\nMDArtifact_Type: Template\n---\n%%oa:start%%\nx\n%%oa:end%%\n",
+        "---\nMDArtifact_Type: Template\n---\n%%MD:start%%\nx\n%%MD:end%%\n",
     );
     let e = upd(&v, "Templates/f.md", "0".repeat(64), "x").unwrap_err();
     assert_eq!(e.code, "file.conflict");
@@ -306,7 +306,7 @@ fn bom_is_dropped_by_a_patch_like_update() {
     let got = fs::read(v.dir.join("Templates/a.md")).unwrap();
     assert_eq!(
         String::from_utf8(got.clone()).unwrap(),
-        BODY.replace("title: T", "title: X")
+        BODY.replace("# T", "# X")
     );
     assert_eq!(w.hash, content_hash(&got));
 }
@@ -328,7 +328,7 @@ fn invalid_utf8_is_rewritten_lossily_like_update() {
     raw.extend_from_slice(&[0xFF, 0xFE]);
     fs::write(v.dir.join("Templates/a.md"), &raw).unwrap();
     pat(&v, "Templates/a.md", content_hash(&raw)).unwrap();
-    let want = format!("{}\u{fffd}\u{fffd}", BODY.replace("title: T", "title: X"));
+    let want = format!("{}\u{fffd}\u{fffd}", BODY.replace("# T", "# X"));
     assert_eq!(v.get("Templates/a.md"), want);
 }
 

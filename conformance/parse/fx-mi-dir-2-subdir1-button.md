@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: Template
-title: Button
 Template_Extension: .tsx
 ---
+# Button
 
 ```tsx
 export const Button = () => console.log('<VK-language>');

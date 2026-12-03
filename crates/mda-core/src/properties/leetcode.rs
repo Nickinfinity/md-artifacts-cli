@@ -1,8 +1,39 @@
 //! The `LeetCode` kind's schema (not a composite: no description, language, index or paths).
 
 use crate::names;
-use crate::properties::shared::{TAGS, TITLE, TYPE};
+use crate::properties::key::set_text;
+use crate::properties::shared::{TAGS, TYPE};
 use crate::properties::{PropValue, PropertyKey, PropertySchema, ValueShape};
+
+/// The `title` key (wire `title`). Pattern: Value Object.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(mda_core::properties::leetcode::TITLE.disk, mda_core::names::KEY_TITLE);
+/// ```
+pub static TITLE: PropertyKey = PropertyKey {
+    disk: names::KEY_TITLE,
+    wire: "title",
+    shape: ValueShape::Scalar,
+    read: |fm, v| set_text(&mut fm.title, v),
+    write: |m| PropValue::Text(&m.title),
+};
+
+/// The `description` key (wire `description`). Pattern: Value Object.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(mda_core::properties::leetcode::DESCRIPTION.disk, mda_core::names::KEY_DESCRIPTION);
+/// ```
+pub static DESCRIPTION: PropertyKey = PropertyKey {
+    disk: names::KEY_DESCRIPTION,
+    wire: "description",
+    shape: ValueShape::Scalar,
+    read: |fm, v| set_text(&mut fm.description, v),
+    write: |m| PropValue::Text(&m.description),
+};
 
 /// The `leetcodeType` key: not on the model until W11, so `read` ignores it and `write` is `Absent`.
 /// Pattern: Value Object.

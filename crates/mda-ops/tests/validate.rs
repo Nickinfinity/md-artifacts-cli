@@ -9,7 +9,7 @@ use mda_ops::validate::{ValidateRequest, ValidateResponse, validate};
 use mda_ops::{OpError, Root, testing::Fixture};
 
 const MARKER: &str = "SECRET-MARKER-5512";
-const FM: &str = "---\nMDArtifact_Type: Variables\ntitle: T\n---\n";
+const FM: &str = "---\nMDArtifact_Type: Variables\n---\n# T\n";
 
 fn vault(name: &str) -> (PathBuf, Fixture) {
     let d = std::env::temp_dir().join(format!("mda-validate-{}-{name}", std::process::id()));

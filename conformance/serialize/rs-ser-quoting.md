@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
-title: Quoting
 ---
+# Quoting
 
 ```yaml VKs
 VK-n: '1'

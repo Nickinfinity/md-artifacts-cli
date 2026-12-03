@@ -226,6 +226,7 @@ mod tests {
             let layout: PayloadKind = want.get("layout").map_or(PayloadKind::Fence, |l| {
                 serde_json::from_value(l["payload"].clone()).unwrap_or_default()
             });
+            let content = crate::document::head::Head::of(&content, t).payload_view(&content);
             let got = KindRegistry::of(t).payload(layout).read(&content, layout);
             assert_eq!(got.code, want["code"], "{id}: code");
             assert_eq!(
@@ -265,7 +266,7 @@ mod tests {
 
     #[test]
     fn index_note_reads_as_the_index_layout_with_its_members() {
-        let c = "---\nMDArtifact_Type: Template\ntitle: I\nMDArtifact_Index: true\n---\n\n> [!note]\n1. [[a]]\n2. [[b]]\n";
+        let c = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# I\n\n> [!note]\n1. [[a]]\n2. [[b]]\n";
         let a = DocumentParser::new().parse(c, "Templates/i.md");
         assert_eq!(a.layout.payload, PayloadKind::Index);
         assert_eq!(a.code, "> [!note]\n1. [[a]]\n2. [[b]]");

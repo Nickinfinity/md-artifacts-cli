@@ -49,7 +49,7 @@ fn every_parse_case_matches_through_the_document_parser() {
 fn predicates_agree_with_the_old_functions() {
     let p = DocumentParser::new();
     let fence = "---\nMDArtifact_Type: Snippet\n---\n```js\nx\n```\n";
-    let flagged = "%%oa:start%%\nx\n%%oa:end%%\n";
+    let flagged = "%%MD:start%%\nx\n%%MD:end%%\n";
     assert!(!p.is_flagged(fence) && p.is_flagged(flagged));
     assert!(p.has_code_fence(fence) && !p.has_code_fence("prose\n"));
     let c = "## A\n```yaml VKs\nVK-a: 1\n```\n## B\n```yaml VKs\nVK-b: 2\n```\n";
@@ -71,7 +71,7 @@ fn pin(content: &str) -> (usize, usize, usize, PayloadKind, usize) {
 
 #[test]
 fn a_megabyte_of_flag_openers_is_one_unterminated_region() {
-    let c = "%%oa:start%%\n".repeat((1 << 20) / 13);
+    let c = "%%MD:start%%\n".repeat((1 << 20) / 13);
     // The later openers are region content; vars stay under MAX_BLOCK_DEFAULTS.
     assert_eq!(pin(&c), (0, 1_048_553, 0, PayloadKind::Flags, 1));
 }

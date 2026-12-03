@@ -10,4 +10,4 @@ code = "# Prompt\n\nReview <VK-repo>."
 vars = [{ "name" = "VK-repo", "defaultValue" = "" }]
 blocks = []
 layout = { "payload" = "flags", "regions" = [{ "name" = "", "notes" = "Scratch notes." }] }
-hash = "fe10626b96abb2682dac2146740b44e86c65c18d0bd29142a3fdff673b0ac159"
+hash = "a8010c689a5807a8509a0316b64f2b74f4fe619bf3fbb897ed5735b02e1bf5c7"

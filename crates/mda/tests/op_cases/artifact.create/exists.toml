@@ -1,5 +1,5 @@
 vault = "vault"
 params = { path = "Templates/edit.md", model = { artifactType = "Template", title = "x", blocks = [{ code = "y" }] } }
 expect_error = "file.exists"
-expect_error_params = { path = "Templates/edit.md", actual = "c754175883f0bee05a668f3cd5b2f7efb777e689f82e1eda7ea9bd636be7f787" }
-expect_files = { "Templates/edit.md" = "---\nMDArtifact_Type: Template\ntitle: Edit me\n---\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }
+expect_error_params = { path = "Templates/edit.md", actual = "f955e33fa11aeb5db0bd5050c2f12bc212ed66b78c99eb637f06a6d441728b7f" }
+expect_files = { "Templates/edit.md" = "---\nMDArtifact_Type: Template\n---\n# Edit me\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }

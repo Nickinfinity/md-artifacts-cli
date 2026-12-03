@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
-title: Dev
 ---
+# Dev
 
 ## Alpha
 

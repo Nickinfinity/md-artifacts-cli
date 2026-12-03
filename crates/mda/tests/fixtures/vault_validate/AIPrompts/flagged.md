@@ -1,11 +1,11 @@
 ---
 MDArtifact_Type: AIPrompt
-title: Flagged
 ---
+# Flagged
 
-%%oa:start%%
+%%MD:start%%
 Review <VK-repo>.
-%%oa:end%%
+%%MD:end%%
 
 ```yaml VKs
 VK-repo: mda

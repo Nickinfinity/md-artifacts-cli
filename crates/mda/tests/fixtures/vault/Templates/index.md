@@ -1,9 +1,9 @@
 ---
 MDArtifact_Type: Template
-title: Index
 MDArtifact_Index: true
 paths: [src/components, ../escape, src/components]
 ---
+# Index
 
 1. [[edit]]
 2. [Widget](sub/widget.md)

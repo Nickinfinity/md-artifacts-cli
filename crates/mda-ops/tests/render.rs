@@ -15,7 +15,7 @@ fn ctx(name: &str) -> (Fixture, String) {
     fs::create_dir_all(dir.join("Snippets")).unwrap();
     fs::write(
         dir.join("Snippets/a.md"),
-        "---\nMDArtifact_Type: Snippet\ntitle: A\n---\n\n```text\nx\n```\n",
+        "---\nMDArtifact_Type: Snippet\n---\n# A\n\n```text\nx\n```\n",
     )
     .unwrap();
     let root = Root::new(&dir).unwrap();

@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
-title: Code reviewer
 ---
+# Code reviewer
 
 ```md
 review it

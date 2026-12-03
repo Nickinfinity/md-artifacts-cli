@@ -2,7 +2,7 @@
 MDArtifact_Type: AIAgentsInstructions
 ---
 excluded
-%%oa:start%%
+%%MD:start%%
 included
-%%oa:end%%
+%%MD:end%%
 excluded too

@@ -6,7 +6,9 @@
   "frontmatter": {
     "artifactType": "Command",
     "language": "bash",
-    "title": "T"
+    "tags": [
+      "t"
+    ]
   },
   "relativePath": "q-closing-dashes.md",
   "vars": []

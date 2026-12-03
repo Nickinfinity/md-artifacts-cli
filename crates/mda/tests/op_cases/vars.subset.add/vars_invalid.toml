@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/bad.md", "expectedHash" = "04c661eb8e9ee4d47389667bd77dc39dc2b562483c5d222dccc5ca5c3676125e", "heading" = "X" }
+params = { "path" = "Variables/bad.md", "expectedHash" = "c07b99f8d4b2f47be90273c4ba193927ebfe5381e77d53d86c63227f63b0c0d7", "heading" = "X" }
 expect_error = "artifact.vars_invalid"
-expect_files = { "Variables/bad.md" = "---\nMDArtifact_Type: Variables\ntitle: Bad\n---\n\n```yaml VKs\nVK-a: x # note\n```\n" }
+expect_files = { "Variables/bad.md" = "---\nMDArtifact_Type: Variables\n---\n# Bad\n\n```yaml VKs\nVK-a: x # note\n```\n" }

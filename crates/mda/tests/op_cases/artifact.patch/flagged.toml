@@ -1,5 +1,5 @@
 # W7c: a frontmatter patch is byte-surgical, so a flagged body (notes included) is kept as is.
 vault = "vault"
-params = { path = "AIPrompts/flagged.md", expectedHash = "fe10626b96abb2682dac2146740b44e86c65c18d0bd29142a3fdff673b0ac159", edit = { field = "title", value = "x" } }
-expect = { path = "AIPrompts/flagged.md", hash = "f843ec54fbb1cdb63e24ee4683a60c3ce3a18f5791037e7d1bedb11c9499fb6b" }
-expect_files = { "AIPrompts/flagged.md" = "---\nMDArtifact_Type: AIPrompt\ntitle: x\n---\n\nScratch notes.\n\n%%oa:start%%\n# Prompt\n\nReview <VK-repo>.\n%%oa:end%%\n" }
+params = { path = "AIPrompts/flagged.md", expectedHash = "a8010c689a5807a8509a0316b64f2b74f4fe619bf3fbb897ed5735b02e1bf5c7", edit = { field = "title", value = "x" } }
+expect = { path = "AIPrompts/flagged.md", hash = "4f6b265b34eff681ff51ee4b743e2028127303f1c4a933c267bcfc4ed64b446c" }
+expect_files = { "AIPrompts/flagged.md" = "---\nMDArtifact_Type: AIPrompt\n---\n# x\n\nScratch notes.\n\n%%MD:start%%\n# Prompt\n\nReview <VK-repo>.\n%%MD:end%%\n" }

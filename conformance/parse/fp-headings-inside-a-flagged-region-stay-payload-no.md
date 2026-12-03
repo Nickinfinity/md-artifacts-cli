@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
 ---
-%%oa:start%%
+%%MD:start%%
 ## Style
 ```md
 be terse
@@ -10,4 +10,4 @@ be terse
 ```md
 src only
 ```
-%%oa:end%%
+%%MD:end%%

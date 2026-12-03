@@ -1,4 +1,4 @@
 vault = "vault"
 params = { path = "Templates/vk.md", model = { artifactType = "Template", title = "Vk", blocks = [{ code = "x <VK-name> <VK-opts>", vars = [{ name = "VK-name", value = "widget" }, { name = "VK-opts", value = { a = "1", b = "two words" } }] }] } }
-expect = { path = "Templates/vk.md", hash = "bd8f214ea6501f7f5e8dd1d5338d89b41153c9555eda7efd3950842b0a1f8bdc" }
-expect_files = { "Templates/vk.md" = "---\nMDArtifact_Type: Template\ntitle: Vk\n---\n\n```\nx <VK-name> <VK-opts>\n```\n\nvars:\n```yaml VKs\nVK-name: widget\nVK-opts:\n  a: '1'\n  b: two words\n```\n" }
+expect = { path = "Templates/vk.md", hash = "399cf95b3f3d043a737396b5d917e477bb4b62e3f58e3e7614f48b0520307094" }
+expect_files = { "Templates/vk.md" = "---\nMDArtifact_Type: Template\n---\n# Vk\n\n```\nx <VK-name> <VK-opts>\n```\n\nvars:\n```yaml VKs\nVK-name: widget\nVK-opts:\n  a: '1'\n  b: two words\n```\n" }

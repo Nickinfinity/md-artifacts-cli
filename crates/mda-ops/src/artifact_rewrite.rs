@@ -148,7 +148,7 @@ mod tests {
     use crate::artifact::{ReadRequest, read};
     use crate::services::memory::run;
 
-    const NOTE: &str = "---\nMDArtifact_Type: Snippet\ntitle: Seeded\n---\n\n```sh\necho hi\n```\n";
+    const NOTE: &str = "---\nMDArtifact_Type: Snippet\n---\n# Seeded\n\n```sh\necho hi\n```\n";
 
     #[test]
     fn read_op_reads_the_seeded_memory_note_not_the_disk() {
@@ -189,7 +189,7 @@ mod tests {
             })
             .unwrap();
             let now = store.read("Snippets/a.md".as_ref(), 1 << 20).unwrap();
-            assert!(String::from_utf8(now).unwrap().contains("title: Changed"));
+            assert!(String::from_utf8(now).unwrap().contains("# Changed"));
         });
     }
 }

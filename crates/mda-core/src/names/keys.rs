@@ -120,6 +120,17 @@ pub const KEY_COMMAND_ENV: &str = "Command_Env";
 /// ```
 pub const KEY_AGENTS_TARGET: &str = "AIAgentsIns_Target";
 
+/// The wire field `language` (a block's fence info; no frontmatter key since W6).
+///
+/// Pattern: Value Object (name catalogue).
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(mda_core::names::KEY_LANGUAGE, "language");
+/// ```
+pub const KEY_LANGUAGE: &str = "language";
+
 /// Today's frontmatter key `tags`.
 ///
 /// Pattern: Value Object (name catalogue).

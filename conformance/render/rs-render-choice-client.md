@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: rs-render-choice-client
 ---
+# rs-render-choice-client
 
 ```js
 env=<VK-env>

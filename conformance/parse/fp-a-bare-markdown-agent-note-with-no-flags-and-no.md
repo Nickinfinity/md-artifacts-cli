@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
-title: Reviewer
 AIAgentsIns_Target: CLAUDE.md
 ---
+# Reviewer
 
 # Reviewer
 

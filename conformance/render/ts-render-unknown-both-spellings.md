@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
-title: ts-render-unknown-both-spellings
 ---
+# ts-render-unknown-both-spellings
 
 ```text
 <VK-nope></VK-nope> </VK-nope>

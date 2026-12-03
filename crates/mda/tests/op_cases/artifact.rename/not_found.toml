@@ -1,3 +1,3 @@
 vault = "vault"
-params = { path = "Snippets/nope.md", expectedHash = "f76a5ce51104b82cb39ebdc5a5d85c5af7045066589bb77d641caf75db9937fa", newPath = "Snippets/b.md" }
+params = { path = "Snippets/nope.md", expectedHash = "00198fc3cdefcd56f98520f49628bfc9ee9500045ae0c5bf9b0045a432852523", newPath = "Snippets/b.md" }
 expect_error = "path.not_found"

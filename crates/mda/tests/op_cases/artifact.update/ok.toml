@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "Templates/edit.md", expectedHash = "c754175883f0bee05a668f3cd5b2f7efb777e689f82e1eda7ea9bd636be7f787", model = { artifactType = "Template", title = "Edit me", blocks = [{ language = "ts", code = "export const <VK-name> = 1;", vars = [{ name = "VK-name", value = "widget" }] }] } }
-expect = { path = "Templates/edit.md", hash = "c754175883f0bee05a668f3cd5b2f7efb777e689f82e1eda7ea9bd636be7f787" }
-expect_files = { "Templates/edit.md" = "---\nMDArtifact_Type: Template\ntitle: Edit me\n---\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }
+params = { path = "Templates/edit.md", expectedHash = "f955e33fa11aeb5db0bd5050c2f12bc212ed66b78c99eb637f06a6d441728b7f", model = { artifactType = "Template", title = "Edit me", blocks = [{ language = "ts", code = "export const <VK-name> = 1;", vars = [{ name = "VK-name", value = "widget" }] }] } }
+expect = { path = "Templates/edit.md", hash = "f955e33fa11aeb5db0bd5050c2f12bc212ed66b78c99eb637f06a6d441728b7f" }
+expect_files = { "Templates/edit.md" = "---\nMDArtifact_Type: Template\n---\n# Edit me\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }

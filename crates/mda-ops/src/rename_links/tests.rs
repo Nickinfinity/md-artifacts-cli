@@ -43,10 +43,10 @@ fn apply_in(root: &Place, old: &str, new: &str, s: Scan) -> (Vec<OpError>, Vec<U
 }
 
 fn idx(body: &str) -> String {
-    format!("---\nMDArtifact_Type: Template\ntitle: I\nMDArtifact_Index: true\n---\n\n{body}\n")
+    format!("---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# I\n\n{body}\n")
 }
 
-const LEAF: &str = "---\nMDArtifact_Type: Template\ntitle: A\n---\n\nx\n";
+const LEAF: &str = "---\nMDArtifact_Type: Template\n---\n# A\n\nx\n";
 
 #[test]
 fn index_link_found_with_raw_stripped() {

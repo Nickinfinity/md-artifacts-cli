@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: ../evil
 ---
+# ../evil
 
 ```txt
 x

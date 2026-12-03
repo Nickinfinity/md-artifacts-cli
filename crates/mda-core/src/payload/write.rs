@@ -8,10 +8,11 @@ use super::{
     SINGLE_FENCE, SingleFencePayload, UnsupportedPayload, VariableSetsPayload,
 };
 use crate::document::SerializeError;
-use crate::error::Limit;
+use crate::error::{FieldReason, Limit};
 use crate::model::{ArtifactModel, ModelBlock, ParsedVar, RegionLayout};
 use crate::parse::text::{js_trim, js_trim_end};
 use crate::payload::DEFAULTS_INFO;
+use crate::payload::read::fence::fence_len;
 use crate::payload::read::flags::{END_FLAG, start_flag, trim_blank_lines};
 use crate::registry::{ArtifactType, LanguageMode};
 use crate::vks::{self, VksValue};
@@ -29,6 +30,19 @@ pub(crate) fn lang_for(t: ArtifactType, block_lang: &str) -> String {
         Some(_) => block_lang.to_owned(),
         None => String::new(),
     }
+}
+
+/// The fence info a non-Variables block is written with. The defaults info is refused: such a
+/// fence is the file's defaults, so the block would read back with no payload.
+fn block_lang(t: ArtifactType, block_lang: &str) -> Result<String, SerializeError> {
+    let lang = lang_for(t, block_lang);
+    if lang == DEFAULTS_INFO {
+        return Err(SerializeError::Field {
+            field: crate::names::KEY_LANGUAGE.to_owned(),
+            reason: FieldReason::RoundTrip,
+        });
+    }
+    Ok(lang)
 }
 
 /// True for a detected-but-empty token (not a default).
@@ -79,11 +93,12 @@ fn multi_block(b: &ModelBlock, t: ArtifactType) -> Result<String, SerializeError
     } else {
         format!("{}\n\n", b.description)
     };
-    let lang = lang_for(t, &b.language);
+    let lang = block_lang(t, &b.language)?;
+    let code = js_trim_end(&b.code);
+    let f = "`".repeat(fence_len(code));
     Ok(format!(
-        "\n## {}\n{desc}```{lang}\n{}\n```\n{}",
+        "\n## {}\n{desc}{f}{lang}\n{code}\n{f}\n{}",
         b.heading,
-        js_trim_end(&b.code),
         vars_part(&b.vars)?
     ))
 }
@@ -93,7 +108,7 @@ impl PayloadWriter for SingleFencePayload {
         let t = m.artifact_type;
         let empty = ModelBlock::default();
         let b = m.blocks.first().unwrap_or(&empty);
-        let lang = lang_for(t, &b.language);
+        let lang = block_lang(t, &b.language)?;
         // A whole-file artifact with nothing to write is an empty fence, so it reads back as one
         // empty block (frontmatter only would be "no payload", refused on read).
         if t.info().writes_file
@@ -103,8 +118,9 @@ impl PayloadWriter for SingleFencePayload {
         {
             return Ok(format!("\n```{lang}\n```\n"));
         }
-        let code = format!("\n```{lang}\n{}\n```\n", js_trim_end(&b.code));
-        Ok(code + &vars_part(&b.vars)?)
+        let code = js_trim_end(&b.code);
+        let f = "`".repeat(fence_len(code));
+        Ok(format!("\n{f}{lang}\n{code}\n{f}\n") + &vars_part(&b.vars)?)
     }
 }
 
@@ -239,6 +255,8 @@ mod tests {
                 .strip_prefix("---")
                 .and_then(|r| r.split_once("\n---\n"));
             let body = body.map_or("", |(_, b)| b);
+            // The head is the document writer's step, not the payload's.
+            let body = &body[crate::document::head::Head::scan(body).end..];
             let got = KindRegistry::of(model.artifact_type)
                 .payload(model.layout.payload)
                 .write(&model)

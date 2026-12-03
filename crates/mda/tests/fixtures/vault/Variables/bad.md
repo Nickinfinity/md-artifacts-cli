@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
-title: Bad
 ---
+# Bad
 
 ```yaml VKs
 VK-a: x # note

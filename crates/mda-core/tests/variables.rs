@@ -9,16 +9,16 @@ use mda_core::model::ArtifactModel;
 use mda_core::variables::{EditError as E, SubsetRef, *};
 use mda_core::vks::{VksRecord, VksValue};
 
-const FM: &str = "---\nMDArtifact_Type: Variables\ntitle: Flat\n---\n";
-const FLAT: &str = "---\nMDArtifact_Type: Variables\ntitle: Flat\n---\n\n```yaml VKs\nVK-host: localhost\nVK-port: '3000'\n```\n";
-const SETS: &str = "---\nMDArtifact_Type: Variables\ntitle: Sets\ntags: [env, dev]\n---\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\n```\n";
-const BLANK: &str = "---\nMDArtifact_Type: Variables\ntitle: Blank\n---\n";
+const FM: &str = "---\nMDArtifact_Type: Variables\n---\n# Flat\n";
+const FLAT: &str = "---\nMDArtifact_Type: Variables\n---\n# Flat\n\n```yaml VKs\nVK-host: localhost\nVK-port: '3000'\n```\n";
+const SETS: &str = "---\nMDArtifact_Type: Variables\ntags: [env, dev]\n---\n# Sets\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\n```\n";
+const BLANK: &str = "---\nMDArtifact_Type: Variables\n---\n# Blank\n";
 const ONE_SET: &str =
-    "---\nMDArtifact_Type: Variables\ntitle: One\n---\n\n## Only\n\n```yaml VKs\nVK-a: x\n```\n";
-const LEGACY: &str = "---\nMDArtifact_Type: Variables\ntitle: Legacy\n---\n\n```yaml VKs\nVK-host: localhost\nAPI_URL: 'http://a'\n```\n";
-const MIXED: &str = "---\nMDArtifact_Type: Variables\ntitle: Mixed\n---\n\n```yaml VKs\nVK-top: t\n```\n\n## A\n\n```yaml VKs\nVK-a: a\n```\n";
+    "---\nMDArtifact_Type: Variables\n---\n# One\n\n## Only\n\n```yaml VKs\nVK-a: x\n```\n";
+const LEGACY: &str = "---\nMDArtifact_Type: Variables\n---\n# Legacy\n\n```yaml VKs\nVK-host: localhost\nAPI_URL: 'http://a'\n```\n";
+const MIXED: &str = "---\nMDArtifact_Type: Variables\n---\n# Mixed\n\n```yaml VKs\nVK-top: t\n```\n\n## A\n\n```yaml VKs\nVK-a: a\n```\n";
 const FIRST_EMPTY: &str =
-    "---\nMDArtifact_Type: Variables\ntitle: F\n---\n\n## A\n\n## B\n\n```yaml VKs\nVK-b: 1\n```\n";
+    "---\nMDArtifact_Type: Variables\n---\n# F\n\n## A\n\n## B\n\n```yaml VKs\nVK-b: 1\n```\n";
 
 fn m(src: &str) -> ArtifactModel {
     model_of(&DocumentParser::new().parse(src, "Variables/x.md")).unwrap()
@@ -92,7 +92,7 @@ fn add_var_shapes() {
         bytes(&b),
         format!(
             "{}\n```yaml VKs\nVK-new: x\n```\n",
-            "---\nMDArtifact_Type: Variables\ntitle: Blank\n---\n"
+            "---\nMDArtifact_Type: Variables\n---\n# Blank\n"
         )
     );
 
@@ -308,10 +308,7 @@ fn delete_subset_cases() {
     assert!(bytes(&x).contains("## Dev\n"));
     let mut o = m(ONE_SET);
     delete_subset(&mut o, &at(0, "Only")).unwrap();
-    assert_eq!(
-        bytes(&o),
-        "---\nMDArtifact_Type: Variables\ntitle: One\n---\n"
-    );
+    assert_eq!(bytes(&o), "---\nMDArtifact_Type: Variables\n---\n# One\n");
     let mut f = m(FLAT);
     delete_subset(&mut f, &at(0, "")).unwrap();
     assert_eq!(bytes(&f), FM);

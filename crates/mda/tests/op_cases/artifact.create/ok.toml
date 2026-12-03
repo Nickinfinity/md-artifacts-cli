@@ -1,4 +1,4 @@
 vault = "vault"
 params = { path = "Templates/new.md", model = { artifactType = "Template", title = "New", blocks = [{ code = "echo hi" }] } }
-expect = { path = "Templates/new.md", hash = "afa5fe45c91fc612139e4070985151ff646d6160b94d77191d1863ca5541fb4f" }
-expect_files = { "Templates/new.md" = "---\nMDArtifact_Type: Template\ntitle: New\n---\n\n```\necho hi\n```\n" }
+expect = { path = "Templates/new.md", hash = "f75f2305c9ee8685e64f8bb7ad11a03b7f2c039e0b3ba278052f66966eb39c99" }
+expect_files = { "Templates/new.md" = "---\nMDArtifact_Type: Template\n---\n# New\n\n```\necho hi\n```\n" }

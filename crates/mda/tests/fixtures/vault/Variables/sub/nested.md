@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
-title: Nested
 ---
+# Nested
 
 ```yaml VKs
 VK-x: '1'

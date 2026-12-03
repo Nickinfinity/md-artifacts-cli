@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
-title: Sets
 ---
+# Sets
 
 ## Dev
 Dev machine.

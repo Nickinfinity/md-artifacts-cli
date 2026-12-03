@@ -17,27 +17,27 @@ fn no_flags_no_regions() {
 
 #[test]
 fn unnamed_region() {
-    let body = "Notes above.\n\n%%oa:start%%\nReview <VK-file>.\n%%oa:end%%\n\nNotes below.";
+    let body = "Notes above.\n\n%%MD:start%%\nReview <VK-file>.\n%%MD:end%%\n\nNotes below.";
     assert_eq!(x(body), vec![r("", "Review <VK-file>.")]);
 }
 
 #[test]
 fn outside_text_dropped() {
-    let body = "Private vault notes.\n%%oa:start%%\npayload\n%%oa:end%%\ntrailing notes";
+    let body = "Private vault notes.\n%%MD:start%%\npayload\n%%MD:end%%\ntrailing notes";
     assert_eq!(x(body)[0].content, "payload");
 }
 
 #[test]
 fn named_start() {
     assert_eq!(
-        x("%%oa:start Dev server%%\nrun dev\n%%oa:end%%"),
+        x("%%MD:start Dev server%%\nrun dev\n%%MD:end%%"),
         vec![r("Dev server", "run dev")]
     );
 }
 
 #[test]
 fn several_in_order() {
-    let body = "%%oa:start Dev%%\ndev payload\n%%oa:end%%\nnotes between\n%%oa:start Prod%%\nprod payload\n%%oa:end%%";
+    let body = "%%MD:start Dev%%\ndev payload\n%%MD:end%%\nnotes between\n%%MD:start Prod%%\nprod payload\n%%MD:end%%";
     assert_eq!(
         x(body),
         vec![r("Dev", "dev payload"), r("Prod", "prod payload")]
@@ -45,14 +45,17 @@ fn several_in_order() {
 }
 
 #[test]
-fn marker_whitespace_tolerated() {
-    let body = "  %%  oa:start   Dev  %%  \npayload\n  %% oa:end %%";
-    assert_eq!(x(body), vec![r("Dev", "payload")]);
+fn marker_whitespace_and_case_are_text() {
+    // D-78: a whole line, column 0, exact case: indented, spaced or lowercase markers are text.
+    assert_eq!(x("  %%MD:start Dev%%\npayload\n  %%MD:end%%"), vec![]);
+    assert_eq!(x("%%MD:start Dev%% \npayload\n%%MD:end%%"), vec![]);
+    assert_eq!(x("%% MD:start%%\npayload\n%%MD:end%%"), vec![]);
+    assert_eq!(x("%%md:start%%\npayload\n%%md:end%%"), vec![]);
 }
 
 #[test]
 fn inner_markdown_verbatim() {
-    let body = "%%oa:start%%\n# Heading\n\n- bullet\n\n```bash\nnpm test\n```\n%%oa:end%%";
+    let body = "%%MD:start%%\n# Heading\n\n- bullet\n\n```bash\nnpm test\n```\n%%MD:end%%";
     assert_eq!(
         x(body)[0].content,
         "# Heading\n\n- bullet\n\n```bash\nnpm test\n```"
@@ -61,38 +64,48 @@ fn inner_markdown_verbatim() {
 
 #[test]
 fn end_flag_in_fence_does_not_close() {
-    let body = "%%oa:start%%\nWrap your prompt like this:\n```md\n%%oa:start%%\ntext\n%%oa:end%%\n```\nDone.\n%%oa:end%%";
+    let body = "%%MD:start%%\nWrap your prompt like this:\n```md\n%%MD:start%%\ntext\n%%MD:end%%\n```\nDone.\n%%MD:end%%";
     let g = x(body);
     assert_eq!(g.len(), 1);
     assert!(g[0].content.ends_with("Done."));
-    assert!(g[0].content.contains("%%oa:end%%"));
+    assert!(g[0].content.contains("%%MD:end%%"));
 }
 
 #[test]
-fn tilde_fence_not_closed_by_backticks() {
-    let g = x("%%oa:start%%\n~~~\n```\n%%oa:end%%\n~~~\ntail\n%%oa:end%%");
+fn tilde_fence_is_text() {
+    // D-80: backtick fences only, so the end flag after `~~~` closes the region.
+    assert_eq!(
+        x("%%MD:start%%\n~~~\n%%MD:end%%\n~~~\ntail\n%%MD:end%%"),
+        vec![r("", "~~~")]
+    );
+}
+
+#[test]
+fn a_longer_fence_is_not_closed_by_a_shorter_run_nor_mid_line() {
+    let body = "%%MD:start%%\n````md\n```\n%%MD:end%%\n```` x\n%%MD:end%%\nrest\n````\n%%MD:end%%";
+    let g = x(body);
     assert_eq!(g.len(), 1);
-    assert!(g[0].content.ends_with("tail"));
+    assert!(g[0].content.ends_with("````"), "{g:?}");
 }
 
 #[test]
 fn unterminated_runs_to_eof() {
     assert_eq!(
-        x("%%oa:start Draft%%\nstill writing"),
+        x("%%MD:start Draft%%\nstill writing"),
         vec![r("Draft", "still writing")]
     );
 }
 
 #[test]
 fn second_start_is_content() {
-    let g = x("%%oa:start A%%\none\n%%oa:start B%%\ntwo\n%%oa:end%%");
-    assert_eq!(g, vec![r("A", "one\n%%oa:start B%%\ntwo")]);
+    let g = x("%%MD:start A%%\none\n%%MD:start B%%\ntwo\n%%MD:end%%");
+    assert_eq!(g, vec![r("A", "one\n%%MD:start B%%\ntwo")]);
 }
 
 #[test]
 fn blank_ends_trimmed_middle_kept() {
     assert_eq!(
-        x("%%oa:start%%\n\n\nfirst\n\n\nlast\n\n%%oa:end%%")[0].content,
+        x("%%MD:start%%\n\n\nfirst\n\n\nlast\n\n%%MD:end%%")[0].content,
         "first\n\n\nlast"
     );
 }
@@ -100,7 +113,7 @@ fn blank_ends_trimmed_middle_kept() {
 #[test]
 fn rule_bracket_dropped() {
     assert_eq!(
-        x("%%oa:start%%\n***\n# here the MD text\n***\n%%oa:end%%")[0].content,
+        x("%%MD:start%%\n***\n# here the MD text\n***\n%%MD:end%%")[0].content,
         "# here the MD text"
     );
 }
@@ -108,7 +121,7 @@ fn rule_bracket_dropped() {
 #[test]
 fn rules_dropped_with_blanks() {
     assert_eq!(
-        x("%%oa:start Dev%%\n\n***\n\npayload\n\n***\n\n%%oa:end%%"),
+        x("%%MD:start Dev%%\n\n***\n\npayload\n\n***\n\n%%MD:end%%"),
         vec![r("Dev", "payload")]
     );
 }
@@ -116,7 +129,7 @@ fn rules_dropped_with_blanks() {
 #[test]
 fn rule_dropped_anywhere() {
     assert_eq!(
-        x("%%oa:start%%\n***\nintro\n***\noutro\n***\n%%oa:end%%")[0].content,
+        x("%%MD:start%%\n***\nintro\n***\noutro\n***\n%%MD:end%%")[0].content,
         "intro\noutro"
     );
 }
@@ -124,7 +137,7 @@ fn rule_dropped_anywhere() {
 #[test]
 fn dashes_are_content() {
     assert_eq!(
-        x("%%oa:start%%\n***\nintro\n\n---\n\noutro\n***\n%%oa:end%%")[0].content,
+        x("%%MD:start%%\n***\nintro\n\n---\n\noutro\n***\n%%MD:end%%")[0].content,
         "intro\n\n---\n\noutro"
     );
 }
@@ -132,11 +145,11 @@ fn dashes_are_content() {
 #[test]
 fn rule_length() {
     assert_eq!(
-        x("%%oa:start%%\n*****\nbody\n%%oa:end%%")[0].content,
+        x("%%MD:start%%\n*****\nbody\n%%MD:end%%")[0].content,
         "body"
     );
     assert_eq!(
-        x("%%oa:start%%\n**\nbody\n%%oa:end%%")[0].content,
+        x("%%MD:start%%\n**\nbody\n%%MD:end%%")[0].content,
         "**\nbody"
     );
 }
@@ -144,7 +157,7 @@ fn rule_length() {
 #[test]
 fn bold_italic_not_rule() {
     assert_eq!(
-        x("%%oa:start%%\n***emphasis***\n%%oa:end%%")[0].content,
+        x("%%MD:start%%\n***emphasis***\n%%MD:end%%")[0].content,
         "***emphasis***"
     );
 }
@@ -152,26 +165,26 @@ fn bold_italic_not_rule() {
 #[test]
 fn rule_in_fence_untouched() {
     assert_eq!(
-        x("%%oa:start%%\n```md\n***\nstyled\n***\n```\n%%oa:end%%")[0].content,
+        x("%%MD:start%%\n```md\n***\nstyled\n***\n```\n%%MD:end%%")[0].content,
         "```md\n***\nstyled\n***\n```"
     );
 }
 
 #[test]
 fn rule_only_region_empty() {
-    assert_eq!(x("%%oa:start%%\n***\n%%oa:end%%")[0].content, "");
+    assert_eq!(x("%%MD:start%%\n***\n%%MD:end%%")[0].content, "");
 }
 
 #[test]
 fn rule_between_regions_ignored() {
-    let body = "%%oa:start A%%\none\n%%oa:end%%\n***\n%%oa:start B%%\ntwo\n%%oa:end%%";
+    let body = "%%MD:start A%%\none\n%%MD:end%%\n***\n%%MD:start B%%\ntwo\n%%MD:end%%";
     assert_eq!(x(body), vec![r("A", "one"), r("B", "two")]);
 }
 
 #[test]
 fn crlf_same_as_lf() {
     assert_eq!(
-        x("%%oa:start Dev%%\r\npayload\r\n%%oa:end%%\r\n"),
+        x("%%MD:start Dev%%\r\npayload\r\n%%MD:end%%\r\n"),
         vec![r("Dev", "payload")]
     );
 }
@@ -179,7 +192,7 @@ fn crlf_same_as_lf() {
 #[test]
 fn fence_outside_region_hides_next_start() {
     // The trap: an unclosed fence before the flag swallows it.
-    assert_eq!(x("```\n%%oa:start%%\nx\n%%oa:end%%"), vec![]);
+    assert_eq!(x("```\n%%MD:start%%\nx\n%%MD:end%%"), vec![]);
 }
 
 #[test]
@@ -198,7 +211,7 @@ fn offenders(src: &str) -> Vec<&'static str> {
         .map(|l| l.split_once("//").map_or(l, |(c, _)| c))
         .collect::<Vec<_>>()
         .join("\n");
-    ["oa:start", "oa:end"]
+    ["MD:start", "MD:end"]
         .into_iter()
         .filter(|m| code.contains(m))
         .collect()
@@ -207,10 +220,10 @@ fn offenders(src: &str) -> Vec<&'static str> {
 #[test]
 fn guard_detects_marker() {
     assert_eq!(
-        offenders("let s = \"%%oa:start%%\"; // %%oa:end%%"),
-        vec!["oa:start"]
+        offenders("let s = \"%%MD:start%%\"; // %%MD:end%%"),
+        vec!["MD:start"]
     );
-    assert!(offenders("// %%oa:start%%\nlet a = 1;").is_empty());
+    assert!(offenders("// %%MD:start%%\nlet a = 1;").is_empty());
 }
 
 fn rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> std::io::Result<()> {
@@ -237,4 +250,13 @@ fn only_flags_rs_spells_marker() {
         .filter(|p| !offenders(&std::fs::read_to_string(p).unwrap()).is_empty())
         .collect();
     assert!(bad.is_empty(), "marker re-spelled in {bad:?}");
+}
+
+#[test]
+fn one_line_rule_a_lone_cr_is_not_a_line_break_for_fences() {
+    use mda_core::payload::read::flags::scan_flags;
+    // `fences()` splits at `\n` only; the flag scanner must agree: the defaults fence after a lone
+    // CR is not an opener, so it stays in the notes.
+    let s = scan_flags("%%MD:start%%\nx\n%%MD:end%%\nnote\r```yaml VKs\nVK-a: 1\n```\n");
+    assert!(s.notes.contains("VK-a: 1"), "{:?}", s.notes);
 }

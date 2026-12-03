@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
-title: rs-render-rescan
 ---
+# rs-render-rescan
 
 ```text
 <VK-x></VK-x> <VK-x>

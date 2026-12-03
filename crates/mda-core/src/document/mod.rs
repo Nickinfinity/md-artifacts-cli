@@ -4,6 +4,7 @@
 
 pub mod error;
 pub mod guard;
+pub(crate) mod head;
 pub mod mapper;
 pub mod parser;
 pub mod patcher;

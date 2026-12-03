@@ -1,13 +1,13 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
-title: Reviewer
 ---
-%%oa:start Dev%%
+# Reviewer
+%%MD:start Dev%%
 Review the dev branch of <VK-repo>.
-%%oa:end%%
+%%MD:end%%
 
 Notes between the two configs.
 
-%%oa:start Prod%%
+%%MD:start Prod%%
 Review a production release.
-%%oa:end%%
+%%MD:end%%

@@ -100,7 +100,11 @@ fn read_not_regular_dir() {
 fn symlink_out_is_refused_and_secret_never_returned() {
     let v = vault("link");
     let secret = v.outside("secret.md");
-    fs::write(&secret, "---\ntitle: SECRET-TITLE\n---\n").unwrap();
+    fs::write(
+        &secret,
+        "---\nMDArtifact_Type: Snippet\n---\n# SECRET-TITLE\n",
+    )
+    .unwrap();
     std::os::unix::fs::symlink(&secret, v.dir.join("Snippets/out.md")).unwrap();
     assert_eq!(v.read_err("Snippets/out.md").code, "path.outside_root");
     let resp = v.tree(None).unwrap();
@@ -188,7 +192,10 @@ fn record_key_order_survives_serialisation() {
 #[test]
 fn nested_path_reads() {
     let v = vault("nested");
-    v.put("Snippets/sub/n.md", "---\ntitle: N\n---\n\n```\nx\n```\n");
+    v.put(
+        "Snippets/sub/n.md",
+        "---\nMDArtifact_Type: Snippet\n---\n# N\n\n```\nx\n```\n",
+    );
     let req = ReadRequest {
         path: "Snippets/sub/n.md".into(),
     };

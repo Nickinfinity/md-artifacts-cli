@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
-title: ts-render-empty-falls-back
 ---
+# ts-render-empty-falls-back
 
 ```text
 <VK-host>

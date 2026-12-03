@@ -1,7 +1,7 @@
 //! The keys every artifact kind shares.
 
 use crate::names;
-use crate::properties::key::{set_list, set_text};
+use crate::properties::key::set_list;
 use crate::properties::{PropValue, PropertyKey, ValueShape};
 use crate::registry::ArtifactType;
 
@@ -42,36 +42,6 @@ pub static TYPE: PropertyKey = PropertyKey {
         }
     },
     write: |m| PropValue::Text(m.artifact_type.as_str()),
-};
-
-/// The `title` key (wire `title`). Pattern: Value Object.
-///
-/// # Examples
-///
-/// ```
-/// assert_eq!(mda_core::properties::shared::TITLE.disk, mda_core::names::KEY_TITLE);
-/// ```
-pub static TITLE: PropertyKey = PropertyKey {
-    disk: names::KEY_TITLE,
-    wire: "title",
-    shape: ValueShape::Scalar,
-    read: |fm, v| set_text(&mut fm.title, v),
-    write: |m| PropValue::Text(&m.title),
-};
-
-/// The `description` key (wire `description`). Pattern: Value Object.
-///
-/// # Examples
-///
-/// ```
-/// assert_eq!(mda_core::properties::shared::DESCRIPTION.disk, mda_core::names::KEY_DESCRIPTION);
-/// ```
-pub static DESCRIPTION: PropertyKey = PropertyKey {
-    disk: names::KEY_DESCRIPTION,
-    wire: "description",
-    shape: ValueShape::Scalar,
-    read: |fm, v| set_text(&mut fm.description, v),
-    write: |m| PropValue::Text(&m.description),
 };
 
 /// The `index` flag (wire `index`): set only when the raw value was `true`. Pattern: Value Object.
@@ -123,15 +93,15 @@ pub static TAGS: PropertyKey = PropertyKey {
     write: |m| PropValue::List(&m.tags),
 };
 
-/// The keys every kind shares: head `MDArtifact_Type, title, description`, tail
+/// The keys every kind shares: head `MDArtifact_Type`, tail
 /// `MDArtifact_Index, paths, tags`. Pattern: Flyweight.
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::properties::shared::SHARED.head.len(), 3);
+/// assert_eq!(mda_core::properties::shared::SHARED.head.len(), 1);
 /// ```
 pub static SHARED: SharedProperties = SharedProperties {
-    head: &[&TYPE, &TITLE, &DESCRIPTION],
+    head: &[&TYPE],
     tail: &[&INDEX, &PATHS, &TAGS],
 };

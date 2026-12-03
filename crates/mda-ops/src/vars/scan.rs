@@ -148,12 +148,12 @@ mod tests {
         let v = p.join("vault/Variables");
         fs::write(
             v.join("a.md"),
-            "---\nMDArtifact_Type: Variables\ntitle: A\n---\n",
+            "---\nMDArtifact_Type: Variables\n---\n# A\n",
         )
         .unwrap();
         fs::write(
             v.join("note.md"),
-            "---\nMDArtifact_Type: Snippet\ntitle: N\n---\n\n```sh\necho\n```\n",
+            "---\nMDArtifact_Type: Snippet\n---\n# N\n\n```sh\necho\n```\n",
         )
         .unwrap();
         fs::write(v.join("bare.md"), "```yaml VKs\nVK-x: 1\n```\n").unwrap();

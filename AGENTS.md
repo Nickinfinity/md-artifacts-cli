@@ -3,6 +3,15 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-02): W7 format of plan `refactoring-reformat` (MAC-39) — breaking**: title / description leave the
+> frontmatter: the H1 right after the frontmatter is the title, the lines under it the description (`document/head.rs`, one owner;
+> no H1 → no title, D-76; wire fields unchanged, D-77; LeetCode keeps its keys until W11); the writer refuses titles with line
+> breaks / controls and descriptions that would end early (`artifact.unrepresentable{field: title|description}`); `artifact.patch`
+> title / description are body edits (`PropertySchema::rank`, `Refusal::NoFrontmatter` gone); flags are exactly `%%MD:start [name]%%` /
+> `%%MD:end%%` at column 0; one line-based fence rule (`payload/read/fence.rs`: backtick runs ≥ 3, closed by a run at least as long,
+> writer lengthens fences; `~~~` is text); Markdown Templates are written with flags (`payload/markdown_template.rs`,
+> `MarkdownTemplatePayload`); guards `no_old_names` (old `title:` / `description:` keys, the pre-3.0 flag marker; spec / AGENTS.md frontmatter
+> examples scanned); protocol 3.0 (unreleased).
 > **Status (2026-12-02): W7 seam of plan `refactoring-reformat` (MAC-39) — behaviour-neutral**: the document pipeline:
 > `mda-core/src/document/` (`Document`, `DocumentMapper` (wire ⟷ domain), `DocumentParser` walking `ScanState` / `PayloadScan`,
 > `DocumentWriter` with the mandatory `RoundTripGuard` (field pairs via the `DocumentVisitor` `walk`), `Patcher`, `SerializeError`,
@@ -269,8 +278,8 @@ md-artifacts-cli/
 │   │       ├── kinds/         # THE artifact-type table (W5): ArtifactKind, KindDescriptor, DeliveryKind, one file per kind, KindRegistry
 │   │       ├── language.rs    # language alias / fence / extension tables
 │   │       ├── parse/         # shared text helpers only (W7): text.rs · tokens.rs (`TOKEN_PATTERN`) · fm_lines.rs (frontmatter block lines, `strip`, `body_range`, `key_of`)
-│   │       ├── document/      # THE document pipeline (W7): Document, mapper.rs (DocumentMapper), parser/ (DocumentParser, ScanState), writer.rs (DocumentWriter, `single_line`), guard.rs (RoundTripGuard), patcher.rs (Patcher), visitor.rs (DocumentVisitor), error.rs (SerializeError)
-│   │       ├── payload/       # THE payload formats (W7): role traits + PayloadFormat, one unit struct per format, read/ (fence, sections, flags scanner), write.rs, patch.rs, contract.rs (suite, `test-fakes`)
+│   │       ├── document/      # THE document pipeline (W7): Document, mapper.rs (DocumentMapper), parser/ (DocumentParser, ScanState), head.rs (title / description: the H1 rules, W7 format), writer.rs (DocumentWriter, `single_line`), guard.rs (RoundTripGuard), patcher.rs (Patcher), visitor.rs (DocumentVisitor), error.rs (SerializeError)
+│   │       ├── payload/       # THE payload formats (W7): role traits + PayloadFormat, one unit struct per format (markdown_template.rs: Markdown Templates written with flags), read/ (fence.rs: THE fence rule, sections, flags scanner), write.rs, patch.rs, contract.rs (suite, `test-fakes`)
 │   │       │   └── text.rs    # JS string semantics (trim, line split) + decode
 │   │       ├── vks/           # {mod, control, yaml, value, emit, visit}.rs — the vks codec (YAML only, read and emit; W7e); visit.rs VarValueVisitor (W7)
 │   │       ├── render/        # token substitution + the directive engine (paths, each/end, join, limits)
@@ -433,6 +442,8 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Wire ⟷ domain (`ParsedArtifact` / `ArtifactModel` ⟷ `Document`) | `mda-core/src/document/mapper.rs` (`DocumentMapper`) |
 | Surgical in-place edits · their spans | `mda-core/src/document/patcher.rs` (`Patcher`) · the kind's `PayloadPatcher` (`payload/patch.rs`) |
 | Which payload format a note uses | `ArtifactKind::payload(layout)` (`kinds/`, `payload::standard`) |
+| Title / description in the body (H1, description stops) | `mda-core/src/document/head.rs` |
+| The fence rule (open / close / writer length) | `mda-core/src/payload/read/fence.rs` |
 | `<VK-…>` token grammar | `mda-core/src/parse/tokens.rs` (`TOKEN_PATTERN`) |
 | The defaults fence info string (`yaml VKs`) | `mda-core/src/payload/mod.rs` (`DEFAULTS_INFO`) |
 | The flag-region scanner | `mda-core/src/payload/read/flags.rs` (`scan_flags`) |

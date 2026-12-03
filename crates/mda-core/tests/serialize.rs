@@ -51,9 +51,9 @@ fn snippet_minimal_is_byte_exact() {
         j(&[
             "---",
             "MDArtifact_Type: Snippet",
-            "title: Minimal Snippet",
-            "description: Smallest valid snippet.",
             "---",
+            "# Minimal Snippet",
+            "Smallest valid snippet.",
             "",
             "```javascript",
             "console.log('hello');",
@@ -75,9 +75,9 @@ fn snippet_plain_text_omits_language_and_emits_a_bare_fence() {
         j(&[
             "---",
             "MDArtifact_Type: Snippet",
-            "title: Plain Text Snippet",
-            "description: Plain text with no language field and a bare code fence.",
             "---",
+            "# Plain Text Snippet",
+            "Plain text with no language field and a bare code fence.",
             "",
             "```",
             "Some plain text content.",
@@ -102,12 +102,12 @@ fn quoted_default_emits_tags_and_a_vars_fence() {
         j(&[
             "---",
             "MDArtifact_Type: Snippet",
-            "title: Quoted Default Snippet",
-            "description: Tests verbatim default preservation with quoted strings.",
             "tags:",
             "  - ui",
             "  - state",
             "---",
+            "# Quoted Default Snippet",
+            "Tests verbatim default preservation with quoted strings.",
             "",
             "```javascript",
             "element.className = <VK-x>;",
@@ -131,11 +131,11 @@ fn command_locked_language_is_bash_regardless_of_the_block() {
         j(&[
             "---",
             "MDArtifact_Type: Command",
-            "title: Deploy Command",
-            "description: Deploy to a named environment and region.",
             "tags:",
             "  - deploy",
             "---",
+            "# Deploy Command",
+            "Deploy to a named environment and region.",
             "",
             "```bash",
             "./deploy.sh <VK-env> <VK-region>",
@@ -160,12 +160,12 @@ fn multi_block_has_no_top_level_language_or_fence() {
     let head = j(&[
         "---",
         "MDArtifact_Type: Snippet",
-        "title: API URLs",
-        "description: Development and production API base URLs.",
         "tags:",
         "  - api",
         "  - urls",
         "---",
+        "# API URLs",
+        "Development and production API base URLs.",
         "",
         "## Development",
         "Local development server URL.",
@@ -199,13 +199,11 @@ fn orphan_default_is_emitted() {
 
 #[test]
 fn blank_scalar_emits_no_line() {
-    let m = model(
-        json!({"artifactType":"Snippet","title":" \n ","description":"\n",
-        "blocks":[{"heading":"","description":"","language":"javascript","code":"x","vars":[]}]}),
-    );
+    let m = model(json!({"artifactType":"Snippet","title":"","description":"",
+        "blocks":[{"heading":"","description":"","language":"javascript","code":"x","vars":[]}]}));
     let out = DocumentWriter::new().write(&m, MAX).unwrap();
     assert!(
-        !out.contains("title:") && !out.contains("description:"),
+        !out.contains("# ") && !out.contains("title:") && !out.contains("description:"),
         "{out}"
     );
 }
@@ -222,8 +220,6 @@ fn key_order_is_pinned() {
         keys,
         [
             "MDArtifact_Type",
-            "title",
-            "description",
             "Template_Extension",
             "Template_FileName",
             "MDArtifact_Index",
@@ -240,21 +236,22 @@ fn hostile_frontmatter_many_keys_last_duplicate_wins() {
     for i in 0..10_000 {
         let _ = writeln!(fm, "unknown{}: v", i % 5000);
     }
-    fm.push_str("title: first\ntitle: last\n---\n\n```js\nx\n```\n");
+    fm.push_str("title: ignored\n---\n# first\n\n```js\nx\n```\n");
     assert!(fm.len() < 1 << 20);
     let p = DocumentParser::new().parse(&fm, "Snippets/h.md");
-    assert_eq!(p.frontmatter.title.as_deref(), Some("last"));
+    // `title:` in the frontmatter is an unknown key now; the H1 is the title (D-55).
+    assert_eq!(p.frontmatter.title.as_deref(), Some("first"));
     assert_eq!(p.frontmatter.tags.as_deref(), Some(&["x".to_owned()][..]));
 }
 
 // ── Group B ──────────────────────────────────────────────────────────────────
 
-const MINIMAL: &str = "---\nMDArtifact_Type: Snippet\ntitle: Minimal Snippet\ndescription: Smallest valid snippet.\n---\n<!-- c -->\n\n```javascript\nconsole.log('hello');\n```\n";
-const QUOTED: &str = "---\nMDArtifact_Type: Snippet\ntitle: Q\ntags: [ui, state]\n---\n\n```javascript\nelement.className = <VK-x>;\n```\n\nvars:\n```yaml VKs\nVK-x: '\"active\"'\n```\n";
-const PLAIN: &str = "---\nMDArtifact_Type: Snippet\ntitle: P\n---\n\n```\nSome plain text content.\nNo language highlight.\n```\n";
-const COMMAND: &str = "---\nMDArtifact_Type: Command\ntitle: Deploy Command\ntags: [deploy]\n---\n\n```\n./deploy.sh <VK-env> <VK-region>\n```\n\nvars:\n```yaml VKs\nVK-env: staging\nVK-region: us-east-1\n```\n";
-const MULTI: &str = "---\nMDArtifact_Type: Snippet\ntitle: API URLs\ntags: [api, urls]\n---\n\n## Development\nLocal development server URL.\n\n```javascript\nconst baseUrl = 'http://localhost:<VK-PORT>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-PORT: 3000\n```\n\n## Production\nProduction API base URL.\n\n```javascript\nconst baseUrl = 'https://api.<VK-DOMAIN>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-DOMAIN: example.com\n```\n";
-const ORPHAN: &str = "---\nMDArtifact_Type: Snippet\ntitle: O\n---\n\n```javascript\nconsole.log('no tokens here');\n```\n\nvars:\n```yaml VKs\nVK-extra: hello\n```\n";
+const MINIMAL: &str = "---\nMDArtifact_Type: Snippet\n---\n# Minimal Snippet\nSmallest valid snippet.\n\n<!-- c -->\n\n```javascript\nconsole.log('hello');\n```\n";
+const QUOTED: &str = "---\nMDArtifact_Type: Snippet\ntags: [ui, state]\n---\n# Q\n\n```javascript\nelement.className = <VK-x>;\n```\n\nvars:\n```yaml VKs\nVK-x: '\"active\"'\n```\n";
+const PLAIN: &str = "---\nMDArtifact_Type: Snippet\n---\n# P\n\n```\nSome plain text content.\nNo language highlight.\n```\n";
+const COMMAND: &str = "---\nMDArtifact_Type: Command\ntags: [deploy]\n---\n# Deploy Command\n\n```\n./deploy.sh <VK-env> <VK-region>\n```\n\nvars:\n```yaml VKs\nVK-env: staging\nVK-region: us-east-1\n```\n";
+const MULTI: &str = "---\nMDArtifact_Type: Snippet\ntags: [api, urls]\n---\n# API URLs\n\n## Development\nLocal development server URL.\n\n```javascript\nconst baseUrl = 'http://localhost:<VK-PORT>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-PORT: 3000\n```\n\n## Production\nProduction API base URL.\n\n```javascript\nconst baseUrl = 'https://api.<VK-DOMAIN>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-DOMAIN: example.com\n```\n";
+const ORPHAN: &str = "---\nMDArtifact_Type: Snippet\n---\n# O\n\n```javascript\nconsole.log('no tokens here');\n```\n\nvars:\n```yaml VKs\nVK-extra: hello\n```\n";
 
 fn round_trip(src: &str, path: &str) -> (ParsedArtifact, ParsedArtifact, String) {
     let p1 = DocumentParser::new().parse(src, path);
@@ -298,23 +295,77 @@ fn fm_of(v: Value, path: &str) -> ParsedArtifact {
     DocumentParser::new().parse(&ser(v), path)
 }
 
+// A title or description line break is refused, never collapsed (W7, D-76).
 #[test]
-fn newlines_in_title_and_description_become_spaces() {
+fn newlines_in_title_and_description_are_refused() {
+    let (f, r) = refused(
+        json!({"artifactType":"Snippet","title":"Foo\nBar","description":"Line1","blocks":[{"code":"x"}]}),
+    );
+    assert_eq!((f.as_str(), r), ("title", FieldReason::RoundTrip));
+    // Several lines are a description; a blank line inside it would end it early.
     let p = fm_of(
-        json!({"artifactType":"Snippet","title":"Foo\nBar","description":"Line1\nLine2","blocks":[{"code":"x"}]}),
+        json!({"artifactType":"Snippet","title":"Foo","description":"Line1\nLine2","blocks":[{"code":"x"}]}),
         "Snippets/p.md",
     );
-    assert_eq!(p.frontmatter.title.as_deref(), Some("Foo Bar"));
-    assert_eq!(p.frontmatter.description.as_deref(), Some("Line1 Line2"));
+    assert_eq!(p.frontmatter.description.as_deref(), Some("Line1\nLine2"));
+    let (f, _) = refused(
+        json!({"artifactType":"Snippet","title":"Foo","description":"Line1\n\nLine2","blocks":[{"code":"x"}]}),
+    );
+    assert_eq!(f, "description");
 }
 
 #[test]
-fn crlf_and_cr_in_title_become_spaces() {
-    let p = fm_of(
+fn crlf_and_cr_in_title_are_refused() {
+    let (f, r) = refused(
         json!({"artifactType":"Snippet","title":"A\r\nB\rC","description":"X","blocks":[{"code":"x"}]}),
-        "Snippets/p.md",
     );
-    assert_eq!(p.frontmatter.title.as_deref(), Some("A B C"));
+    assert_eq!((f.as_str(), r), ("title", FieldReason::RoundTrip));
+}
+
+// Each way a description could end early or change the parse is refused as `description`.
+#[test]
+fn description_lines_that_would_change_the_parse_are_refused() {
+    for d in [
+        "a\n",
+        "#h",
+        "a\n## B",
+        "> q",
+        "- i",
+        "---",
+        "```sh\nx",
+        "  ```",
+        "%%MD:start%%",
+        "%%MD:end%%",
+        "a\r\nb",
+        "   ",
+    ] {
+        let (f, _) = refused(
+            json!({"artifactType":"Snippet","title":"T","description":d,"blocks":[{"code":"x"}]}),
+        );
+        assert_eq!(f, "description", "{d:?}");
+    }
+}
+
+#[test]
+fn a_description_without_a_title_is_refused() {
+    let (f, r) =
+        refused(json!({"artifactType":"Snippet","description":"d","blocks":[{"code":"x"}]}));
+    assert_eq!((f.as_str(), r), ("description", FieldReason::RoundTrip));
+}
+
+#[test]
+fn a_title_with_a_control_character_is_refused() {
+    for t in ["a\tb", "a\u{7f}", "a\u{85}", "a\u{0}"] {
+        let (f, _) = refused(json!({"artifactType":"Snippet","title":t,"blocks":[{"code":"x"}]}));
+        assert_eq!(f, "title", "{t:?}");
+    }
+}
+
+// An empty title writes today's bytes: frontmatter, blank line, payload (D-76).
+#[test]
+fn empty_title_writes_no_head() {
+    let out = ser(json!({"artifactType":"Snippet","blocks":[{"language":"sh","code":"x"}]}));
+    assert_eq!(out, "---\nMDArtifact_Type: Snippet\n---\n\n```sh\nx\n```\n");
 }
 
 #[test]
@@ -433,9 +484,9 @@ fn all_ten_frontmatter_strings_round_trip() {
 // ── The guard ────────────────────────────────────────────────────────────────
 
 #[test]
-fn code_with_a_fence_is_refused() {
-    let r = refused(json!({"artifactType":"Snippet","blocks":[{"code":"a```b"}]}));
-    assert_eq!(r, ("blocks/0/code".into(), FieldReason::RoundTrip));
+fn code_with_a_fence_run_is_written_inside_a_longer_fence() {
+    let out = ser(json!({"artifactType":"Snippet","blocks":[{"code":"a```b"}]}));
+    assert!(out.ends_with("\n````\na```b\n````\n"), "{out:?}");
 }
 
 #[test]
@@ -456,11 +507,11 @@ fn quoted_tag_is_refused() {
 }
 
 #[test]
-fn heading_line_in_multi_block_code_is_refused() {
-    let r = refused(json!({"artifactType":"Snippet","blocks":[
+fn heading_line_in_multi_block_code_is_fenced_code() {
+    // D-80: a `## ` line inside a fence is code, so the guard's re-parse still sees two blocks.
+    let out = ser(json!({"artifactType":"Snippet","blocks":[
         {"heading":"A","code":"x\n## x\ny"},{"heading":"B","code":"z"}]}));
-    assert_eq!(r.1, FieldReason::RoundTrip);
-    assert!(r.0.starts_with("blocks"), "{}", r.0);
+    assert!(out.contains("```\nx\n## x\ny\n```\n"), "{out:?}");
 }
 
 #[test]
@@ -520,4 +571,17 @@ fn variables_block_language_is_normalised_away() {
         MAX,
     );
     assert!(out.is_ok(), "{out:?}");
+}
+
+#[test]
+fn a_block_language_equal_to_the_defaults_info_is_refused() {
+    // A `## X` block whose only fence is `yaml VKs` reads with that language; written back it would
+    // be a top-level defaults fence, i.e. no payload on re-read.
+    for blocks in [
+        json!([{"language":"yaml VKs","code":"VK-a: x"}]),
+        json!([{"heading":"A","language":"yaml VKs","code":"x"},{"heading":"B","code":"y"}]),
+    ] {
+        let r = refused(json!({"artifactType":"AIAgentsInstructions","blocks":blocks}));
+        assert_eq!(r, ("language".into(), FieldReason::RoundTrip));
+    }
 }

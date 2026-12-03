@@ -21,7 +21,7 @@ pub enum PayloadKind {
     Fence,
     /// An index note (`index: true`): the whole body is the member list, no fence.
     Index,
-    /// `%%oa:start%%` … `%%oa:end%%` regions, one per block (spec §7).
+    /// `%%MD:start%%` … `%%MD:end%%` regions, one per block (spec §7).
     Flags,
 }
 

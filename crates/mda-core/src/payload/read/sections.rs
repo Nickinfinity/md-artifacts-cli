@@ -49,8 +49,11 @@ pub(crate) fn file_fence_block(content: &str) -> Option<usize> {
 }
 
 /// Slices starting at each `## ` that sits at a JS line start (offset 0 or after `\n \r U+2028
-/// U+2029`; a `(?m)` regex breaks only at `\n`). Text before the first one is dropped.
+/// U+2029`; a `(?m)` regex breaks only at `\n`) outside every fence: a fenced `## ` line is code.
+/// Text before the first one is dropped.
 fn sections(body: &str) -> impl Iterator<Item = (usize, &str)> {
+    let fenced: Vec<Range<usize>> = fence::fences(body).map(|f| f.open..f.end).collect();
+    let in_fence = |&i: &usize| fenced.iter().any(|r| r.contains(&i));
     let at_line_start = |&i: &usize| {
         i == 0
             || body
@@ -62,6 +65,7 @@ fn sections(body: &str) -> impl Iterator<Item = (usize, &str)> {
         .match_indices("## ")
         .map(|(i, _)| i)
         .filter(at_line_start)
+        .filter(|i| !in_fence(i))
         .collect();
     let ends: Vec<usize> = starts
         .iter()
@@ -88,10 +92,10 @@ fn heading_raw(section: &str) -> Option<&str> {
 fn parse_section(section: &str) -> Option<ParsedBlock> {
     let raw = heading_raw(section)?;
     let (code, fence_lang) = fence::code_block(section)?;
+    let opener = fence::first_fence(section)?.open;
     // JS `slice(b < a)` is ""; `get` is `None` there.
     let start = section.find('\n').map_or(0, |i| i + 1);
-    let end = section.find("```").unwrap_or(0);
-    let description = section.get(start..end).map_or("", js_trim).to_owned();
+    let description = section.get(start..opener).map_or("", js_trim).to_owned();
 
     // A leading `vks` fence is a pure sub-set (an error empties it); otherwise the section's first
     // `vks` fence, if any, overlays defaults on the tokens detected in the code.

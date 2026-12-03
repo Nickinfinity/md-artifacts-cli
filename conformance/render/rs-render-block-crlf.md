@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: rs-render-block-crlf
 ---
+# rs-render-block-crlf
 
 ```js
 items:

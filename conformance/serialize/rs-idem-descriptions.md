@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
-title: Described
 ---
+# Described
 
 ## Dev
 Dev machine.

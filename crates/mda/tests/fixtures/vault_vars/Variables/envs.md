@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: Variables
-title: Envs
-description: Deploy targets
 ---
+# Envs
+Deploy targets
 
 ## Stage
 Staging box.

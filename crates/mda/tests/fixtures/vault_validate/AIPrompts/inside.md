@@ -1,10 +1,10 @@
 ---
 MDArtifact_Type: AIPrompt
-title: Inside
 ---
+# Inside
 
-%%oa:start%%
+%%MD:start%%
 ```yaml VKs
 VK-a: 1
 ```
-%%oa:end%%
+%%MD:end%%

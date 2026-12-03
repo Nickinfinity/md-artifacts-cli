@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: rs-render-worked-example
 ---
+# rs-render-worked-example
 
 ```js
 const users = [

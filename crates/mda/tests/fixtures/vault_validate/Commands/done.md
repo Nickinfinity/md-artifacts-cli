@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Command
-title: Done
 ---
+# Done
 
 ```bash
 ls

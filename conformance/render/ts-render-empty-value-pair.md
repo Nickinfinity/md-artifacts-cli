@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
-title: ts-render-empty-value-pair
 ---
+# ts-render-empty-value-pair
 
 ```text
 a<VK-x></VK-x>b

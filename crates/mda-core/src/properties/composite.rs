@@ -1,6 +1,5 @@
 //! A kind's schema: the shared keys around the kind's own keys.
 
-use crate::properties::shared::TAGS;
 use crate::properties::{PropertyKey, PropertySchema, SharedProperties};
 
 /// Shared head ++ own ++ shared tail. Pattern: Composite.
@@ -40,11 +39,5 @@ impl PropertySchema for CompositeSchema {
 
     fn find(&self, disk: &str) -> Option<&'static PropertyKey> {
         self.chain().find(|k| k.disk == disk)
-    }
-
-    /// Head ++ own ++ `tags` (D-64: a patch never ranks against `index` / `paths`).
-    fn rank(&self) -> Vec<&'static PropertyKey> {
-        let (h, o) = (self.shared.head, self.own);
-        h.iter().chain(o).chain([&&TAGS]).copied().collect()
     }
 }

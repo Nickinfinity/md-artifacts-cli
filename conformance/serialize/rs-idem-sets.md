@@ -1,10 +1,10 @@
 ---
 MDArtifact_Type: Variables
-title: Sets
 tags:
   - env
   - dev
 ---
+# Sets
 
 ## Dev
 

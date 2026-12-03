@@ -1,4 +1,4 @@
 vault = "vault"
 params = { title = "Local Dev", tags = ["env"], values = { "VK-host" = "localhost", "VK-a" = "" } }
-expect = { path = "Variables/local-dev.md", hash = "50fe3c60a4824329bbb0457a8f49a32c7beaa13721f243726c60a051e8dfe47d" }
-expect_files = { "Variables/local-dev.md" = "---\nMDArtifact_Type: Variables\ntitle: Local Dev\ntags:\n  - env\n---\n\n```yaml VKs\nVK-a:\nVK-host: localhost\n```\n" }
+expect = { path = "Variables/local-dev.md", hash = "19b3a4d0016d722ed8fa5a977aa9f3b7524bb916e49c2faa13fa18b667e62878" }
+expect_files = { "Variables/local-dev.md" = "---\nMDArtifact_Type: Variables\ntags:\n  - env\n---\n# Local Dev\n\n```yaml VKs\nVK-a:\nVK-host: localhost\n```\n" }

@@ -11,7 +11,7 @@ use mda_ops::vars::*;
 use mda_ops::{OpError, Root, testing::Fixture};
 
 const FLAT: &str =
-    "---\nMDArtifact_Type: Variables\ntitle: Flat\n---\n\n```yaml VKs\nVK-host: localhost\n```\n";
+    "---\nMDArtifact_Type: Variables\n---\n# Flat\n\n```yaml VKs\nVK-host: localhost\n```\n";
 
 struct V {
     dir: PathBuf,
@@ -122,8 +122,7 @@ fn symlinked_file_is_never_rewritten() {
 fn map_keys_limit_refuses_and_keeps_bytes() {
     let v = vault("keys");
     let body: String = (0..255).map(|i| format!("VK-k{i}: x\n")).collect();
-    let text =
-        format!("---\nMDArtifact_Type: Variables\ntitle: Big\n---\n\n```yaml VKs\n{body}```\n");
+    let text = format!("---\nMDArtifact_Type: Variables\n---\n# Big\n\n```yaml VKs\n{body}```\n");
     v.put("Variables/big.md", text.as_bytes());
     let req = VarAddRequest {
         path: "Variables/big.md".into(),
@@ -184,16 +183,16 @@ fn bom_and_crlf_are_normalised() {
 fn invalid_utf8_becomes_replacement_char() {
     // Pin (#35): lossy decode, the edit still lands.
     let v = vault("lossy");
-    let mut b = b"---\nMDArtifact_Type: Variables\ntitle: A".to_vec();
+    let mut b = b"---\nMDArtifact_Type: Variables\n---\n# A".to_vec();
     b.push(0xFF);
-    b.extend_from_slice(b"B\n---\n\n```yaml VKs\nVK-host: l\n```\n");
+    b.extend_from_slice(b"B\n\n```yaml VKs\nVK-host: l\n```\n");
     v.put("Variables/f.md", &b);
     v.set("Variables/f.md", v.hash("Variables/f.md"), "x")
         .unwrap();
     assert!(
         String::from_utf8(v.get("Variables/f.md"))
             .unwrap()
-            .contains("title: A\u{FFFD}B")
+            .contains("# A\u{FFFD}B")
     );
 }
 
@@ -215,7 +214,7 @@ fn unknown_frontmatter_keys_are_dropped() {
 #[test]
 fn flagged_file_is_refused() {
     let v = vault("flag");
-    let t = "---\nMDArtifact_Type: Variables\ntitle: F\n---\n%%oa:start%%\nx\n%%oa:end%%\n";
+    let t = "---\nMDArtifact_Type: Variables\n---\n# F\n%%MD:start%%\nx\n%%MD:end%%\n";
     v.put("Variables/f.md", t.as_bytes());
     let e = v
         .set("Variables/f.md", v.hash("Variables/f.md"), "x")
@@ -299,6 +298,6 @@ fn new_file_then_var_then_subset_then_set_agree_with_read() {
     assert_eq!(heads, ["Default", "Prod"]);
     assert_eq!(
         String::from_utf8(v.get(&r.path)).unwrap(),
-        "---\nMDArtifact_Type: Variables\ntitle: Svc\n---\n\n## Default\n\n```yaml VKs\nVK-a: '1'\n```\n\n## Prod\n\n```yaml VKs\nVK-a: '2'\n```\n"
+        "---\nMDArtifact_Type: Variables\n---\n# Svc\n\n## Default\n\n```yaml VKs\nVK-a: '1'\n```\n\n## Prod\n\n```yaml VKs\nVK-a: '2'\n```\n"
     );
 }

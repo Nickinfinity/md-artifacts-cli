@@ -1,4 +1,4 @@
 vault = "vault_links"
-params = { path = "Templates/self.md", expectedHash = "f3a841bf09b7f71b8d44a0bc637a6b86bf7566eb26b9afd75a396e58834ebc0e", newPath = "Templates/self2.md", updateLinks = true }
-expect = { path = "Templates/self2.md", hash = "f3a841bf09b7f71b8d44a0bc637a6b86bf7566eb26b9afd75a396e58834ebc0e", warnings = [], updatedIndexes = [] }
-expect_files = { "Templates/self.md" = false, "Templates/self2.md" = "---\nMDArtifact_Type: Template\ntitle: Self\nMDArtifact_Index: true\n---\n\n[[self]]\n" }
+params = { path = "Templates/self.md", expectedHash = "90b5177ecbc264a92abe184663a0cb4858c69e7d40a934f619afe9cd4e91492f", newPath = "Templates/self2.md", updateLinks = true }
+expect = { path = "Templates/self2.md", hash = "90b5177ecbc264a92abe184663a0cb4858c69e7d40a934f619afe9cd4e91492f", warnings = [], updatedIndexes = [] }
+expect_files = { "Templates/self.md" = false, "Templates/self2.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# Self\n\n[[self]]\n" }

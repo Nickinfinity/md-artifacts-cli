@@ -3,8 +3,10 @@
 
 use super::{Attempt, AttemptEntry, LeetCodeExercise, LeetCodeStatus, resolve_lang_id};
 use crate::error::{NotSerializableReason, Refused};
-use crate::properties::leetcode::{ALGORITHM, DIFFICULTY, LEETCODE_TYPE, STATUS};
-use crate::properties::shared::{DESCRIPTION, TAGS, TITLE};
+use crate::properties::leetcode::{
+    ALGORITHM, DESCRIPTION, DIFFICULTY, LEETCODE_TYPE, STATUS, TITLE,
+};
+use crate::properties::shared::TAGS;
 
 type MetaOf<'a> = (&'a String, &'a Option<String>, &'a Option<String>);
 

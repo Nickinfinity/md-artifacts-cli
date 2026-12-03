@@ -1,5 +1,5 @@
 vault = "vault_loc_b"
 machine_config = "[types.Snippet]\nvault=\"$VAULT\"\ndir=\"Lib\""
-params = { path = "Snippets/s.md", expectedHash = "24154b87cc899967b04f4720cdba356983cfea879d88adff79417dd83ba6bff1", newPath = "Snippets/r.md" }
-expect = { path = "Snippets/r.md", hash = "24154b87cc899967b04f4720cdba356983cfea879d88adff79417dd83ba6bff1", warnings = [] }
-expect_files = { "Lib/s.md" = false, "Lib/r.md" = "---\nMDArtifact_Type: Snippet\ntitle: S\n---\n\n```bash\necho s\n```\n" }
+params = { path = "Snippets/s.md", expectedHash = "c640e281147f54498c1ab2fe17e57e4f0e398b5cebf6201b76fe37c741a1255a", newPath = "Snippets/r.md" }
+expect = { path = "Snippets/r.md", hash = "c640e281147f54498c1ab2fe17e57e4f0e398b5cebf6201b76fe37c741a1255a", warnings = [] }
+expect_files = { "Lib/s.md" = false, "Lib/r.md" = "---\nMDArtifact_Type: Snippet\n---\n# S\n\n```bash\necho s\n```\n" }

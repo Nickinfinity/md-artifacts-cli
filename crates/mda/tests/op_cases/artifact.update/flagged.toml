@@ -1,6 +1,6 @@
 # Data-loss protection: a model that says `fence` for a flagged file would drop its notes and flags: refused, file unchanged.
 vault = "vault"
-params = { path = "AIPrompts/flagged.md", expectedHash = "fe10626b96abb2682dac2146740b44e86c65c18d0bd29142a3fdff673b0ac159", model = { artifactType = "AIPrompt" } }
+params = { path = "AIPrompts/flagged.md", expectedHash = "a8010c689a5807a8509a0316b64f2b74f4fe619bf3fbb897ed5735b02e1bf5c7", model = { artifactType = "AIPrompt" } }
 expect_error = "artifact.not_serializable"
 expect_error_params = { reason = "flagged" }
-expect_files = { "AIPrompts/flagged.md" = "---\nMDArtifact_Type: AIPrompt\ntitle: Flagged\n---\n\nScratch notes.\n\n%%oa:start%%\n# Prompt\n\nReview <VK-repo>.\n%%oa:end%%\n" }
+expect_files = { "AIPrompts/flagged.md" = "---\nMDArtifact_Type: AIPrompt\n---\n# Flagged\n\nScratch notes.\n\n%%MD:start%%\n# Prompt\n\nReview <VK-repo>.\n%%MD:end%%\n" }

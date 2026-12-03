@@ -39,9 +39,4 @@ pub trait PropertySchema: Sync {
     fn find(&self, disk: &str) -> Option<&'static PropertyKey> {
         self.keys().into_iter().find(|k| k.disk == disk)
     }
-
-    /// The keys a patch ranks against when it inserts an absent key (D-64).
-    fn rank(&self) -> Vec<&'static PropertyKey> {
-        self.keys()
-    }
 }

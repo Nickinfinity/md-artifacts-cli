@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: Index
 MDArtifact_Index: true
 ---
+# Index
 
 1. [[nopay]]

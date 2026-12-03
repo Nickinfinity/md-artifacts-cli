@@ -292,8 +292,13 @@ fn real_manifest_ok() {
 }
 
 /// Parse cases the serializer refuses by design (B-RISK 3): id -> reason. Anything else refused fails.
-/// Empty since W7e: the one entry was a legacy duplicate-key body, a dialect no longer read.
-const ROUND_TRIP_REFUSALS: &[(&str, &str, &str)] = &[];
+/// W7: a note whose only fence is the defaults fence reads as code with language `yaml VKs`; written
+/// back it would be a defaults fence with no payload, so the writer refuses it.
+const ROUND_TRIP_REFUSALS: &[(&str, &str, &str)] = &[(
+    "fp-the-vars-section-is-not-written-into-the-payload",
+    "artifact.unrepresentable",
+    "language yaml VKs is the defaults fence",
+)];
 
 /// D-9: every clean `parse` case re-serializes through the guard (`Ok` is the assertion).
 #[test]

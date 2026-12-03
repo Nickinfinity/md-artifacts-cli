@@ -6,6 +6,7 @@
 pub mod contract;
 pub mod flagged;
 pub mod index_list;
+pub mod markdown_template;
 pub mod multi_fence;
 pub mod patch;
 pub mod read;
@@ -36,6 +37,7 @@ pub(crate) const PAYLOAD_LANG: &str = "markdown";
 
 pub use flagged::{FLAGGED, FlaggedMarkdownPayload};
 pub use index_list::{INDEX_LIST, IndexListPayload};
+pub use markdown_template::{MARKDOWN_TEMPLATE, MarkdownTemplatePayload};
 pub use multi_fence::{MULTI_FENCE, MultiFencePayload};
 pub use single_fence::{SINGLE_FENCE, SingleFencePayload};
 pub use unsupported::{UNSUPPORTED, UnsupportedPayload};

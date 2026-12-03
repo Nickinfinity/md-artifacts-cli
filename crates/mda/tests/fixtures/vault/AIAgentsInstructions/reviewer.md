@@ -1,9 +1,9 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
-title: Reviewer
 AIAgentsIns_Target: CLAUDE.md
 ---
+# Reviewer
 
-%%oa:start%%
+%%MD:start%%
 You review <VK-repo></VK-repo>.
-%%oa:end%%
+%%MD:end%%

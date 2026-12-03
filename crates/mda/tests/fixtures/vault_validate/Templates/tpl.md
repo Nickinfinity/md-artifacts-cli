@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: Template
-title: Tpl
 Template_Extension: txt
 ---
+# Tpl
 
 ```text
 body

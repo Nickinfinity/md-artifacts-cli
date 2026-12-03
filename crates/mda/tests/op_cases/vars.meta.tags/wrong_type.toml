@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/notes.md", "expectedHash" = "69f1b2f3dbaddb2469cde02b5f7401a045fb02c9a6207b879e2a9960feff9cc8", "tags" = [] }
+params = { "path" = "Variables/notes.md", "expectedHash" = "dcd1b959469d698b43579b26aec153a4da0cf423dadff0364555292401758271", "tags" = [] }
 expect_error = "artifact.bad_path"
-expect_files = { "Variables/notes.md" = "---\nMDArtifact_Type: Snippet\ntitle: Notes\n---\n\n```sh\necho hi\n```\n" }
+expect_files = { "Variables/notes.md" = "---\nMDArtifact_Type: Snippet\n---\n# Notes\n\n```sh\necho hi\n```\n" }

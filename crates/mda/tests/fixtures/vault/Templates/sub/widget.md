@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: Template
-title: Widget
 Template_Extension: ts
 ---
+# Widget
 
 ```ts
 export const <VK-label> = 2;

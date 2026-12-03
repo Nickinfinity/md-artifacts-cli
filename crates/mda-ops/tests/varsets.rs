@@ -26,11 +26,11 @@ fn vault(name: &str, files: &[(&str, String)]) -> (Fixture, PathBuf) {
 }
 
 fn vars_file(title: &str, tags: &str, body: &str) -> String {
-    format!("---\nMDArtifact_Type: Variables\ntitle: {title}\n{tags}---\n\n{body}")
+    format!("---\nMDArtifact_Type: Variables\n{tags}---\n# {title}\n\n{body}")
 }
 
 fn snippet(tags: &str) -> String {
-    format!("---\nMDArtifact_Type: Snippet\ntitle: S\n{tags}---\n\n```sh\necho <VK-a>\n```\n")
+    format!("---\nMDArtifact_Type: Snippet\n{tags}---\n# S\n\n```sh\necho <VK-a>\n```\n")
 }
 
 fn m(path: &str) -> MatchRequest {
@@ -167,7 +167,7 @@ fn profile_is_built_once_per_call() {
         .map(|i| format!("## S{i}\n\n```yaml VKs\nVK-v{i}: x\n```\n\n"))
         .collect();
     let tokens: String = (0..80_000).map(|i| format!("<VK-n{i}>")).collect();
-    let snip = format!("---\nMDArtifact_Type: Snippet\ntitle: S\n---\n\n```sh\n{tokens}\n```\n");
+    let snip = format!("---\nMDArtifact_Type: Snippet\n---\n# S\n\n```sh\n{tokens}\n```\n");
     let (c, _) = vault(
         "perf",
         &[

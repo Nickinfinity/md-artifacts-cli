@@ -1,7 +1,7 @@
-%%oa:start%%
+%%MD:start%%
 ***
 intro
 ***
 outro
 ***
-%%oa:end%%
+%%MD:end%%

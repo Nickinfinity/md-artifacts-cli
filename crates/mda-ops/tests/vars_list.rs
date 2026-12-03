@@ -38,7 +38,7 @@ fn symlinked_dir_out_is_skipped_and_leaks_nothing() {
     let (d, ctx) = vault("dirlink");
     fs::write(
         d.join("outside/secret.md"),
-        format!("---\nMDArtifact_Type: Variables\ntitle: {MARKER}\n---\n"),
+        format!("---\nMDArtifact_Type: Variables\n---\n# {MARKER}\n"),
     )
     .unwrap();
     std::os::unix::fs::symlink(d.join("outside"), d.join("vault/Variables/out")).unwrap();
@@ -150,7 +150,7 @@ fn search_keeps_the_subset_index_not_the_filtered_position() {
     let (d, ctx) = vault("index");
     fs::write(
         d.join("vault/Variables/s.md"),
-        "---\nMDArtifact_Type: Variables\ntitle: S\n---\n\n## A\n\n```yaml VKs\nVK-a: 1\n```\n\n## B\n\n```yaml VKs\nVK-b: needle\n```\n",
+        "---\nMDArtifact_Type: Variables\n---\n# S\n\n## A\n\n```yaml VKs\nVK-a: 1\n```\n\n## B\n\n```yaml VKs\nVK-b: needle\n```\n",
     )
     .unwrap();
     let r = ctx

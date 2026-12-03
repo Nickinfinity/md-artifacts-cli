@@ -4,16 +4,16 @@
 use std::ops::Range;
 
 use crate::document::DocumentParser;
-use crate::document::writer::single_line;
+use crate::document::head::{self, Head};
 use crate::error::Refusal;
 use crate::kinds::KindRegistry;
 use crate::names;
-use crate::parse::fm_lines::{body_range, key_of};
+use crate::parse::fm_lines::frontmatter_end;
 use crate::parse::text::js_trim_end;
+use crate::payload::read::fence::{fence_len, fence_runs};
 use crate::payload::{FLAGGED, PayloadPatcher};
-use crate::properties::PropertyKey;
 
-/// The frontmatter fields a patch may set. Pattern: Value Object.
+/// The head fields a patch may set (the H1 title or the description lines). Pattern: Value Object.
 ///
 /// # Examples
 ///
@@ -27,7 +27,7 @@ pub enum FmField {
 }
 
 impl FmField {
-    /// The frontmatter key.
+    /// The wire field name.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Title => names::KEY_TITLE,
@@ -72,7 +72,7 @@ pub enum PatchError {
     Unsupported(crate::registry::ArtifactType),
 }
 
-/// Edits a note's bytes in place: a frontmatter field, a block's code, an index body. The bytes
+/// Edits a note's bytes in place: the title or description, a block's code, an index body. The bytes
 /// are located through the kind's `PayloadPatcher` (`kind.payload(layout)`).
 /// Pattern: Facade (over the payload patch role).
 ///
@@ -80,14 +80,17 @@ pub enum PatchError {
 ///
 /// ```
 /// use mda_core::{document::Patcher, document::FmField};
-/// let out = Patcher.field("---\ntitle: a\n---\n", "Snippets/a.md", FmField::Title, "b").unwrap();
-/// assert_eq!(out, "---\ntitle: b\n---\n");
+/// let out = Patcher.field("---\nMDArtifact_Type: Snippet\n---\n# a\n", "Snippets/a.md", FmField::Title, "b").unwrap();
+/// assert_eq!(out, "---\nMDArtifact_Type: Snippet\n---\n# b\n");
 /// ```
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Patcher;
 
 impl Patcher {
-    /// Set (or, with `""`, remove) one frontmatter field; `path` is vault-relative.
+    /// Set (or, with `""`, remove) the title or the description: body edits of the H1 line and
+    /// the description lines (D-55, D-76); `path` is vault-relative. Removing the title while a
+    /// description exists, a description without a title and a value the head cannot carry are
+    /// refused; the result is re-parsed and only the field may differ.
     pub fn field(
         &self,
         content: &str,
@@ -95,30 +98,67 @@ impl Patcher {
         field: FmField,
         value: &str,
     ) -> Result<String, PatchError> {
-        // Frontmatter bytes only, so a flagged body is safe (W7c; `patch_code` still refuses it).
         let bad = PatchError::Unrepresentable(field.as_str());
-        let range = body_range(content).ok_or(PatchError::Refused(Refusal::NoFrontmatter))?;
-        let v = single_line(value);
-        let eol = if content.starts_with("---\r\n") {
+        let mut want = DocumentParser::new().parse(content, path);
+        if !head::in_body(want.frontmatter.artifact_type) {
+            return Err(bad);
+        }
+        let at = frontmatter_end(content);
+        let body = content.get(at..).ok_or(bad.clone())?;
+        let h = Head::scan(body);
+        let eol = if content.contains("\r\n") {
             "\r\n"
         } else {
             "\n"
         };
-        let body = content.get(range.clone()).ok_or(bad.clone())?;
-        let mut want = DocumentParser::new().parse(content, path);
-        // An absent key is inserted in the file's own kind's order (W6, D-64).
-        let order = KindRegistry::of(want.frontmatter.artifact_type)
-            .props()
-            .rank();
-        let edited = edit_lines(body, field.as_str(), &v, eol, &order);
-        let out = splice(content, &range, &edited).ok_or(bad.clone())?;
-
-        // Guard: only the field may differ, in the frontmatter and nowhere else.
+        let (range, with) = match field {
+            FmField::Title => {
+                let ok = head::title_ok(value) && (!value.is_empty() || h.description.is_none());
+                if !ok {
+                    return Err(match value.is_empty() {
+                        true => PatchError::Unrepresentable(FmField::Description.as_str()),
+                        false => bad,
+                    });
+                }
+                let with = if value.is_empty() {
+                    String::new()
+                } else {
+                    format!("# {value}{eol}")
+                };
+                // The old line keeps its own terminator, so a last line without one stays so.
+                let end = if h.title.is_some() { h.title_end } else { 0 };
+                (at..at + end, with)
+            }
+            FmField::Description => {
+                if h.title.is_none() && !value.is_empty() {
+                    return Err(bad);
+                }
+                if !value.is_empty() && !head::description_ok(value) {
+                    return Err(bad);
+                }
+                let with = if value.is_empty() {
+                    String::new()
+                } else {
+                    format!("{}{eol}", value.split('\n').collect::<Vec<_>>().join(eol))
+                };
+                (at + h.title_end..at + h.end, with)
+            }
+        };
+        // A title line that ended the file without a terminator needs one before the description.
+        let prefix = if field == FmField::Description
+            && !value.is_empty()
+            && !body.get(..h.title_end).unwrap_or("").ends_with('\n')
+        {
+            eol
+        } else {
+            ""
+        };
+        let out = splice(content, &range, &format!("{prefix}{with}")).ok_or(bad.clone())?;
         let slot = match field {
             FmField::Title => &mut want.frontmatter.title,
             FmField::Description => &mut want.frontmatter.description,
         };
-        *slot = (!v.is_empty()).then_some(v);
+        *slot = (!value.is_empty()).then(|| value.to_owned());
         if DocumentParser::new().parse(&out, path) == want {
             Ok(out)
         } else {
@@ -161,7 +201,7 @@ impl Patcher {
         };
         let range = span?;
         let new_code = js_trim_end(code);
-        let out = splice(content, &range, &format!("{new_code}\n")).ok_or(bad.clone())?;
+        let out = splice_code(content, &range, new_code).ok_or(bad.clone())?;
 
         let after = DocumentParser::new().parse(&out, path);
         let ok = match index {
@@ -209,54 +249,22 @@ fn splice(content: &str, r: &Range<usize>, with: &str) -> Option<String> {
     ))
 }
 
-/// The text of a segment from `split_inclusive('\n')`, terminator removed.
-fn text_of(seg: &str) -> &str {
-    seg.trim_end_matches(['\n', '\r'])
-}
-
-/// The frontmatter `body` with `key` set to `v` (non-empty) or removed (empty), line by line so
-/// every other byte survives. The parser reads the LAST duplicate, so that one is replaced; an
-/// absent key goes before the first line `order` ranks after it.
-fn edit_lines(body: &str, key: &str, v: &str, eol: &str, order: &[&PropertyKey]) -> String {
-    let mut lines: Vec<String> = body.split_inclusive('\n').map(str::to_owned).collect();
-    let is_key = |l: &String| key_of(text_of(l)) == Some(key);
-    if v.is_empty() {
-        let last_hit = lines.last().is_some_and(is_key);
-        lines.retain(|l| !is_key(l));
-        let mut out = lines.concat();
-        if last_hit && out.ends_with('\n') {
-            // The closing dashes' own terminator follows the body: don't leave a blank line.
-            out.pop();
-            if out.ends_with('\r') {
-                out.pop();
-            }
-        }
-        return out;
+/// `content` with the fence code `r` replaced by `code`; the fence grows when `code` holds a run
+/// that would close it (D-80), so any code is written inside a fence that holds it.
+fn splice_code(content: &str, r: &Range<usize>, code: &str) -> Option<String> {
+    let (open, close) = fence_runs(content, r)?;
+    let want = fence_len(code);
+    if open.len() >= want {
+        return splice(content, r, &format!("{code}\n"));
     }
-    if let Some(i) = lines.iter().rposition(is_key) {
-        if let Some(l) = lines.get_mut(i) {
-            let term = l.get(text_of(l).len()..).unwrap_or("").to_owned();
-            *l = format!("{key}: {v}{term}");
-        }
-        return lines.concat();
-    }
-    let rank = |k: &str| order.iter().position(|o| o.disk == k);
-    let mine = rank(key);
-    let at = lines
-        .iter()
-        .position(|l| {
-            key_of(text_of(l)).and_then(rank) > mine && key_of(text_of(l)).and_then(rank).is_some()
-        })
-        .unwrap_or(lines.len());
-    if at == lines.len() {
-        if let Some(last) = lines.last_mut().filter(|l| !l.ends_with('\n')) {
-            last.push_str(eol);
-        }
-        lines.push(format!("{key}: {v}"));
-    } else {
-        lines.insert(at, format!("{key}: {v}{eol}"));
-    }
-    lines.concat()
+    let ticks = "`".repeat(want);
+    Some(format!(
+        "{}{ticks}{}{code}\n{}{ticks}{}",
+        content.get(..open.start)?,
+        content.get(open.end..r.start)?,
+        content.get(r.end..close.start)?,
+        content.get(close.end..)?
+    ))
 }
 
 /// Block patch guard: frontmatter, file-level vars and every other block unchanged; the target keeps

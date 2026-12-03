@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
-title: Evil
 AIAgentsIns_Target: ../x
 ---
+# Evil
 
 ```markdown
 You are a reviewer.

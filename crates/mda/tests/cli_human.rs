@@ -73,7 +73,7 @@ fn vault_text_never_reaches_stdout_with_escape() {
     };
     std::fs::write(
         d.join(name),
-        "---\ntitle: t\x1b[31m\n---\n\n```bash\nx\x1b[1m\n```\n",
+        "---\nMDArtifact_Type: Snippet\n---\n# t\x1b[31m\n\n```bash\nx\x1b[1m\n```\n",
     )
     .unwrap();
     let v = d.to_str().unwrap();

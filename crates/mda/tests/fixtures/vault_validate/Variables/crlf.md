@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
-title: Crlf
 ---
+# Crlf
 
 ```yaml VKs
 VK-a: x

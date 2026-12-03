@@ -38,6 +38,29 @@ path = "AIAgentsInstructions/reviewer.md"
 origin = "rust"
 
 [[cases]]
+id = "w7-h1-description"
+kind = "parse"
+input = "parse/w7-h1-description.md"
+expected = "parse/w7-h1-description.expected.json"
+path = "Snippets/T.md"
+origin = "rust"
+
+[[cases]]
+id = "w7-md-flags"
+kind = "parse"
+input = "parse/w7-md-flags.md"
+expected = "parse/w7-md-flags.expected.json"
+path = "AIAgentsInstructions/reviewer.md"
+origin = "rust"
+
+[[cases]]
+id = "w7-title-h1"
+kind = "serialize"
+input = "serialize/w7-title-h1.model.json"
+expected = "serialize/w7-title-h1.md"
+origin = "rust"
+
+[[cases]]
 id = "ft01-template-props"
 kind = "parse"
 input = "parse/ft01-template-props.md"
@@ -238,14 +261,6 @@ path = "AIPrompts/fs-a-second-start-flag-while-a-region-is-open-is-co.md"
 origin = "ts@b368c20"
 deviates_from_ts = "W7c: read reports the payload layout (spec §7.6)"
 
-[[cases]]
-id = "fs-a-tilde-fence-is-not-closed-by-a-backtick-fence"
-kind = "parse"
-input = "parse/fs-a-tilde-fence-is-not-closed-by-a-backtick-fence.md"
-expected = "parse/fs-a-tilde-fence-is-not-closed-by-a-backtick-fence.expected.json"
-path = "AIPrompts/fs-a-tilde-fence-is-not-closed-by-a-backtick-fence.md"
-origin = "ts@b368c20"
-deviates_from_ts = "W7c: read reports the payload layout (spec §7.6)"
 
 [[cases]]
 id = "fs-an-end-flag-inside-a-fenced-block-does-not-close"
@@ -355,14 +370,6 @@ path = "AIPrompts/fs-several-named-regions-are-returned-in-document-o.md"
 origin = "ts@b368c20"
 deviates_from_ts = "W7c: read reports the payload layout (spec §7.6)"
 
-[[cases]]
-id = "fs-surrounding-whitespace-inside-the-marker-is-tole"
-kind = "parse"
-input = "parse/fs-surrounding-whitespace-inside-the-marker-is-tole.md"
-expected = "parse/fs-surrounding-whitespace-inside-the-marker-is-tole.expected.json"
-path = "AIPrompts/fs-surrounding-whitespace-inside-the-marker-is-tole.md"
-origin = "ts@b368c20"
-deviates_from_ts = "W7c: read reports the payload layout (spec §7.6)"
 
 [[cases]]
 id = "fs-text-outside-the-flags-is-dropped-that-is-what-t"
@@ -770,6 +777,7 @@ input = "parse/q-fence-closes-mid-line.md"
 expected = "parse/q-fence-closes-mid-line.expected.json"
 path = "Snippets/q-fence-mid-line.md"
 origin = "ts@b368c20"
+deviates_from_ts = "W7 D-80: a closing fence is a whole line, a mid-line run never closes"
 
 [[cases]]
 id = "q-first-vks-in-block-is-file-level"
@@ -1099,20 +1107,6 @@ input = "serialize/varset-quotes.model.json"
 expected = "serialize/varset-quotes.md"
 origin = "ts@b368c20"
 deviates_from_ts = "vks YAML emission; W7d: defaults fence ```yaml VKs (TS reads ```vks)"
-
-[[cases]]
-id = "ser-newline-title"
-kind = "serialize"
-input = "serialize/ser-newline-title.model.json"
-expected = "serialize/ser-newline-title.md"
-origin = "ts@b368c20"
-
-[[cases]]
-id = "ser-crlf-title"
-kind = "serialize"
-input = "serialize/ser-crlf-title.model.json"
-expected = "serialize/ser-crlf-title.md"
-origin = "ts@b368c20"
 
 [[cases]]
 id = "ser-empty-default"
@@ -2246,3 +2240,65 @@ group = "hostile"
 input = "leetcode/hostile/lc-hostile-control-chars.md"
 expected = "leetcode/hostile/lc-hostile-control-chars.expected.json"
 origin = "ts@84c437d"
+
+[[cases]]
+id = "w7-title-blocks"
+kind = "serialize"
+input = "serialize/w7-title-blocks.model.json"
+expected = "serialize/w7-title-blocks.md"
+origin = "rust"
+
+[[cases]]
+id = "w7-flag-indented-is-text"
+kind = "parse"
+input = "parse/w7-flag-indented-is-text.md"
+expected = "parse/w7-flag-indented-is-text.expected.json"
+path = "AIPrompts/w7-flag-indented-is-text.md"
+origin = "rust"
+
+[[cases]]
+id = "w7-flag-lowercase-is-text"
+kind = "parse"
+input = "parse/w7-flag-lowercase-is-text.md"
+expected = "parse/w7-flag-lowercase-is-text.expected.json"
+path = "AIPrompts/w7-flag-lowercase-is-text.md"
+origin = "rust"
+
+[[cases]]
+id = "w7-tilde-is-text"
+kind = "parse"
+input = "parse/w7-tilde-is-text.md"
+expected = "parse/w7-tilde-is-text.expected.json"
+path = "AIPrompts/w7-tilde-is-text.md"
+origin = "rust"
+
+[[cases]]
+id = "w7-fence-longer-holds-backticks"
+kind = "parse"
+input = "parse/w7-fence-longer-holds-backticks.md"
+expected = "parse/w7-fence-longer-holds-backticks.expected.json"
+path = "Snippets/w7-fence-longer-holds-backticks.md"
+origin = "rust"
+
+[[cases]]
+id = "w7-fence-mid-line-run-never-closes"
+kind = "parse"
+input = "parse/w7-fence-mid-line-run-never-closes.md"
+expected = "parse/w7-fence-mid-line-run-never-closes.expected.json"
+path = "Snippets/w7-fence-mid-line-run-never-closes.md"
+origin = "rust"
+
+[[cases]]
+id = "w7-fence-grows"
+kind = "serialize"
+input = "serialize/w7-fence-grows.model.json"
+expected = "serialize/w7-fence-grows.md"
+origin = "rust"
+
+[[cases]]
+id = "w7-fence-lone-cr-is-not-a-line"
+kind = "parse"
+input = "parse/w7-fence-lone-cr-is-not-a-line.md"
+expected = "parse/w7-fence-lone-cr-is-not-a-line.expected.json"
+path = "Snippets/w7-fence-lone-cr-is-not-a-line.md"
+origin = "rust"

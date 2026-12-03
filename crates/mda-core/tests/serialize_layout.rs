@@ -30,15 +30,15 @@ fn refused(v: Value) -> (String, FieldReason) {
 
 const FLAGGED: &str = "---
 MDArtifact_Type: AIPrompt
-title: Code Review Request
 tags:
   - review
 ---
+# Code Review Request
 
 Notes to myself, outside the flags.
 Second line.
 
-%%oa:start%%
+%%MD:start%%
 ***
 Review `<VK-branch>` against <VK-base>.
 
@@ -48,7 +48,7 @@ git diff <VK-base>
 
 ## Not a heading here
 ***
-%%oa:end%%
+%%MD:end%%
 
 More notes, after.
 
@@ -80,22 +80,22 @@ fn read_reports_the_layout() {
 
 const MULTI: &str = "---
 MDArtifact_Type: AIPrompt
-title: Refactor
 ---
+# Refactor
 
 Intro notes.
 
-%%oa:start Scope%%
+%%MD:start Scope%%
 ***
 Map <VK-area>.
 ***
-%%oa:end%%
+%%MD:end%%
 
 Between the regions.
 
-%%oa:start Plan%%
+%%MD:start Plan%%
 Plan for <VK-area>.
-%%oa:end%%
+%%MD:end%%
 
 vars:
 ```yaml VKs
@@ -114,7 +114,7 @@ fn named_regions_and_notes_between_them_round_trip() {
 
 #[test]
 fn single_region_keeps_its_name_and_an_explicit_language() {
-    let src = "---\nMDArtifact_Type: AIAgentsInstructions\nAIAgentsIns_Target: run.py\n---\n\n%%oa:start Main%%\nprint(1)\n%%oa:end%%\n";
+    let src = "---\nMDArtifact_Type: AIAgentsInstructions\nAIAgentsIns_Target: run.py\n---\n\n%%MD:start Main%%\nprint(1)\n%%MD:end%%\n";
     assert_eq!(round_trip(src, "AIAgentsInstructions/a.md"), src);
 }
 
@@ -122,11 +122,11 @@ fn single_region_keeps_its_name_and_an_explicit_language() {
 fn hand_written_layout_converges_in_one_rewrite() {
     // Unterminated region, no blank lines, defaults fence before the region: one canonical rewrite,
     // after which the file is a fixed point and nothing the reader saw is gone.
-    let src = "---\nMDArtifact_Type: AIPrompt\n---\nnote\nvars:\n\n```yaml VKs\nVK-a: 1\n```\n%%oa:start%%\nhi <VK-a>";
+    let src = "---\nMDArtifact_Type: AIPrompt\n---\nnote\nvars:\n\n```yaml VKs\nVK-a: 1\n```\n%%MD:start%%\nhi <VK-a>";
     let once = round_trip(src, "AIPrompts/h.md");
     assert_eq!(
         once,
-        "---\nMDArtifact_Type: AIPrompt\n---\n\nnote\n\n%%oa:start%%\nhi <VK-a>\n%%oa:end%%\n\nvars:\n```yaml VKs\nVK-a: '1'\n```\n"
+        "---\nMDArtifact_Type: AIPrompt\n---\n\nnote\n\n%%MD:start%%\nhi <VK-a>\n%%MD:end%%\n\nvars:\n```yaml VKs\nVK-a: '1'\n```\n"
     );
     assert_eq!(round_trip(&once, "AIPrompts/h.md"), once);
 }
@@ -135,7 +135,6 @@ fn hand_written_layout_converges_in_one_rewrite() {
 fn index_body_and_paths_round_trip() {
     let src = "---
 MDArtifact_Type: AIAgentsInstructions
-title: Harness
 MDArtifact_Index: true
 paths:
   - agents
@@ -143,6 +142,7 @@ paths:
 tags:
   - ai-config
 ---
+# Harness
 
 Run me to scaffold every agent.
 
@@ -162,20 +162,20 @@ fn a_client_model_without_regions_gets_default_ones() {
     .unwrap();
     assert_eq!(
         DocumentWriter::new().write(&m, MAX).unwrap(),
-        "---\nMDArtifact_Type: AIPrompt\n---\n\n%%oa:start%%\n# Hi\n%%oa:end%%\n"
+        "---\nMDArtifact_Type: AIPrompt\n---\n\n%%MD:start%%\n# Hi\n%%MD:end%%\n"
     );
 }
 
 #[test]
 fn notes_holding_a_start_flag_are_refused() {
     let r = refused(json!({"artifactType":"AIPrompt","blocks":[{"code":"x"}],
-        "layout":{"payload":"flags","regions":[{"name":"","notes":"%%oa:start%%"}]}}));
+        "layout":{"payload":"flags","regions":[{"name":"","notes":"%%MD:start%%"}]}}));
     assert_eq!(r.1, FieldReason::RoundTrip);
 }
 
 #[test]
 fn payload_holding_an_end_flag_or_a_rule_line_is_refused() {
-    for code in ["a\n%%oa:end%%\nb", "a\n***\nb"] {
+    for code in ["a\n%%MD:end%%\nb", "a\n***\nb"] {
         let r = refused(json!({"artifactType":"AIPrompt","blocks":[{"code":code}],
             "layout":{"payload":"flags"}}));
         assert_eq!(

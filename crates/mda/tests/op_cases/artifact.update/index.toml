@@ -1,6 +1,6 @@
 # A 1.0 client (no `layout` / `paths` in its model) would drop what the file holds: still refused (W7c).
 vault = "vault"
-params = { path = "Templates/index.md", expectedHash = "b4a2c5beadeacec3cd40b1f93b552d15fa7122507f1d6e8b883fdae4bbba8689", model = { artifactType = "Template" } }
+params = { path = "Templates/index.md", expectedHash = "1010d6a1880e3f90c8b5a2a0b1993fabb1b6a0902bb36986188b90b7f77e4029", model = { artifactType = "Template" } }
 expect_error = "artifact.not_serializable"
 expect_error_params = { reason = "index" }
-expect_files = { "Templates/index.md" = "---\nMDArtifact_Type: Template\ntitle: Index\nMDArtifact_Index: true\npaths: [src/components, ../escape, src/components]\n---\n\n1. [[edit]]\n2. [Widget](sub/widget.md)\n3. [[edit#Usage|again]]\n4. ![[esc]]\n5. [[../x]]\n6. [[sub/snip]]\n7. [[sub/nested-index]]\n" }
+expect_files = { "Templates/index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\npaths: [src/components, ../escape, src/components]\n---\n# Index\n\n1. [[edit]]\n2. [Widget](sub/widget.md)\n3. [[edit#Usage|again]]\n4. ![[esc]]\n5. [[../x]]\n6. [[sub/snip]]\n7. [[sub/nested-index]]\n" }

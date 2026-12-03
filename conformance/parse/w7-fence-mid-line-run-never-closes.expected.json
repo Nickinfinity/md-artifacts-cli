@@ -1,0 +1,12 @@
+{
+  "blocks": [],
+  "code": "echo a ``` b",
+  "fileName": "w7-fence-mid-line-run-never-closes",
+  "filePath": "Snippets/w7-fence-mid-line-run-never-closes.md",
+  "frontmatter": {
+    "artifactType": "Snippet",
+    "language": "bash"
+  },
+  "relativePath": "w7-fence-mid-line-run-never-closes.md",
+  "vars": []
+}

@@ -1,11 +1,11 @@
 ---
 MDArtifact_Type: Snippet
-title: Quoted Default Snippet
-description: Tests verbatim default preservation with quoted strings.
 tags:
   - ui
   - state
 ---
+# Quoted Default Snippet
+Tests verbatim default preservation with quoted strings.
 
 ```javascript
 element.className = <VK-x>;

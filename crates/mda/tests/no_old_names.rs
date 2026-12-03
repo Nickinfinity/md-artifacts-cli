@@ -11,8 +11,14 @@
 //! (`extension`, `provider`, `model`, `version`, `env`, `target`, `index`, `language`) at a line
 //! start **inside frontmatter blocks** only (`---` to `---`, real or `\n`-escaped newlines), since
 //! `version:` / `index:` are ordinary text in fences and TOML; `title` / `description` (W7),
-//! `paths` (W10) and the LeetCode keys (W11) are not old yet. Exempt: this file and the PROTOCOL
-//! §7 changelog (history).
+//! `paths` (W10) and the LeetCode keys (W11) are not old yet. W7 adds `title:` and `description:`
+//! (the body holds them now: an H1 and plain lines) the same way; a path containing `leetcode` is
+//! exempt from that one (LeetCode keeps both keys until W11). W7 also bans the old flag spelling
+//! `%%oa:` everywhere (the flags are `%%MD:` now); `.rs` files are scanned comment-stripped (a
+//! `//` to the end of the line goes, so a doc comment may name the old spelling). `spec/**` and
+//! `AGENTS.md` are scanned for **every** frontmatter block, the fenced examples included (other
+//! `.md` files only for their leading block). Exempt: this file and the PROTOCOL §7 changelog
+//! (history).
 
 use std::path::{Path, PathBuf};
 
@@ -28,6 +34,27 @@ const OLD_W6_KEYS: [&str; 8] = [
     "index:",
     "language:",
 ];
+
+const OLD_W7_KEYS: [&str; 2] = ["title:", "description:"];
+const OLD_FLAG: &str = "%%oa:";
+
+/// `text` with every `//` comment (to the end of its line) blanked, newlines kept so line numbers
+/// hold. Naive on purpose: a `//` inside a string hides the rest of that line (a sound guard
+/// needs the hit to come first on its line).
+fn without_line_comments(text: &[u8]) -> Vec<u8> {
+    text.split(|&b| b == b'\n')
+        .map(|l| find(l, b"//").map_or(l, |c| l.get(..c).unwrap_or(l)))
+        .collect::<Vec<_>>()
+        .join(&b'\n')
+}
+
+/// Hits of the old flag spelling (raw substring).
+fn old_flags(text: &[u8]) -> Vec<usize> {
+    let k = OLD_FLAG.as_bytes();
+    (0..text.len().saturating_sub(k.len() - 1))
+        .filter(|&i| text.get(i..i + k.len()) == Some(k))
+        .collect()
+}
 
 fn word_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
@@ -94,11 +121,11 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
-/// The W6 old keys at a line start inside a frontmatter block.
-fn old_w6_keys(text: &[u8], blocks: &[(usize, usize)]) -> Vec<usize> {
+/// The old `keys` at a line start inside a frontmatter block.
+fn old_fm_keys(text: &[u8], blocks: &[(usize, usize)], keys: &[&str]) -> Vec<usize> {
     let mut hits = Vec::new();
     for &(s, e) in blocks {
-        for k in OLD_W6_KEYS {
+        for k in keys {
             let k = k.as_bytes();
             hits.extend((s..e.saturating_sub(k.len() - 1)).filter(|&i| {
                 text.get(i..i + k.len()) == Some(k)
@@ -149,9 +176,23 @@ fn scanner_matches_words_and_line_start_keys() {
 }
 
 #[test]
+fn old_flags_are_found_outside_comments_only() {
+    let src = b"let a = 1; // %%oa:start%%\nlet s = \"%%oa:end%%\";\n";
+    assert!(old_flags(src).len() == 2);
+    assert_eq!(old_flags(&without_line_comments(src)).len(), 1);
+}
+
+#[test]
 fn w6_keys_only_inside_frontmatter_blocks() {
     let src = b"x = \"---\\nindex: true\\nMDArtifact_Index: true\\n---\\n```\\nversion: 1\\n```\"\n---\nenv: a\n---\nmodel: b\n";
-    let hits = old_w6_keys(src, &fm_blocks(src));
+    let hits = old_fm_keys(src, &fm_blocks(src), &OLD_W6_KEYS);
+    assert_eq!(hits.len(), 2, "{hits:?}");
+}
+
+#[test]
+fn w7_keys_only_inside_frontmatter_blocks() {
+    let src = b"x = \"---\\ntitle: a\\nMDArtifact_Type: Snippet\\n---\\n# title: b\\n```\\ndescription: 1\\n```\"\n---\ndescription: d\n---\n";
+    let hits = old_fm_keys(src, &fm_blocks(src), &OLD_W7_KEYS);
     assert_eq!(hits.len(), 2, "{hits:?}");
 }
 
@@ -193,7 +234,13 @@ fn no_old_names_anywhere() {
         }
         let mut hits: Vec<usize> = OLD_TOKENS.iter().flat_map(|t| words(&text, t)).collect();
         hits.extend(old_keys(&text));
-        let blocks = if r.ends_with(".md") {
+        hits.extend(old_flags(&if r.ends_with(".rs") {
+            without_line_comments(&text)
+        } else {
+            text.clone()
+        }));
+        let every_block = r.starts_with("spec/") || r == "AGENTS.md";
+        let blocks = if r.ends_with(".md") && !every_block {
             fm_blocks(&text)
                 .into_iter()
                 .take(1)
@@ -202,7 +249,10 @@ fn no_old_names_anywhere() {
         } else {
             fm_blocks(&text)
         };
-        hits.extend(old_w6_keys(&text, &blocks));
+        hits.extend(old_fm_keys(&text, &blocks, &OLD_W6_KEYS));
+        if !r.to_lowercase().contains("leetcode") {
+            hits.extend(old_fm_keys(&text, &blocks, &OLD_W7_KEYS));
+        }
         report.extend(
             hits.into_iter()
                 .map(|at| format!("{r}:{}", line_of(&text, at))),

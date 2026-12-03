@@ -1,4 +1,5 @@
+# Code that carries a fence run is written inside a longer fence (D-80): one block, the given code, nothing else changed.
 vault = "vault"
-params = { path = "Templates/edit.md", expectedHash = "c754175883f0bee05a668f3cd5b2f7efb777e689f82e1eda7ea9bd636be7f787", edit = { field = "code", code = "a\n```\nb" } }
-expect_error = "artifact.unrepresentable"
-expect_files = { "Templates/edit.md" = "---\nMDArtifact_Type: Template\ntitle: Edit me\n---\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }
+params = { path = "Templates/edit.md", expectedHash = "f955e33fa11aeb5db0bd5050c2f12bc212ed66b78c99eb637f06a6d441728b7f", edit = { field = "code", code = "a\n```\nb" } }
+expect = { path = "Templates/edit.md", hash = "bd849bf8e59e7471ed96549ba6a49d4c3c79eb69cc45599ce4305d4bad817584" }
+expect_files = { "Templates/edit.md" = "---\nMDArtifact_Type: Template\n---\n# Edit me\n\n````ts\na\n```\nb\n````\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }

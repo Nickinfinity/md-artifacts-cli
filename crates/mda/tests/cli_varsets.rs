@@ -188,7 +188,7 @@ fn list_never_prints_raw_esc() {
     let v = vault("esc");
     std::fs::write(
         std::path::Path::new(&v).join("Variables/esc.md"),
-        "---\nMDArtifact_Type: Variables\ntitle: a\x1b[31mb\n---\n",
+        "---\nMDArtifact_Type: Variables\n---\n# a\x1b[31mb\n",
     )
     .unwrap();
     // The ESC survives parsing: the raw response carries it.

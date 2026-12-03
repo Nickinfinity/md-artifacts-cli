@@ -1,6 +1,6 @@
 vault = "vault_loc_a"
 workspace = "vault_loc_b"
 machine_config = "[types.Snippet]\nvault=\"$WORKSPACE\"\nroot=true"
-params = { path = "Snippets/Lib/s.md", expectedHash = "24154b87cc899967b04f4720cdba356983cfea879d88adff79417dd83ba6bff1", newPath = "Snippets/.obsidian/s.md" }
+params = { path = "Snippets/Lib/s.md", expectedHash = "c640e281147f54498c1ab2fe17e57e4f0e398b5cebf6201b76fe37c741a1255a", newPath = "Snippets/.obsidian/s.md" }
 expect_error = "artifact.bad_path"
-expect_workspace_files = { "Lib/s.md" = "---\nMDArtifact_Type: Snippet\ntitle: S\n---\n\n```bash\necho s\n```\n", ".obsidian/s.md" = false }
+expect_workspace_files = { "Lib/s.md" = "---\nMDArtifact_Type: Snippet\n---\n# S\n\n```bash\necho s\n```\n", ".obsidian/s.md" = false }

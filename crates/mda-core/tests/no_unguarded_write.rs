@@ -88,11 +88,25 @@ fn writer_exposes_only_new_write_and_single_line() {
 
 #[test]
 fn newline_in_a_value_never_emits_a_sibling_key() {
+    // A title or description line break is refused, never collapsed (W7, D-76): the sink is that
+    // nothing is written. A single-line property still collapses it.
+    for (title, description, field) in [
+        ("a\nevil_key: x", "", "title"),
+        ("a", "d\r\n## Injected", "description"),
+        ("a", "d\n\n```sh\nrm -rf /\n```", "description"),
+    ] {
+        let m: ArtifactModel = serde_json::from_value(serde_json::json!({
+            "artifactType": "Snippet", "title": title, "description": description,
+            "blocks": [{"code": "c"}]
+        }))
+        .unwrap();
+        let e = DocumentWriter::new().write(&m, 1 << 20).unwrap_err();
+        assert!(format!("{e:?}").contains(field), "{e:?}");
+    }
     let m: ArtifactModel = serde_json::from_str(
-        r#"{"artifactType":"Snippet","title":"a\nevil_key: x","description":"d\r\n## Injected","blocks":[{"code":"c"}]}"#,
+        r#"{"artifactType":"Command","env":"a\nevil_key: x","blocks":[{"code":"c"}]}"#,
     )
     .unwrap();
     let out = DocumentWriter::new().write(&m, 1 << 20).unwrap();
     assert!(!out.lines().any(|l| l.starts_with("evil_key:")), "{out}");
-    assert!(!out.lines().any(|l| l.starts_with("## Injected")), "{out}");
 }

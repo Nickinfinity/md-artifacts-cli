@@ -8,18 +8,35 @@ use mda_core::naming::{
     validate_stem,
 };
 
+/// `fm` split into the frontmatter lines and the note head (`# title` + description lines): the
+/// title and description live in the body (W7).
+fn split(fm: &str) -> (String, String) {
+    let (mut props, mut title, mut desc) = (vec![], String::new(), vec![]);
+    for l in fm.split('\n') {
+        match l.split_once(':') {
+            Some(("title", v)) => title = format!("# {}\n", v.trim()),
+            Some(("description", v)) => desc.push(v.trim().to_owned()),
+            _ => props.push(l),
+        }
+    }
+    let d: String = desc.iter().map(|l| format!("{l}\n")).collect();
+    (props.join("\n"), title + &d)
+}
+
 /// A synthesized Template at `Templates/<stem>.md`; `fm` = extra frontmatter lines.
 fn tpl(stem: &str, fm: &str) -> mda_core::model::ParsedArtifact {
+    let (props, head) = split(fm);
     DocumentParser::new().parse(
-        &format!("---\nMDArtifact_Type: Template\n{fm}\n---\n```code\nx\n```\n"),
+        &format!("---\nMDArtifact_Type: Template\n{props}\n---\n{head}```code\nx\n```\n"),
         &format!("Templates/{stem}.md"),
     )
 }
 
 fn agent(stem: &str, fm: &str) -> mda_core::model::ParsedArtifact {
+    let (props, head) = split(fm);
     DocumentParser::new().parse(
         &format!(
-            "---\nMDArtifact_Type: AIAgentsInstructions\n{fm}\n---\n%%oa:start%%\nx\n%%oa:end%%\n"
+            "---\nMDArtifact_Type: AIAgentsInstructions\n{props}\n---\n{head}%%MD:start%%\nx\n%%MD:end%%\n"
         ),
         &format!("AIAgentsInstructions/{stem}.md"),
     )
@@ -47,7 +64,7 @@ fn template_basics() {
         // The fence language names the extension (W6: no frontmatter `language`).
         name(
             &DocumentParser::new().parse(
-                "---\nMDArtifact_Type: Template\ntitle: script\n---\n```python\nx\n```\n",
+                "---\nMDArtifact_Type: Template\n---\n# script\n```python\nx\n```\n",
                 "Templates/f.md"
             ),
             None

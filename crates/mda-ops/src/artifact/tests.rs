@@ -42,7 +42,7 @@ fn leetcode_tree_hostile_size_pair() {
 fn tree_lists_the_seeded_store() {
     use mda_core::ports::FileWriter;
     let t = crate::services::memory::run("tree-seed", |cx, store| {
-        let md = "---\nMDArtifact_Type: Snippet\ntitle: Seeded\n---\n\n```ts\nx\n```\n";
+        let md = "---\nMDArtifact_Type: Snippet\n---\n# Seeded\n\n```ts\nx\n```\n";
         store
             .create_new("Snippets/a.md".as_ref(), md.as_bytes())
             .unwrap();

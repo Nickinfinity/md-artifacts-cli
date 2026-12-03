@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: Variables
-title: Ops
 tags: [api, ops]
 ---
+# Ops
 
 ```yaml VKs
 VK-user: ops-bot

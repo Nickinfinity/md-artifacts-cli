@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: rs-render-empty-inline
 ---
+# rs-render-empty-inline
 
 ```js
 [<VK-each:none:", ">x<VK-end:none>]

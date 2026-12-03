@@ -7,20 +7,19 @@ use mda_core::document::DocumentParser;
 use mda_core::model::{ParsedArtifact, ParsedVar};
 use mda_core::varset::{Query, Shape, Subset, file_text, filter_subsets, shape, subsets};
 
-const BLANK: &str = "---\nMDArtifact_Type: Variables\ntitle: Blank\n---\n";
-const FLAT: &str = "---\nMDArtifact_Type: Variables\ntitle: Flat\n---\n\n```yaml VKs\nVK-host: localhost\nVK-port: '3000'\n```\n";
-const SETS: &str = "---\nMDArtifact_Type: Variables\ntitle: Sets\ntags: [env, dev]\n---\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\n```\n";
+const BLANK: &str = "---\nMDArtifact_Type: Variables\n---\n# Blank\n";
+const FLAT: &str = "---\nMDArtifact_Type: Variables\n---\n# Flat\n\n```yaml VKs\nVK-host: localhost\nVK-port: '3000'\n```\n";
+const SETS: &str = "---\nMDArtifact_Type: Variables\ntags: [env, dev]\n---\n# Sets\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\n```\n";
 const ONE_SET: &str =
-    "---\nMDArtifact_Type: Variables\ntitle: One\n---\n\n## Only\n\n```yaml VKs\nVK-a: x\n```\n";
-const MIXED: &str = "---\nMDArtifact_Type: Variables\ntitle: Mixed\n---\n\n```yaml VKs\nVK-top: t\n```\n\n## A\n\n```yaml VKs\nVK-a: a\n```\n";
+    "---\nMDArtifact_Type: Variables\n---\n# One\n\n## Only\n\n```yaml VKs\nVK-a: x\n```\n";
+const MIXED: &str = "---\nMDArtifact_Type: Variables\n---\n# Mixed\n\n```yaml VKs\nVK-top: t\n```\n\n## A\n\n```yaml VKs\nVK-a: a\n```\n";
 const BAD: &str =
-    "---\nMDArtifact_Type: Variables\ntitle: Bad\n---\n\n```yaml VKs\nVK-a: x # note\n```\n";
+    "---\nMDArtifact_Type: Variables\n---\n# Bad\n\n```yaml VKs\nVK-a: x # note\n```\n";
 const FIRST_EMPTY: &str =
-    "---\nMDArtifact_Type: Variables\ntitle: F\n---\n\n## A\n\n## B\n\n```yaml VKs\nVK-b: 1\n```\n";
-const EMPTY_SET: &str =
-    "---\nMDArtifact_Type: Variables\ntitle: E\n---\n\n## X\n\n```yaml VKs\n```\n";
-const ENVS: &str = "---\nMDArtifact_Type: Variables\ntitle: Envs\ndescription: Deploy targets\n---\n\n## Stage\nStaging box.\n\n```yaml VKs\nVK-host: stage.example.com\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\nVK-db:\n  user: admin\n  zone: eu-west\n```\n";
-const LIST_OF_RECORDS: &str = "---\nMDArtifact_Type: Variables\ntitle: L\n---\n\n## S\n\n```yaml VKs\nVK-hosts:\n  - name: alpha\n    ip: 10.0.0.9\n```\n";
+    "---\nMDArtifact_Type: Variables\n---\n# F\n\n## A\n\n## B\n\n```yaml VKs\nVK-b: 1\n```\n";
+const EMPTY_SET: &str = "---\nMDArtifact_Type: Variables\n---\n# E\n\n## X\n\n```yaml VKs\n```\n";
+const ENVS: &str = "---\nMDArtifact_Type: Variables\n---\n# Envs\nDeploy targets\n\n## Stage\nStaging box.\n\n```yaml VKs\nVK-host: stage.example.com\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\nVK-db:\n  user: admin\n  zone: eu-west\n```\n";
+const LIST_OF_RECORDS: &str = "---\nMDArtifact_Type: Variables\n---\n# L\n\n## S\n\n```yaml VKs\nVK-hosts:\n  - name: alpha\n    ip: 10.0.0.9\n```\n";
 
 fn p(src: &str) -> ParsedArtifact {
     DocumentParser::new().parse(src, "Variables/x.md")

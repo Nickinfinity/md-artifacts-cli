@@ -1,9 +1,9 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
 ---
-%%oa:start%%
+%%MD:start%%
 Review <VK-repo> on <VK-branch>.
-%%oa:end%%
+%%MD:end%%
 
 vars:
 ```yaml VKs

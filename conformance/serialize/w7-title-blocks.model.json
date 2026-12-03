@@ -1,0 +1,9 @@
+{
+  "artifactType": "Snippet",
+  "title": "Two blocks",
+  "description": "first line\nsecond line",
+  "blocks": [
+    { "heading": "One", "description": "d1", "language": "sh", "code": "echo one", "vars": [] },
+    { "heading": "Two", "description": "", "language": "sh", "code": "echo two", "vars": [] }
+  ]
+}

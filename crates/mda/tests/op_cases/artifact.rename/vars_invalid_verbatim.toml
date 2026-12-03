@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "Snippets/bad-vars.md", expectedHash = "923acfdb807ed7b3d503c9a235aca6aba5a2513fa954606ba4a5cf9c0356f9ed", newPath = "Snippets/b.md" }
-expect = { path = "Snippets/b.md", hash = "923acfdb807ed7b3d503c9a235aca6aba5a2513fa954606ba4a5cf9c0356f9ed", warnings = [] }
+params = { path = "Snippets/bad-vars.md", expectedHash = "5fc0ce746623c0f8e129767a96777d19e4272309b450f22a243fe2f38bfc6eea", newPath = "Snippets/b.md" }
+expect = { path = "Snippets/b.md", hash = "5fc0ce746623c0f8e129767a96777d19e4272309b450f22a243fe2f38bfc6eea", warnings = [] }
 expect_files = { "Snippets/bad-vars.md" = false }

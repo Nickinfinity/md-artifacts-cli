@@ -45,14 +45,13 @@ impl FieldReason {
 ///
 /// ```
 /// use mda_core::error::Refusal;
-/// assert_eq!(Refusal::NoFrontmatter.as_str(), "no_frontmatter");
+/// assert_eq!(Refusal::NoFence.as_str(), "no_fence");
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
     Flagged,
     Index,
     Variables,
-    NoFrontmatter,
     NoFence,
 }
 
@@ -63,7 +62,6 @@ impl Refusal {
             Self::Flagged => "flagged",
             Self::Index => "index",
             Self::Variables => "variables",
-            Self::NoFrontmatter => "no_frontmatter",
             Self::NoFence => "no_fence",
         }
     }

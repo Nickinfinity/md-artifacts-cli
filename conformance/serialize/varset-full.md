@@ -1,11 +1,11 @@
 ---
 MDArtifact_Type: Variables
-title: Local Dev
-description: Dev machine settings
 tags:
   - api
   - dev
 ---
+# Local Dev
+Dev machine settings
 
 ```yaml VKs
 VK-host: localhost

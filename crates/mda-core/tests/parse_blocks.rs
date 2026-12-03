@@ -171,8 +171,8 @@ fn frontmatter_is_stripped_and_not_parsed_as_a_block() {
     let b = blocks(&j(&[
         "---",
         "type: snippet",
-        "title: Only One Block",
         "---",
+        "# Only One Block",
         "",
         "## First Block",
         "```bash",

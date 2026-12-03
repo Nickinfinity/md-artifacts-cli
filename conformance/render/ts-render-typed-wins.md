@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
-title: ts-render-typed-wins
 ---
+# ts-render-typed-wins
 
 ```text
 <VK-host>

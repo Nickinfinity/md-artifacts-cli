@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
-title: S
 ---
+# S
 
 ```
 deploy <VK-env>

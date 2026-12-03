@@ -4,8 +4,8 @@ params = { type = "Template", dir = "Templates/gen", paths = ["src/Café.ts"] }
 written = 2
 skipped = 0
 results = [
-  { relPath = "src/Café.ts", status = "written", path = "Templates/gen/src/café.md", hash = "a37b4382e72f7eb224c9f92603050729d70cd9f3bae200ed915821033e4ad6ce", warnings = [], containsEscape = false },
-  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "98e40f4013527054b155fadb14b8ed5430cf6960f6b32ffd08bd93a4cdaefa5d", warnings = [], containsEscape = false },
+  { relPath = "src/Café.ts", status = "written", path = "Templates/gen/src/café.md", hash = "f23134000c74f5bc5b3483c73f2d5929424641329cf6a5df0066d6fbff1826c5", warnings = [], containsEscape = false },
+  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "a0d389ece6da38a98951fd450983378d3bafe5ee236f82a64c0fc0c95b5b697d", warnings = [], containsEscape = false },
 ]
 [expect_files]
-"Templates/gen/src/café.md" = "---\nMDArtifact_Type: Template\ntitle: café\nTemplate_Extension: ts\n---\n\n```\n```\n"
+"Templates/gen/src/café.md" = "---\nMDArtifact_Type: Template\nTemplate_Extension: ts\n---\n# café\n\n```\n```\n"

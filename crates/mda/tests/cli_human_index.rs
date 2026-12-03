@@ -120,7 +120,7 @@ fn index_plan_escapes_esc_in_links() {
     copy_tree(std::path::Path::new(VAULT), &vault);
     std::fs::write(
         vault.join("Templates/escidx.md"),
-        "---\nMDArtifact_Type: Template\ntitle: E\nMDArtifact_Index: true\n---\n\n[[a\u{1b}b]]\n",
+        "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# E\n\n[[a\u{1b}b]]\n",
     )
     .unwrap();
     let v = vault.to_str().unwrap();

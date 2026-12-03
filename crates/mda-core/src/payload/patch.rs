@@ -7,6 +7,7 @@ use super::{
     FlaggedMarkdownPayload, IndexListPayload, MultiFencePayload, PayloadPatcher,
     SingleFencePayload, UnsupportedPayload, VariableSetsPayload,
 };
+use crate::document::head::Head;
 use crate::document::{CodeTarget, PatchError};
 use crate::error::Refusal;
 use crate::parse::fm_lines::frontmatter_end;
@@ -49,10 +50,13 @@ fn fence_body_span(content: &str, code: &str) -> Result<Range<usize>, PatchError
 // ponytail: needs the code text verbatim exactly once after the frontmatter; a mid-body
 // `vars:` line or a multi-line flagged CRLF region (normalised by the parser) is refused —
 // a span-tracking parser would lift this.
-/// The one span of `code` after the frontmatter.
+/// The one span of `code` after the frontmatter and the note head.
 fn match_body_span(content: &str, code: &str) -> Result<Range<usize>, PatchError> {
     let bad = PatchError::Unrepresentable("code");
-    let base = frontmatter_end(content);
+    // After the head too: the title and description lines are not payload (W7 format).
+    let start = frontmatter_end(content);
+    let head = Head::scan(content.get(start..).ok_or(bad.clone())?);
+    let base = start + head.end;
     let tail = content.get(base..).ok_or(bad.clone())?;
     let mut hits = tail.match_indices(code);
     let (i, _) = hits
@@ -141,9 +145,10 @@ mod tests {
     use super::*;
     use crate::payload::{FLAGGED, INDEX_LIST, MULTI_FENCE, SINGLE_FENCE, VARIABLE_SETS};
 
-    const A: &str = "---\ntitle: a\n---\n```js\nx\n```\n";
-    const B: &str = "---\ntitle: a\n---\n## One\n```js\nx\n```\n## Two\n```js\ny\n```\n";
-    const C: &str = "---\ntitle: a\n---\n[[a]]\n[[b]]\n";
+    const A: &str = "---\nMDArtifact_Type: Snippet\n---\n# a\n```js\nx\n```\n";
+    const B: &str =
+        "---\nMDArtifact_Type: Snippet\n---\n# a\n## One\n```js\nx\n```\n## Two\n```js\ny\n```\n";
+    const C: &str = "---\nMDArtifact_Type: Snippet\n---\n# a\n\n[[a]]\n[[b]]\n";
 
     fn blk(i: usize, h: &str) -> CodeTarget {
         CodeTarget::Block {
@@ -154,9 +159,9 @@ mod tests {
 
     #[test]
     fn code_spans_are_literals() {
-        assert_eq!(SINGLE_FENCE.code_span(A, &CodeTarget::Single), Ok(23..25));
-        assert_eq!(MULTI_FENCE.code_span(B, &blk(0, "One")), Ok(30..32));
-        assert_eq!(MULTI_FENCE.code_span(B, &blk(1, "Two")), Ok(49..51));
+        assert_eq!(SINGLE_FENCE.code_span(A, &CodeTarget::Single), Ok(43..45));
+        assert_eq!(MULTI_FENCE.code_span(B, &blk(0, "One")), Ok(50..52));
+        assert_eq!(MULTI_FENCE.code_span(B, &blk(1, "Two")), Ok(69..71));
         assert_eq!(
             MULTI_FENCE.code_span(B, &blk(1, "One")),
             Err(PatchError::BlockNotFound(Some(1)))
@@ -177,8 +182,8 @@ mod tests {
 
     #[test]
     fn body_spans_are_literals() {
-        assert_eq!(SINGLE_FENCE.body_span(A, "x"), Ok(23..24));
-        assert_eq!(INDEX_LIST.body_span(C, "[[a]]\n[[b]]"), Ok(17..28));
-        assert_eq!(FLAGGED.body_span(C, "[[a]]"), Ok(17..22));
+        assert_eq!(SINGLE_FENCE.body_span(A, "x"), Ok(43..44));
+        assert_eq!(INDEX_LIST.body_span(C, "[[a]]\n[[b]]"), Ok(38..49));
+        assert_eq!(FLAGGED.body_span(C, "[[a]]"), Ok(38..43));
     }
 }

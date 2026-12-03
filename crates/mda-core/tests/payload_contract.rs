@@ -6,8 +6,8 @@ use mda_core::document::DocumentMapper;
 use mda_core::document::DocumentParser;
 use mda_core::model::ArtifactModel;
 use mda_core::payload::{
-    FLAGGED, INDEX_LIST, MULTI_FENCE, PayloadFormat, SINGLE_FENCE, UNSUPPORTED, VARIABLE_SETS,
-    contract,
+    FLAGGED, INDEX_LIST, MARKDOWN_TEMPLATE, MULTI_FENCE, PayloadFormat, SINGLE_FENCE, UNSUPPORTED,
+    VARIABLE_SETS, contract,
 };
 
 fn model(note: &str) -> ArtifactModel {
@@ -23,7 +23,7 @@ fn suite(f: &dyn PayloadFormat, notes: &[&str]) {
 fn single_fence() {
     suite(
         &SINGLE_FENCE,
-        &["---\nMDArtifact_Type: Snippet\ntitle: t\n---\n\n```js\nx\n```\n"],
+        &["---\nMDArtifact_Type: Snippet\n---\n# t\n\n```js\nx\n```\n"],
     );
 }
 
@@ -32,7 +32,7 @@ fn multi_fence() {
     suite(
         &MULTI_FENCE,
         &[
-            "---\nMDArtifact_Type: AIAgentsInstructions\ntitle: m\n---\n\n## One\n\n```bash\necho one\n```\n\n## Two\n\n```bash\necho 2\n```\n",
+            "---\nMDArtifact_Type: AIAgentsInstructions\n---\n# m\n\n## One\n\n```bash\necho one\n```\n\n## Two\n\n```bash\necho 2\n```\n",
         ],
     );
 }
@@ -42,7 +42,18 @@ fn flagged() {
     suite(
         &FLAGGED,
         &[
-            "---\nMDArtifact_Type: AIPrompt\ntitle: x\n---\n\nScratch notes.\n\n%%oa:start%%\n# Prompt\n\nReview <VK-repo>.\n%%oa:end%%\n",
+            "---\nMDArtifact_Type: AIPrompt\n---\n# x\n\nScratch notes.\n\n%%MD:start%%\n# Prompt\n\nReview <VK-repo>.\n%%MD:end%%\n",
+        ],
+    );
+}
+
+#[test]
+fn markdown_template() {
+    suite(
+        &MARKDOWN_TEMPLATE,
+        &[
+            "---\nMDArtifact_Type: Template\nTemplate_Extension: ts\n---\n# t\n\n```ts\nx\n```\n",
+            "---\nMDArtifact_Type: Template\nTemplate_Extension: md\n---\n# t\n\n%%MD:start%%\nHello <VK-a>\n%%MD:end%%\n",
         ],
     );
 }
@@ -51,9 +62,7 @@ fn flagged() {
 fn index_list() {
     suite(
         &INDEX_LIST,
-        &[
-            "---\nMDArtifact_Type: Template\ntitle: i\nMDArtifact_Index: true\n---\n\n[[a]]\n[[b]]\n",
-        ],
+        &["---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# i\n\n[[a]]\n[[b]]\n"],
     );
 }
 
@@ -61,14 +70,12 @@ fn index_list() {
 fn variable_sets() {
     suite(
         &VARIABLE_SETS,
-        &[
-            "---\nMDArtifact_Type: Variables\ntitle: v\n---\n\n## Set\n\n```yaml VKs\nVK-a: x\n```\n",
-        ],
+        &["---\nMDArtifact_Type: Variables\n---\n# v\n\n## Set\n\n```yaml VKs\nVK-a: x\n```\n"],
     );
 }
 
 #[test]
 fn unsupported_refuses() {
-    let m = model("---\nMDArtifact_Type: Snippet\ntitle: t\n---\n\n```js\nx\n```\n");
+    let m = model("---\nMDArtifact_Type: Snippet\n---\n# t\n\n```js\nx\n```\n");
     contract::refuses(&UNSUPPORTED, &m, "```js\nx\n```\n");
 }

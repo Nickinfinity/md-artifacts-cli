@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/flat.md", "expectedHash" = "f956e411100be8a08a025168bd1b2b5bc423e700af2082c2867f3efa95c51d95", "subset" = { "index" = 0, "heading" = "" } }
-expect = { "path" = "Variables/flat.md", "hash" = "1cac00d8f5a1ac7ce1d200b70c0db6944e2b1ce57f9fc54d1c0e9f6a1bde4262" }
-expect_files = { "Variables/flat.md" = "---\nMDArtifact_Type: Variables\ntitle: Flat\n---\n" }
+params = { "path" = "Variables/flat.md", "expectedHash" = "268e72f499d05aa6e69dc4c881ffd3b4a18a49ebdfb1f67a18c88e2563588d8b", "subset" = { "index" = 0, "heading" = "" } }
+expect = { "path" = "Variables/flat.md", "hash" = "d327901ea1595e959d01eb01e42aa1d2f90aef33c75674c0a9afc50767c1a719" }
+expect_files = { "Variables/flat.md" = "---\nMDArtifact_Type: Variables\n---\n# Flat\n" }

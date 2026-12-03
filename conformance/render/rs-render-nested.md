@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: rs-render-nested
 ---
+# rs-render-nested
 
 ```js
 <VK-each:users>

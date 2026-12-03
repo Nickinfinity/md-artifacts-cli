@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: Variables
-title: Dev
 tags: [api]
 ---
+# Dev
 
 ```yaml VKs
 VK-host: localhost

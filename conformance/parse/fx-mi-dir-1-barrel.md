@@ -1,8 +1,8 @@
 ---
 MDArtifact_Type: Template
-title: Barrel
 Template_Extension: .ts
 ---
+# Barrel
 
 ```ts
 export * from './Button';

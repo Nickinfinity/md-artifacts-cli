@@ -1,7 +1,7 @@
 ---
 type: snippet
-title: Only One Block
 ---
+# Only One Block
 
 ## First Block
 ```bash

@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
-title: rs-render-block-nosep
 ---
+# rs-render-block-nosep
 
 ```js
 items:

@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/sets.md", "expectedHash" = "2a58f6f8c8bd21971818a0b8cee3900309d7867bf1bd0b71ad68f4cc64b8acc7", "subset" = { "index" = 1, "heading" = "Prod" }, "description" = "Live box." }
-expect = { "path" = "Variables/sets.md", "hash" = "9c9ffbf1cc4142653f82e588cc40b99cca9b7e11432383c4e84df02f4e54f1cf" }
-expect_files = { "Variables/sets.md" = "---\nMDArtifact_Type: Variables\ntitle: Sets\ntags:\n  - env\n  - dev\n---\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\n```\n\n## Prod\nLive box.\n\n```yaml VKs\nVK-host: example.com\n```\n" }
+params = { "path" = "Variables/sets.md", "expectedHash" = "b51f5326ec0c9762df3b74dd4f1375dcfefd888d8ed418aed5eb0576531b7a91", "subset" = { "index" = 1, "heading" = "Prod" }, "description" = "Live box." }
+expect = { "path" = "Variables/sets.md", "hash" = "92bba484eb0e29b0cd5554aff5f548db12152e4ecd75b75b81a4a983c0041f08" }
+expect_files = { "Variables/sets.md" = "---\nMDArtifact_Type: Variables\ntags:\n  - env\n  - dev\n---\n# Sets\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\n```\n\n## Prod\nLive box.\n\n```yaml VKs\nVK-host: example.com\n```\n" }

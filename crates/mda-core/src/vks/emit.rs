@@ -22,7 +22,7 @@ enum Form {
 
 /// §9.5, first rule that applies. `item`: a list item, where a block scalar does not exist.
 fn form(s: &str, item: bool) -> Result<Form, EmitReason> {
-    if s.contains("```") {
+    if crate::payload::read::fence::fence_len(s) > 3 {
         return Err(EmitReason::Backticks);
     }
     if s.ends_with("\n\n") {

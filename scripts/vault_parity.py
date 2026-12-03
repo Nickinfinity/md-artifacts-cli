@@ -216,6 +216,8 @@ def scenario(leg, sources, types, ws):
 def fixpoint(leg, src, copy):
     again = copy.replace(f"/{PARITY}/", f"/{PARITY}-again/", 1)
     p = leg.op(f"{src} | read copy", "artifact.read", {"path": copy})
+    if "error" in p:
+        return [("fixpoint: read(copy) refused", src, json.dumps(p["error"]))]
     r = leg.op(f"{src} | create again", "artifact.create", {"path": again, "model": to_model(p)})
     a, b = (leg.root / "vault" / x for x in (copy, again))
     if "error" in r or a.read_bytes() != b.read_bytes():
