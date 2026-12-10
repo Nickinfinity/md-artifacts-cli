@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
 ---
-# Mixed
+# mixed
 
 ```yaml VKs
 VK-top: t

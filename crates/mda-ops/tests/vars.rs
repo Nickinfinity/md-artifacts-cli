@@ -11,7 +11,7 @@ use mda_ops::vars::*;
 use mda_ops::{OpError, Root, testing::Fixture};
 
 const FLAT: &str =
-    "---\nMDArtifact_Type: Variables\n---\n# Flat\n\n```yaml VKs\nVK-host: localhost\n```\n";
+    "---\nMDArtifact_Type: Variables\n---\n# f\n\n```yaml VKs\nVK-host: localhost\n```\n";
 
 struct V {
     dir: PathBuf,
@@ -183,7 +183,7 @@ fn bom_and_crlf_are_normalised() {
 fn invalid_utf8_becomes_replacement_char() {
     // Pin (#35): lossy decode, the edit still lands.
     let v = vault("lossy");
-    let mut b = b"---\nMDArtifact_Type: Variables\n---\n# A".to_vec();
+    let mut b = b"---\nMDArtifact_Type: Variables\n---\n# f\nA".to_vec();
     b.push(0xFF);
     b.extend_from_slice(b"B\n\n```yaml VKs\nVK-host: l\n```\n");
     v.put("Variables/f.md", &b);
@@ -192,7 +192,7 @@ fn invalid_utf8_becomes_replacement_char() {
     assert!(
         String::from_utf8(v.get("Variables/f.md"))
             .unwrap()
-            .contains("# A\u{FFFD}B")
+            .contains("A\u{FFFD}B")
     );
 }
 
@@ -200,7 +200,7 @@ fn invalid_utf8_becomes_replacement_char() {
 fn unknown_frontmatter_keys_are_dropped() {
     // Pin (X-2 ceiling): the model has no slot for them.
     let v = vault("alias");
-    let t = FLAT.replace("title: Flat\n", "title: Flat\naliases: [x]\n");
+    let t = FLAT.replacen("Variables\n", "Variables\naliases: [x]\n", 1);
     v.put("Variables/f.md", t.as_bytes());
     v.set("Variables/f.md", v.hash("Variables/f.md"), "x")
         .unwrap();
@@ -251,7 +251,7 @@ fn new_file_then_var_then_subset_then_set_agree_with_read() {
     let v = vault("cross");
     let svc: NewFileRequest = serde_json::from_value(serde_json::json!({"title": "Svc"})).unwrap();
     let r = v.ctx.with(|cx| file_new(cx, svc)).unwrap();
-    assert_eq!(r.path, "Variables/svc.md");
+    assert_eq!(r.path, "Variables/Svc.md");
     assert_eq!(r.hash, v.hash(&r.path));
     let add: VarAddRequest = serde_json::from_value(serde_json::json!(
         {"path": r.path, "expectedHash": r.hash, "name": "VK-a", "value": "1"}))

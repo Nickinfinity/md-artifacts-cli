@@ -1,4 +1,4 @@
 vault = "vault"
 params = { title = "E" }
-expect = { path = "Variables/e.md", hash = "dca980483de1452c5b7b62b2e5e5d73c4c2bd36aa6903f9dfceb3b92b50fd01e" }
-expect_files = { "Variables/e.md" = "---\nMDArtifact_Type: Variables\n---\n# E\n" }
+expect = { path = "Variables/E.md", hash = "dca980483de1452c5b7b62b2e5e5d73c4c2bd36aa6903f9dfceb3b92b50fd01e" }
+expect_files = { "Variables/E.md" = "---\nMDArtifact_Type: Variables\n---\n# E\n" }

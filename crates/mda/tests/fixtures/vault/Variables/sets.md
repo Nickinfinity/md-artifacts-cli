@@ -2,7 +2,7 @@
 MDArtifact_Type: Variables
 tags: [env, dev]
 ---
-# Sets
+# sets
 
 ## Dev
 Dev machine.

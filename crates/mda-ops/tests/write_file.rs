@@ -176,7 +176,7 @@ fn stale_hash_conflicts_and_leaves_no_temp() {
 fn artifact_create_over_existing_carries_actual_too() {
     let e = env("createactual");
     let req: CreateRequest = serde_json::from_value(json!({"path": "Templates/component.md",
-        "model": {"artifactType": "Template", "title": "x", "blocks": [{"code": "y"}]}}))
+        "model": {"artifactType": "Template", "title": "component", "blocks": [{"code": "y"}]}}))
     .unwrap();
     let err = e.ctx.with(|cx| create(cx, req)).unwrap_err();
     assert_eq!(err.code, "file.exists");

@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
 ---
-# Ctrl
+# ctrl
 
 ```yaml VKs
 VK-a: ab

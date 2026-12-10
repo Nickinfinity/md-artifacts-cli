@@ -1,0 +1,6 @@
+# F8.0 🔒 the outgoing H1 must be the file stem: refused before any I/O, nothing written.
+vault = "vault"
+params = { path = "Snippets/a.md", model = { artifactType = "Snippet", title = "b", blocks = [{ code = "a" }] } }
+expect_error = "artifact.title_mismatch"
+expect_error_params = { h1 = "b", stem = "a" }
+expect_files = { "Snippets/a.md" = false }

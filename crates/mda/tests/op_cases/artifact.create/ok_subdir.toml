@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "Templates/sub/deep.md", model = { artifactType = "Template", title = "Deep", blocks = [{ code = "echo hi" }] } }
-expect = { path = "Templates/sub/deep.md", hash = "c396ad16b5fc4abc78dbc0527b2ab9200d9b6dee70dc5a41749b98ada1e7952e" }
-expect_files = { "Templates/sub/deep.md" = "---\nMDArtifact_Type: Template\n---\n# Deep\n\n```\necho hi\n```\n" }
+params = { path = "Templates/sub/deep.md", model = { artifactType = "Template", title = "deep", blocks = [{ code = "echo hi" }] } }
+expect = { path = "Templates/sub/deep.md", hash = "6b135f6d7bd4ab1e644852fc6d256aa9a178a9132938c826989f6956828dba43" }
+expect_files = { "Templates/sub/deep.md" = "---\nMDArtifact_Type: Template\n---\n# deep\n\n```\necho hi\n```\n" }

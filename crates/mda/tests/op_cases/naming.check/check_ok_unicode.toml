@@ -1,2 +1,2 @@
-params = { type = "Snippet", fileName = "Café notes" }
-expect = { fileName = "Café notes", ok = true }
+params = { type = "Snippet", fileName = "Café_notes" }
+expect = { fileName = "Café_notes", ok = true }

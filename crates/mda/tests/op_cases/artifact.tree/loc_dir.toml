@@ -6,4 +6,4 @@ dirs = []
 [[expect.files]]
 path = "Snippets/s.md"
 name = "s"
-title = "S"
+title = "s"

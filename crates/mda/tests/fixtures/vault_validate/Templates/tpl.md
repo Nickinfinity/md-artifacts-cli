@@ -2,7 +2,7 @@
 MDArtifact_Type: Template
 Template_Extension: txt
 ---
-# Tpl
+# tpl
 
 ```text
 body

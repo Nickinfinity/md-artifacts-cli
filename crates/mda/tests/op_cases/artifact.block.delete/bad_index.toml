@@ -1,0 +1,6 @@
+# F8.7: an index past the last block is a bad request; nothing moves.
+vault = "vault_blocks"
+params = { path = "Snippets/duo.md", expectedHash = "4c7cd25bab39058d8aedca1adc9581efea61a3e9156954311c9567f53a030a2d", index = 5 }
+expect_error = "op.bad_request"
+expect_error_params = { reason = "block_index" }
+expect_files = { "Snippets/duo.md" = "---\nMDArtifact_Type: Snippet\n---\n# duo\n\n## First\nfirst desc\n\n```sh\necho 1\n```\n\n## Second\n\n```sh\necho 2\n```\n" }

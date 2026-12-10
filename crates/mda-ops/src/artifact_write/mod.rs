@@ -155,18 +155,21 @@ impl crate::command::OpRun for DeleteRequest {
     }
 }
 
-/// A successful create/update/patch: the path and the hash of the bytes written.
+/// A successful create/update/patch: the path (the new one after a title patch renamed the note)
+/// and the hash of the bytes written, plus the warnings of a rename (omitted when empty).
 ///
 /// # Examples
 ///
 /// ```
-/// let r = mda_ops::artifact_write::WriteResponse { path: "Templates/a.md".into(), hash: "h".into() };
+/// let r = mda_ops::artifact_write::WriteResponse { path: "Templates/a.md".into(), hash: "h".into(), warnings: vec![] };
 /// assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"path":"Templates/a.md","hash":"h"}"#);
 /// ```
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub struct WriteResponse {
     pub path: String,
     pub hash: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<crate::OpError>,
 }
 
 /// A successful delete.
@@ -182,14 +185,18 @@ pub struct DeleteResponse {
     pub path: String,
 }
 
+mod block;
 mod create;
 mod delete;
 mod map;
+mod repair;
 mod update;
 
+pub use block::{BlockAddRequest, BlockDeleteRequest, block_add, block_delete};
 pub use create::create;
 pub use delete::delete;
 pub(crate) use map::{map_patch, map_serialize, max_bytes, not_serializable, too_large, written};
+pub use repair::{RepairTitleRequest, repair_title};
 pub use update::{patch, update};
 
 #[cfg(test)]

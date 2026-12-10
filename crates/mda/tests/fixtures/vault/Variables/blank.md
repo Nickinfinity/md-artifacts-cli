@@ -1,4 +1,4 @@
 ---
 MDArtifact_Type: Variables
 ---
-# Blank
+# blank

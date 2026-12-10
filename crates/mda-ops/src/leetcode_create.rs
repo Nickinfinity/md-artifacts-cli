@@ -12,6 +12,7 @@ use mda_core::naming::rules::STEM_RULES;
 use crate::artifact::{bad_path, check_dirs, leetcode_path, locate, mid_dirs, segments};
 use crate::artifact_write::{WriteResponse, too_large, written};
 use crate::location::Resolved;
+use crate::services::artifact::CaseCollisionRule;
 use crate::write_file::exists_actual;
 use crate::{OpError, error};
 
@@ -105,9 +106,9 @@ pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResp
     let text = skeleton(&req.into());
     too_large(&path, text.len())?;
     let rel = Path::new(&r.rel);
-    cx.services
-        .stores
-        .store(&r.place.root)
+    let store = cx.services.stores.store(&r.place.root);
+    CaseCollisionRule.judge_at(&*store, &r.rel, &path, None)?;
+    store
         .create_new(rel, text.as_bytes())
         .map_err(|e| exists_actual(cx, &r.place.root, rel, &path, e))?;
     Ok(written(path, &text))

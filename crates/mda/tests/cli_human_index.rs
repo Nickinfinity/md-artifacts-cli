@@ -54,8 +54,8 @@ fn index_run_prints_wrote_and_skipped() {
     );
     assert_eq!(out.status.code(), Some(0), "{:?}", out.stderr);
     let text = String::from_utf8(out.stdout).unwrap();
-    assert!(text.contains("wrote Edit me.ts  "), "{text}");
-    assert!(text.contains("wrote sub/Widget.ts  "), "{text}");
+    assert!(text.contains("wrote edit.ts  "), "{text}");
+    assert!(text.contains("wrote sub/widget.ts  "), "{text}");
     assert!(
         text.ends_with("2 written, 0 skipped") || text.trim_end().ends_with("2 written, 0 skipped"),
         "{text}"

@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
 ---
-# Notes
+# notes
 
 ```sh
 echo hi

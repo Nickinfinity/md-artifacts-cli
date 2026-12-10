@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 use mda_core::document::DocumentParser;
 use mda_core::leetcode::{self, Discriminator, discriminator, frontmatter_rules};
+use mda_core::naming::rules::STEM_RULES;
+use mda_core::naming::stem::StemTitle;
 use mda_core::parse::decode;
 use mda_core::registry::{ArtifactType, Format};
 use mda_core::variables::{EditError, model_of};
@@ -12,6 +14,7 @@ use mda_core::variables::{EditError, model_of};
 use crate::OpError;
 use crate::artifact::artifact_path;
 use crate::error::{LEETCODE_NOT_EXERCISE, VARS_MIXED_FILE};
+use crate::services::artifact::TitleCheck;
 
 /// Most issues returned; counts stay exact past it.
 pub const MAX_ISSUES: usize = 10_000;
@@ -195,6 +198,16 @@ fn issues_of(path: &str, bytes: &[u8]) -> Vec<Issue> {
     {
         v.push(warn(path, VARS_MIXED_FILE, "", ""));
     }
+    // D-99: reads never check the stem rule; validate reports it, and the H1 against the stem.
+    let stem = StemTitle::parse(path);
+    let mut names = Vec::new();
+    names.extend(TitleCheck::warning(path, p.frontmatter.title.as_deref()));
+    names.extend(STEM_RULES.judge(stem.as_str()).err().map(OpError::from));
+    v.extend(
+        names
+            .into_iter()
+            .map(|e| issue(path, e.code, e.params, Severity::Warning)),
+    );
     v
 }
 

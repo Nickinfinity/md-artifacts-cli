@@ -1,0 +1,5 @@
+vault = "vault"
+params = { type = "Template", dir = "Templates/_x", paths = ["a.ts"] }
+expect_error = "naming.edge_underscore"
+expect_error_params = { segment = "_x" }
+expect_files = { "Templates/_x" = false, "Templates/_x/a.md" = false }

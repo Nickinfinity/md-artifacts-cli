@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
 ---
-# Edit me
+# edit
 
 ```ts
 export const <VK-name> = 1;

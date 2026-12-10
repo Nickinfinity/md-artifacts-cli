@@ -9,7 +9,7 @@ mod title;
 mod vars;
 
 pub use artifact::{PatchField, PatchTarget, SetTags, UpdateDocument};
-pub use blocks::{AddBlock, DeleteBlock};
+pub use blocks::{AddBlock, DeleteBlock, holds_blocks};
 pub use title::RepairTitle;
 pub use vars::{
     AddSubset, AddVar, DeleteSubset, DeleteVar, DescribeSubset, RenameSubset, RenameVar, SetVar,
@@ -50,6 +50,10 @@ pub enum EditError {
     Patch(PatchError),
     /// The edit does not apply to a note of this type.
     WrongType(ArtifactType),
+    /// A block edit on a kind that holds one block (or on a Variables file).
+    NotMultiBlock(ArtifactType),
+    /// A block edit that makes no sense (`reason`: `block_index`, `last_block`).
+    BadBlock(&'static str),
     /// The note outgrew the byte bound (`size`) while editing.
     TooLarge { size: usize },
 }

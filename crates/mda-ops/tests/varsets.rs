@@ -207,7 +207,7 @@ fn save_list_match_apply_render_agree() {
         {"title": "Api Local", "values": {"VK-host": "h", "VK-path": "p"}, "tags": ["api"]}))
     .unwrap();
     let w = ctx.with(|cx| save(cx, req)).unwrap();
-    assert_eq!(w.path, "Variables/api-local.md");
+    assert_eq!(w.path, "Variables/Api_Local.md");
     assert_eq!(
         w.hash,
         ctx.with(|cx| read(

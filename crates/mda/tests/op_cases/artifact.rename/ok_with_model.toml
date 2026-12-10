@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "Snippets/hello.md", expectedHash = "00198fc3cdefcd56f98520f49628bfc9ee9500045ae0c5bf9b0045a432852523", newPath = "Snippets/renamed.md", model = { artifactType = "Snippet", title = "Renamed", blocks = [{ code = "echo hi" }] } }
-expect = { path = "Snippets/renamed.md", hash = "1f3c844f62cc400b07c3a0f325b04578c020fbdd0e9fb0ffff46a806f1311581", warnings = [] }
-expect_files = { "Snippets/hello.md" = false, "Snippets/renamed.md" = "---\nMDArtifact_Type: Snippet\n---\n# Renamed\n\n```\necho hi\n```\n" }
+params = { path = "Snippets/hello.md", expectedHash = "1c53d97d3cc4414fa544b128426d13a97ff73b768ff49093815f3b84a2d1a9d3", newPath = "Snippets/renamed.md", model = { artifactType = "Snippet", title = "renamed", blocks = [{ code = "echo hi" }] } }
+expect = { path = "Snippets/renamed.md", hash = "67c0e6c58f797ce4a98917456bb6cf0edf93eab2a6e909f5f2307bf1f186564e", warnings = [] }
+expect_files = { "Snippets/hello.md" = false, "Snippets/renamed.md" = "---\nMDArtifact_Type: Snippet\n---\n# renamed\n\n```\necho hi\n```\n" }

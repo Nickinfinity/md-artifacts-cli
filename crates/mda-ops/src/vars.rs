@@ -286,7 +286,7 @@ mod tests {
             let req: NewFileRequest =
                 serde_json::from_value(serde_json::json!({"title": "Dev"})).unwrap();
             let got = file_new(cx, req).unwrap();
-            let bytes = store.read(Path::new("Variables/dev.md"), 1 << 20).unwrap();
+            let bytes = store.read(Path::new("Variables/Dev.md"), 1 << 20).unwrap();
             assert_eq!(got.hash, mda_core::hash::ContentHash::of(&bytes).as_str());
         });
     }

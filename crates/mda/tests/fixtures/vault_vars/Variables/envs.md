@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
 ---
-# Envs
+# envs
 Deploy targets
 
 ## Stage

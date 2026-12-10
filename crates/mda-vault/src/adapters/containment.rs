@@ -5,8 +5,7 @@
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use mda_core::naming::NameError;
-use mda_core::naming::rules::SEGMENT_RULES;
+use mda_core::naming::rules::{EdgeDotRule, EdgeSpaceRule, NameRule, ReservedRule};
 
 use crate::contain::MAX_PATH_BYTES;
 use crate::{Root, VaultError};
@@ -109,18 +108,21 @@ impl Containment {
             .split('\\')
             .filter(|g| !g.is_empty())
             .skip(skip)
-            .any(|g| {
-                matches!(
-                    SEGMENT_RULES.judge(g),
-                    Err(NameError::EdgeDot | NameError::EdgeSpace | NameError::Reserved)
-                )
-            });
+            .any(changes_meaning_when_stripped);
         if unsafe_to_strip {
             p.to_path_buf()
         } else {
             PathBuf::from(plain)
         }
     }
+}
+
+/// Whether Win32 would rewrite this component once the verbatim prefix is gone. Each rule is asked
+/// directly: the chain's first error would hide `reserved` behind an earlier rule (`CON .txt`).
+fn changes_meaning_when_stripped(g: &str) -> bool {
+    EdgeDotRule { leading: false }.judge(g).is_err()
+        || EdgeSpaceRule { unicode: true }.judge(g).is_err()
+        || ReservedRule.judge(g).is_err()
 }
 
 /// Map an I/O failure on `path` to the vault error shape.
@@ -150,6 +152,14 @@ mod plain_tests {
         assert_eq!(f("/x"), PathBuf::from("/x"));
         assert_eq!(f(r"\\?\Volume{1}\x"), PathBuf::from(r"\\?\Volume{1}\x"));
         assert_eq!(f(r"\\?\C:\"), PathBuf::from(r"C:\"));
+    }
+
+    #[test]
+    fn keeps_prefix_for_a_device_name_behind_a_space() {
+        // `CON .txt` is `illegal_char` first in the chain; it must still count as reserved.
+        for kept in [r"\\?\C:\v\CON .txt\x.md", r"\\?\C:\v\nul .md"] {
+            assert_eq!(Containment::plain(Path::new(kept)), PathBuf::from(kept));
+        }
     }
 
     #[test]

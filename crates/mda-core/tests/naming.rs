@@ -4,9 +4,7 @@
 mod common;
 use mda_core::document::DocumentParser;
 use mda_core::naming::{
-    NameError as E, NameField as F, check_injection, default_stem,
-    policy::output_name,
-    rules::{OUTPUT_RULES, STEM_RULES},
+    NameError as E, NameField as F, check_injection, policy::output_name, rules::OUTPUT_RULES,
 };
 
 /// `fm` split into the frontmatter lines and the note head (`# title` + description lines): the
@@ -313,11 +311,6 @@ fn slugify_cases() {
         assert!(
             !s.contains("--") && !s.starts_with('-') && !s.ends_with('-'),
             "{x:?} {s:?}"
-        );
-        let v = STEM_RULES.judge(&default_stem(&x));
-        assert!(
-            !matches!(v, Err(E::NotNfc | E::TooLong | E::ControlChar)),
-            "{x:?} {v:?}"
         );
     }
 }

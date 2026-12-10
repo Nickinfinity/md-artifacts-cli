@@ -176,6 +176,7 @@ pub fn record_outcome(
         return Ok(WriteResponse {
             path: r.virt,
             hash: ContentHash::of(&bytes).as_str().to_owned(),
+            warnings: vec![],
         });
     }
     let mut out = text;

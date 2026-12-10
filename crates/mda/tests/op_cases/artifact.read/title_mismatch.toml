@@ -1,0 +1,17 @@
+# F8.0 a note whose H1 is not its stem still reads, with a warning.
+vault = "vault_titles"
+params = { path = "Snippets/Shout.md" }
+[expect]
+filePath = "Snippets/Shout.md"
+fileName = "Shout"
+relativePath = "Shout.md"
+code = "echo hi"
+vars = []
+blocks = []
+hash = "5db7041c8f3decdb2212f742b39e43a3668819c9a3276df275a16bcb0c5f9173"
+warnings = [{ code = "artifact.title_mismatch", params = { h1 = "shout", stem = "Shout" } }]
+[expect.frontmatter]
+artifactType = "Snippet"
+title = "shout"
+description = "Wrong case title"
+language = "sh"

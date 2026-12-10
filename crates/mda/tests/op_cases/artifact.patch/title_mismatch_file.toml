@@ -1,0 +1,6 @@
+# 🔒 F8.3 a surgical edit of a note whose H1 is not the stem is refused (title re-parsed from the patched bytes), the file kept.
+vault = "vault_titles"
+params = { path = "Snippets/Shout.md", expectedHash = "5db7041c8f3decdb2212f742b39e43a3668819c9a3276df275a16bcb0c5f9173", edit = { field = "description", value = "New text" } }
+expect_error = "artifact.title_mismatch"
+expect_error_params = { h1 = "shout", stem = "Shout" }
+expect_files = { "Snippets/Shout.md" = "---\nMDArtifact_Type: Snippet\n---\n# shout\nWrong case title\n\n```sh\necho hi\n```\n" }

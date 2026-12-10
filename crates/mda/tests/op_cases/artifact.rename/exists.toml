@@ -1,5 +1,5 @@
 vault = "vault"
-params = { path = "Snippets/hello.md", expectedHash = "00198fc3cdefcd56f98520f49628bfc9ee9500045ae0c5bf9b0045a432852523", newPath = "Snippets/sub/nested.md" }
+params = { path = "Snippets/hello.md", expectedHash = "1c53d97d3cc4414fa544b128426d13a97ff73b768ff49093815f3b84a2d1a9d3", newPath = "Snippets/sub/nested.md" }
 expect_error = "file.exists"
-expect_error_params = { path = "Snippets/sub/nested.md", actual = "306b3c1c1b135fbdff49cedddf6a51f71cce89befd9637695c88e671ca648036" }
-expect_files = { "Snippets/hello.md" = "---\nMDArtifact_Type: Snippet\ntags: [fixture]\n---\n# Hello\nFixture snippet\n\n```bash\necho <VK-greeting> <VK-name>\n```\n\nvars:\n```yaml VKs\nVK-greeting: marker-7f3a\n```\n" }
+expect_error_params = { path = "Snippets/sub/nested.md", actual = "f63941ca86d106d8443f0782d1825aba17415e1f509e3c87db4f877da94bb9f6" }
+expect_files = { "Snippets/hello.md" = "---\nMDArtifact_Type: Snippet\ntags: [fixture]\n---\n# hello\nFixture snippet\n\n```bash\necho <VK-greeting> <VK-name>\n```\n\nvars:\n```yaml VKs\nVK-greeting: marker-7f3a\n```\n" }

@@ -5,9 +5,9 @@ params = { type = "Template", dir = "Templates", paths = ["edit.ts"] }
 written = 0
 skipped = 2
 results = [
-  { relPath = "edit.ts", status = "skipped", code = "file.exists", params = { path = "Templates/edit.md", actual = "f955e33fa11aeb5db0bd5050c2f12bc212ed66b78c99eb637f06a6d441728b7f" } },
-  { relPath = "", status = "skipped", code = "file.exists", params = { path = "Templates/index.md", actual = "1010d6a1880e3f90c8b5a2a0b1993fabb1b6a0902bb36986188b90b7f77e4029" } },
+  { relPath = "edit.ts", status = "skipped", code = "file.exists", params = { path = "Templates/edit.md", actual = "2da3ae717d395d1a5101b571f0991808849455c3414746bea0060500dab79433" } },
+  { relPath = "", status = "skipped", code = "file.exists", params = { path = "Templates/index.md", actual = "3860f9b1d6b18280485d12d0b0c49fac892027857bd7593e52c42ed331204928" } },
 ]
 [expect_files]
-"Templates/edit.md" = "---\nMDArtifact_Type: Template\n---\n# Edit me\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n"
-"Templates/index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\npaths: [src/components, ../escape, src/components]\n---\n# Index\n\n1. [[edit]]\n2. [Widget](sub/widget.md)\n3. [[edit#Usage|again]]\n4. ![[esc]]\n5. [[../x]]\n6. [[sub/snip]]\n7. [[sub/nested-index]]\n"
+"Templates/edit.md" = "---\nMDArtifact_Type: Template\n---\n# edit\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n"
+"Templates/index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\npaths: [src/components, ../escape, src/components]\n---\n# index\n\n1. [[edit]]\n2. [Widget](sub/widget.md)\n3. [[edit#Usage|again]]\n4. ![[esc]]\n5. [[../x]]\n6. [[sub/snip]]\n7. [[sub/nested-index]]\n"

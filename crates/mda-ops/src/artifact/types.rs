@@ -71,7 +71,7 @@ impl crate::command::OpRun for TreeRequest {
 ///
 /// ```
 /// let a = mda_core::document::DocumentParser::new().parse("", "Snippets/a.md");
-/// let r = mda_ops::artifact::ReadResponse { artifact: a, hash: "h".into() };
+/// let r = mda_ops::artifact::ReadResponse { artifact: a, hash: "h".into(), warnings: vec![] };
 /// let v = serde_json::to_value(&r).unwrap();
 /// assert_eq!(v["hash"], "h");
 /// assert_eq!(v["filePath"], "Snippets/a.md");
@@ -81,6 +81,9 @@ pub struct ReadResponse {
     #[serde(flatten)]
     pub artifact: ParsedArtifact,
     pub hash: String,
+    /// `artifact.title_mismatch` when the H1 is not the stem (spec §1.5); omitted when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<crate::OpError>,
 }
 
 /// One level of a type directory: sub-directory names, then files.

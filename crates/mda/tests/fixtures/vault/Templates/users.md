@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Template
 ---
-# Users
+# users
 
 ```js
 const users = [

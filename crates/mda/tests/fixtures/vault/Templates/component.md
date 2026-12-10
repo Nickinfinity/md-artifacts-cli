@@ -2,7 +2,7 @@
 MDArtifact_Type: Template
 Template_Extension: tsx
 ---
-# Button
+# component
 
 ```tsx
 export const <VK-name> = () => <button><VK-label></button>;

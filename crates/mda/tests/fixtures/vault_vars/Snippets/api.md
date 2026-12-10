@@ -2,7 +2,7 @@
 MDArtifact_Type: Snippet
 tags: [api]
 ---
-# API
+# api
 
 ```sh
 curl http://<VK-host>:<VK-port>/<VK-path>

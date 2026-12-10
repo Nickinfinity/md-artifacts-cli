@@ -2,7 +2,7 @@
 MDArtifact_Type: Snippet
 tags: [fixture]
 ---
-# Hello
+# hello
 Fixture snippet
 
 ```bash

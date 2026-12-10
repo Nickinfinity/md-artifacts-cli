@@ -65,7 +65,7 @@ fn hash(s: &str) -> String {
 }
 
 fn model(code: &str) -> mda_core::model::ArtifactModel {
-    serde_json::from_value(json!({"artifactType":"Template","title":"T","blocks":[{"code":code}]}))
+    serde_json::from_value(json!({"artifactType":"Template","title":"a","blocks":[{"code":code}]}))
         .unwrap()
 }
 
@@ -94,7 +94,7 @@ fn pat(
     path: &str,
     h: String,
 ) -> Result<mda_ops::artifact_write::WriteResponse, OpError> {
-    let edit = PatchEdit::Title { value: "X".into() };
+    let edit = PatchEdit::Description { value: "X".into() };
     v.ctx
         .with(|cx| {
             patch(
@@ -109,7 +109,7 @@ fn pat(
         .map_err(|e| v.no_abs(e))
 }
 
-const BODY: &str = "---\nMDArtifact_Type: Template\n---\n# T\n\n```\nold\n```\n";
+const BODY: &str = "---\nMDArtifact_Type: Template\n---\n# a\n\n```\nold\n```\n";
 
 #[cfg(unix)]
 #[test]
@@ -180,7 +180,11 @@ fn oversize_output_is_refused_and_nothing_written() {
                 cx,
                 CreateRequest {
                     path: "Templates/big.md".into(),
-                    model: model(&big),
+                    model: {
+                        let mut m = model(&big);
+                        m.title = "big".into();
+                        m
+                    },
                 },
             )
         })
@@ -306,7 +310,7 @@ fn bom_is_dropped_by_a_patch_like_update() {
     let got = fs::read(v.dir.join("Templates/a.md")).unwrap();
     assert_eq!(
         String::from_utf8(got.clone()).unwrap(),
-        BODY.replace("# T", "# X")
+        BODY.replace("# a\n", "# a\nX\n")
     );
     assert_eq!(w.hash, content_hash(&got));
 }
@@ -328,7 +332,7 @@ fn invalid_utf8_is_rewritten_lossily_like_update() {
     raw.extend_from_slice(&[0xFF, 0xFE]);
     fs::write(v.dir.join("Templates/a.md"), &raw).unwrap();
     pat(&v, "Templates/a.md", content_hash(&raw)).unwrap();
-    let want = format!("{}\u{fffd}\u{fffd}", BODY.replace("# T", "# X"));
+    let want = format!("{}\u{fffd}\u{fffd}", BODY.replace("# a\n", "# a\nX\n"));
     assert_eq!(v.get("Templates/a.md"), want);
 }
 
@@ -342,7 +346,7 @@ fn create_into_existing_nfd_dir() {
             create(
                 cx,
                 serde_json::from_value(json!({"path": path, "model":
-                {"artifactType":"Template","title":"T","blocks":[{"code":"c"}]}}))
+                {"artifactType":"Template","title":"x","blocks":[{"code":"c"}]}}))
                 .unwrap(),
             )
         })

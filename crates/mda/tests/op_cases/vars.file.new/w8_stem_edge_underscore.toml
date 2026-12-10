@@ -1,0 +1,5 @@
+vault = "vault"
+params = { title = "_x" }
+expect_error = "naming.edge_underscore"
+expect_error_params = {}
+expect_files = { "Variables/_x.md" = false }

@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/flat.md", "expectedHash" = "268e72f499d05aa6e69dc4c881ffd3b4a18a49ebdfb1f67a18c88e2563588d8b", "name" = "VK-db", "value" = { "host" = "h", "port" = "1" } }
-expect = { "path" = "Variables/flat.md", "hash" = "a684b08537a533bd29be19e7775263a7d3b465d0999011d2a411095e70f7408d" }
-expect_files = { "Variables/flat.md" = "---\nMDArtifact_Type: Variables\n---\n# Flat\n\n```yaml VKs\nVK-host: localhost\nVK-port: '3000'\nVK-db:\n  host: h\n  port: '1'\n```\n" }
+params = { "path" = "Variables/flat.md", "expectedHash" = "32ccfef0c27d898dc312f620d16a39d9da993490b37455bd72a5909e775e7a92", "name" = "VK-db", "value" = { "host" = "h", "port" = "1" } }
+expect = { "path" = "Variables/flat.md", "hash" = "9847f35a8c070fedaffd5f2a227efe08134a2301d81d160e40a6a332965be1d2" }
+expect_files = { "Variables/flat.md" = "---\nMDArtifact_Type: Variables\n---\n# flat\n\n```yaml VKs\nVK-host: localhost\nVK-port: '3000'\nVK-db:\n  host: h\n  port: '1'\n```\n" }

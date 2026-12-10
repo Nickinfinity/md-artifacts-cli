@@ -1,0 +1,14 @@
+# F8.3 (D-99) validate warns per note: the H1 is not the stem, and the stem fails the stem rule.
+vault = "vault_titles"
+params = {}
+[expect]
+files = 5
+errors = 0
+warnings = 4
+truncated = false
+issues = [
+  { path = "Snippets/Shout.md", code = "artifact.title_mismatch", params = { h1 = "shout", stem = "Shout" }, severity = "warning" },
+  { path = "Snippets/two words.md", code = "naming.illegal_char", params = {}, severity = "warning" },
+  { path = "Snippets/Untitled.md", code = "artifact.title_mismatch", params = { h1 = "", stem = "Untitled" }, severity = "warning" },
+  { path = "Variables/Mismatch.md", code = "artifact.title_mismatch", params = { h1 = "other", stem = "Mismatch" }, severity = "warning" },
+]

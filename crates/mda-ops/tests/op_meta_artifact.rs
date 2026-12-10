@@ -157,3 +157,15 @@ fn naming_outputrequest() {
         OpClass::Read
     );
 }
+
+#[test]
+fn artifact_write_repairtitlerequest() {
+    assert_eq!(
+        <mda_ops::artifact_write::RepairTitleRequest as OpMeta>::NAME,
+        "artifact.repair_title"
+    );
+    assert_eq!(
+        <mda_ops::artifact_write::RepairTitleRequest as OpMeta>::CLASS,
+        OpClass::VaultWrite
+    );
+}

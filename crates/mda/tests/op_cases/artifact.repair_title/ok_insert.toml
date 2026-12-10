@@ -1,0 +1,5 @@
+# F8.4 a note with no H1 gets one, right after the frontmatter.
+vault = "vault_titles"
+params = { path = "Snippets/Untitled.md", expectedHash = "dcadfd46c3aaf7438974224c36c00510d1f2b30df1510b92dcbb6e725d2abcb2" }
+expect = { path = "Snippets/Untitled.md", hash = "8b345a1397429e42da7abf68229e8170eef494482665cd163fe3e65ba00dd6f4" }
+expect_files = { "Snippets/Untitled.md" = "---\nMDArtifact_Type: Snippet\n---\n# Untitled\n\n```sh\necho hi\n```\n" }

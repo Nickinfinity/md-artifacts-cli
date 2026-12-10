@@ -17,6 +17,7 @@ use crate::artifact::{MAX_ARTIFACT_BYTES, leetcode_path, locate};
 use crate::artifact_write::{WriteResponse, too_large, written};
 use crate::leetcode_create::check_new_path;
 use crate::leetcode_write::refuse_at;
+use crate::services::artifact::CaseCollisionRule;
 use crate::write_file::exists_actual;
 use crate::{OpError, error};
 
@@ -105,6 +106,7 @@ pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteRespon
                     .with("path", &req.path)
                     .with("actual", ContentHash::of(&b).as_str()));
             }
+            CaseCollisionRule.judge_at(&*store, &r.rel, &req.path, None)?;
             (assemble(&req.exercise, req.layout.as_deref()), None)
         }
         Some(h) => {

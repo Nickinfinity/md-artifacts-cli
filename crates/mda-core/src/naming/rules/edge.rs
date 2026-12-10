@@ -3,17 +3,21 @@
 use super::NameRule;
 use crate::naming::NameError;
 
-/// Refuses an ASCII space at either end (`naming.edge_space`). Pattern: Chain of Responsibility
-/// (one link of a [`NameChain`](super::NameChain)).
+/// Refuses white space at either end (`naming.edge_space`): an ASCII space, or with `unicode` any
+/// Unicode White_Space (TAB included; vault chains). Pattern: Chain of Responsibility (one link of
+/// a [`NameChain`](super::NameChain)).
 ///
 /// # Examples
 ///
 /// ```
 /// use mda_core::naming::rules::{EdgeSpaceRule, NameRule};
-/// let _r: &dyn NameRule = &EdgeSpaceRule;
+/// let _r: &dyn NameRule = &EdgeSpaceRule { unicode: true };
 /// ```
 #[derive(Debug, Clone, Copy)]
-pub struct EdgeSpaceRule;
+pub struct EdgeSpaceRule {
+    /// Widen from ASCII space to Unicode White_Space.
+    pub unicode: bool,
+}
 
 impl NameRule for EdgeSpaceRule {
     fn name(&self) -> &'static str {
@@ -21,7 +25,14 @@ impl NameRule for EdgeSpaceRule {
     }
 
     fn judge(&self, s: &str) -> Result<(), NameError> {
-        if s.starts_with(' ') || s.ends_with(' ') {
+        let edge = |c: char| {
+            if self.unicode {
+                c.is_whitespace()
+            } else {
+                c == ' '
+            }
+        };
+        if s.starts_with(edge) || s.ends_with(edge) {
             return Err(NameError::EdgeSpace);
         }
         Ok(())
@@ -51,6 +62,33 @@ impl NameRule for EdgeDotRule {
     fn judge(&self, s: &str) -> Result<(), NameError> {
         if s.ends_with('.') || (self.leading && s.starts_with('.')) {
             return Err(NameError::EdgeDot);
+        }
+        Ok(())
+    }
+}
+
+/// Refuses a leading or trailing `_` (`naming.edge_underscore`): `_` is the typed-title space, so an
+/// edge one could only come from an edge space. Vault chains only. Pattern: Chain of
+/// Responsibility (one link of a [`NameChain`](super::NameChain)).
+///
+/// # Examples
+///
+/// ```
+/// use mda_core::naming::{NameError, rules::{EdgeUnderscoreRule, NameRule}};
+/// assert_eq!(EdgeUnderscoreRule.judge("_x"), Err(NameError::EdgeUnderscore));
+/// assert_eq!(EdgeUnderscoreRule.judge("a_b"), Ok(()));
+/// ```
+#[derive(Debug, Clone, Copy)]
+pub struct EdgeUnderscoreRule;
+
+impl NameRule for EdgeUnderscoreRule {
+    fn name(&self) -> &'static str {
+        "edge_underscore"
+    }
+
+    fn judge(&self, s: &str) -> Result<(), NameError> {
+        if s.starts_with('_') || s.ends_with('_') {
+            return Err(NameError::EdgeUnderscore);
         }
         Ok(())
     }

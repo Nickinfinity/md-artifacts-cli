@@ -1,0 +1,3 @@
+vault = "vault_titles"
+params = { path = "Snippets/Shout.md", expectedHash = "0", x = 1 }
+expect_error = "op.bad_request"

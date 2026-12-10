@@ -16,6 +16,7 @@ use crate::artifact::{bad_path, check_dirs, generic_type, no_dot_below_root, seg
 use crate::artifact_write::{map_serialize, max_bytes};
 use crate::index::{BatchResponse, MAX_STEPS, StepResult, limit_error, path_error};
 use crate::location::{Place, map, physical};
+use crate::services::artifact::CaseCollisionRule;
 use crate::write_file::{WriteFileResponse, exists_actual};
 use crate::{OpError, error};
 
@@ -91,9 +92,10 @@ pub fn create(
         files.push((norm, path, text));
         links.push(link);
     }
-    let path = format!("{}/{}.md", req.dir, index_name(&links));
+    let name = index_name(&links);
+    let path = format!("{}/{name}.md", req.dir);
     let text = DocumentWriter::new()
-        .write(&index_model(t, &links), max_bytes())
+        .write(&index_model(t, &links, &name), max_bytes())
         .map_err(|e| map_serialize(e, &path))?;
     files.push((String::new(), path, text));
 
@@ -106,6 +108,9 @@ pub fn create(
                 Err(e) => return StepResult::skipped(rel_path, e),
             };
             let rel = Path::new(&phys);
+            if let Err(e) = CaseCollisionRule.judge_at(&*store, &phys, &path, None) {
+                return StepResult::skipped(rel_path, e);
+            }
             match store.create_new(rel, text.as_bytes()) {
                 Ok(()) => StepResult::written(
                     rel_path,
@@ -183,8 +188,8 @@ fn sibling(t: ArtifactType, link: &str, norm: &str) -> ArtifactModel {
 }
 
 /// The index: `index: true`, one numbered `[[link]]` per sibling.
-fn index_model(t: ArtifactType, links: &[String]) -> ArtifactModel {
-    let mut m = model(t, "Index");
+fn index_model(t: ArtifactType, links: &[String], name: &str) -> ArtifactModel {
+    let mut m = model(t, name);
     m.index = true;
     let code = links
         .iter()

@@ -1,5 +1,5 @@
 vault = "vault"
-params = { path = "Snippets/hello.md", expectedHash = "00198fc3cdefcd56f98520f49628bfc9ee9500045ae0c5bf9b0045a432852523", newPath = "/etc/x.md" }
+params = { path = "Snippets/hello.md", expectedHash = "1c53d97d3cc4414fa544b128426d13a97ff73b768ff49093815f3b84a2d1a9d3", newPath = "/etc/x.md" }
 expect_error = "artifact.bad_path"
 expect_error_params = { path = "/etc/x.md" }
-expect_files = { "Snippets/hello.md" = "---\nMDArtifact_Type: Snippet\ntags: [fixture]\n---\n# Hello\nFixture snippet\n\n```bash\necho <VK-greeting> <VK-name>\n```\n\nvars:\n```yaml VKs\nVK-greeting: marker-7f3a\n```\n" }
+expect_files = { "Snippets/hello.md" = "---\nMDArtifact_Type: Snippet\ntags: [fixture]\n---\n# hello\nFixture snippet\n\n```bash\necho <VK-greeting> <VK-name>\n```\n\nvars:\n```yaml VKs\nVK-greeting: marker-7f3a\n```\n" }

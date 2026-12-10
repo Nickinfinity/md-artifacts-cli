@@ -1,5 +1,5 @@
 # A block-list item loses one pair of surrounding quotes on read: it cannot round-trip.
 vault = "vault"
-params = { "path" = "Variables/flat.md", "expectedHash" = "268e72f499d05aa6e69dc4c881ffd3b4a18a49ebdfb1f67a18c88e2563588d8b", "tags" = ["'a'"] }
+params = { "path" = "Variables/flat.md", "expectedHash" = "32ccfef0c27d898dc312f620d16a39d9da993490b37455bd72a5909e775e7a92", "tags" = ["'a'"] }
 expect_error = "artifact.unrepresentable"
-expect_files = { "Variables/flat.md" = "---\nMDArtifact_Type: Variables\n---\n# Flat\n\n```yaml VKs\nVK-host: localhost\nVK-port: '3000'\n```\n" }
+expect_files = { "Variables/flat.md" = "---\nMDArtifact_Type: Variables\n---\n# flat\n\n```yaml VKs\nVK-host: localhost\nVK-port: '3000'\n```\n" }

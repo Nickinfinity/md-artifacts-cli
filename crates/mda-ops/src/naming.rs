@@ -76,7 +76,9 @@ pub struct CheckResponse {
 pub fn check(_cx: &ExecutionContext<'_>, req: CheckRequest) -> Result<CheckResponse, OpError> {
     let file_name = match req.file_name {
         Some(f) => f,
-        None => mda_core::naming::default_stem(req.title.as_deref().unwrap_or("")),
+        None => mda_core::naming::stem::StemTitle::from_typed(req.title.as_deref().unwrap_or(""))
+            .as_str()
+            .to_owned(),
     };
     let error = mda_core::naming::rules::STEM_RULES
         .judge(&file_name)

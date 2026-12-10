@@ -5,6 +5,7 @@ use std::path::Path;
 use mda_core::document::DocumentWriter;
 use mda_core::model::ArtifactModel;
 
+use super::{CaseCollisionRule, TitleCheck};
 use crate::OpError;
 use crate::artifact::{bad_path, check_dirs, locate_generic, mid_dirs, segments};
 use crate::artifact_write::{WriteResponse, map_serialize, max_bytes, written};
@@ -44,10 +45,12 @@ impl ArtifactCreator {
         let text = DocumentWriter::new()
             .write(model, max_bytes())
             .map_err(|e| map_serialize(e, virt))?;
+        // The outgoing H1 is the model's title, compared literally (D-96); before any I/O.
+        TitleCheck::refuse(virt, Some(&model.title))?;
         let rel = Path::new(&r.rel);
-        cx.services
-            .stores
-            .store(root)
+        let store = cx.services.stores.store(root);
+        CaseCollisionRule.judge_at(&*store, &r.rel, virt, None)?;
+        store
             .create_new(rel, text.as_bytes())
             .map_err(|e| exists_actual(cx, root, rel, virt, e))?;
         let out = written(virt.to_owned(), &text);

@@ -2,8 +2,9 @@
 //! path-injection check on every input, and the final-name validation. Reject, never sanitise.
 
 use crate::error::{
-    NAMING_CONTROL_CHAR, NAMING_EDGE_DOT, NAMING_EDGE_SPACE, NAMING_EMPTY, NAMING_ILLEGAL_CHAR,
-    NAMING_MD_EXTENSION, NAMING_NOT_NFC, NAMING_PATH_INJECTION, NAMING_RESERVED, NAMING_TOO_LONG,
+    NAMING_CONTROL_CHAR, NAMING_EDGE_DOT, NAMING_EDGE_SPACE, NAMING_EDGE_UNDERSCORE, NAMING_EMPTY,
+    NAMING_ILLEGAL_CHAR, NAMING_MD_EXTENSION, NAMING_NOT_NFC, NAMING_PATH_INJECTION,
+    NAMING_RESERVED, NAMING_TOO_LONG,
 };
 
 pub mod policy;
@@ -54,6 +55,7 @@ impl NameField {
 /// assert_eq!(NameError::Empty.code(), "naming.empty");
 /// assert_eq!(NameError::EdgeSpace.code(), "naming.edge_space");
 /// assert_eq!(NameError::EdgeDot.code(), "naming.edge_dot");
+/// assert_eq!(NameError::EdgeUnderscore.code(), "naming.edge_underscore");
 /// assert_eq!(NameError::IllegalChar.code(), "naming.illegal_char");
 /// assert_eq!(NameError::ControlChar.code(), "naming.control_char");
 /// assert_eq!(NameError::Reserved.code(), "naming.reserved");
@@ -67,6 +69,7 @@ pub enum NameError {
     Empty,
     EdgeSpace,
     EdgeDot,
+    EdgeUnderscore,
     IllegalChar,
     ControlChar,
     Reserved,
@@ -83,6 +86,7 @@ impl NameError {
             Self::Empty => NAMING_EMPTY,
             Self::EdgeSpace => NAMING_EDGE_SPACE,
             Self::EdgeDot => NAMING_EDGE_DOT,
+            Self::EdgeUnderscore => NAMING_EDGE_UNDERSCORE,
             Self::IllegalChar => NAMING_ILLEGAL_CHAR,
             Self::ControlChar => NAMING_CONTROL_CHAR,
             Self::Reserved => NAMING_RESERVED,
@@ -102,20 +106,6 @@ fn is_format_char(c: char) -> bool {
         | '\u{2066}'..='\u{2069}' | '\u{feff}' | '\u{2028}' | '\u{2029}')
 }
 
-/// The default vault stem for a title: [`slugify`], cut to 252 bytes on a char boundary, trailing `-` trimmed, `untitled` when empty. Not validated: a result
-/// like `con` is for [`rules::STEM_RULES`] to refuse (reject, never sanitise).
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::naming::default_stem;
-/// assert_eq!(default_stem("Button Group"), "button-group");
-/// assert_eq!(default_stem("日本"), "日本");
-/// ```
-pub fn default_stem(title: &str) -> String {
-    stem::StemTitle::from_typed(title).as_str().to_owned()
-}
-
 /// Reject a name input containing `/`, `\`, NUL or `..` (a substring test, so `a..b` fails).
 ///
 /// # Examples
@@ -130,6 +120,21 @@ pub fn check_injection(value: &str, field: NameField) -> Result<(), NameError> {
         return Err(NameError::PathInjection(field));
     }
     Ok(())
+}
+
+/// The case-insensitive identity of a file name: NFC, then lower case. Two names with one fold
+/// collide on a case-insensitive file system (spec §14.1b).
+///
+/// # Examples
+///
+/// ```
+/// use mda_core::naming::case_fold;
+/// assert_eq!(case_fold("Hello.md"), case_fold("hello.MD"));
+/// assert_ne!(case_fold("a.md"), case_fold("b.md"));
+/// ```
+pub fn case_fold(name: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    name.nfc().collect::<String>().to_lowercase()
 }
 
 /// Node `path.parse(name).name`: the text before the last dot, unless that dot starts the name.
@@ -173,12 +178,10 @@ pub fn node_ext(name: &str) -> &str {
 /// ```
 #[doc(hidden)]
 pub const ACCEPTED_STEMS: &[&str] = &[
-    "a#b",
-    "x^y",
-    "[z]",
+    "a_b",
     "日本語",
     "caf\u{e9}",
-    "\u{dc}n\u{ef}c\u{f8}d\u{e9} \u{2713}",
+    "\u{dc}n\u{ef}c\u{f8}d\u{e9}_\u{2713}",
     // 126 x U+00E9 = 252 bytes (a const cannot call `repeat`).
     concat!(
         "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",

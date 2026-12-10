@@ -5,7 +5,7 @@ written = 2
 skipped = 0
 results = [
   { relPath = "src/Café.ts", status = "written", path = "Templates/gen/src/café.md", hash = "f23134000c74f5bc5b3483c73f2d5929424641329cf6a5df0066d6fbff1826c5", warnings = [], containsEscape = false },
-  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "a0d389ece6da38a98951fd450983378d3bafe5ee236f82a64c0fc0c95b5b697d", warnings = [], containsEscape = false },
+  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "ec4aa7755d5153c8f91f03ac579698cb4bb3b2d331fecb8ae756508ee6194938", warnings = [], containsEscape = false },
 ]
 [expect_files]
 "Templates/gen/src/café.md" = "---\nMDArtifact_Type: Template\nTemplate_Extension: ts\n---\n# café\n\n```\n```\n"

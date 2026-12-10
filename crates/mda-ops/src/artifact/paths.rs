@@ -2,8 +2,7 @@
 
 use std::path::Path;
 
-use mda_core::naming::NameError;
-use mda_core::naming::rules::SEGMENT_RULES;
+use mda_core::naming::rules::{NameRule, ReservedRule, SEGMENT_RULES};
 use mda_core::ports::{ArtifactReader, DirState};
 use mda_core::registry::{ArtifactType, Format, type_for_dir};
 
@@ -55,7 +54,10 @@ fn check_dirs_in(
         let Err(e) = SEGMENT_RULES.judge(sk) else {
             continue;
         };
-        if e == NameError::Reserved || store.dir_state(Path::new(&prefix)) != DirState::Present {
+        // `reserved` is asked directly: the chain reports `CON .txt` as illegal_char first
+        if ReservedRule.judge(sk).is_err()
+            || store.dir_state(Path::new(&prefix)) != DirState::Present
+        {
             return Err(OpError::from(e).with("segment", *sk));
         }
     }
@@ -122,4 +124,25 @@ pub(crate) fn no_dot_below_root(
             .any(|c| c.as_os_str().to_str().is_none_or(|s| s.starts_with('.')))
     });
     if dotted { Err(bad_path(virt)) } else { Ok(()) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mda_core::ports::FileWriter as _;
+    use mda_core::ports::memory::MemoryArtifactStore;
+
+    /// 🔒 an existing directory is exempt from the segment rules except `reserved`, which the chain
+    /// reports only after `illegal_char` for `CON .txt`.
+    #[test]
+    fn existing_dir_with_a_reserved_name_is_not_exempt() {
+        let s = MemoryArtifactStore::new();
+        for d in ["Templates/CON .txt", "Templates/My Dir"] {
+            s.create_new(Path::new(&format!("{d}/a.md")), b"x").unwrap();
+        }
+        let ok = check_dirs_in(&s, Some("Templates"), &["My Dir"]);
+        assert!(ok.is_ok(), "{ok:?}");
+        let e = check_dirs_in(&s, Some("Templates"), &["CON .txt"]).unwrap_err();
+        assert_eq!(e.code, "naming.illegal_char");
+    }
 }

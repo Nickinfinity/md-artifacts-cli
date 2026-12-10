@@ -11,10 +11,10 @@ mod nfc;
 mod reserved;
 
 pub use control::ControlRule;
-pub use edge::{EdgeDotRule, EdgeSpaceRule};
+pub use edge::{EdgeDotRule, EdgeSpaceRule, EdgeUnderscoreRule};
 pub use empty::EmptyRule;
 pub use extension::MdExtensionRule;
-pub use illegal::IllegalCharRule;
+pub use illegal::{IllegalCharRule, WhitespaceRule, WikilinkCharRule};
 pub use length::LengthRule;
 pub use nfc::NfcRule;
 pub use reserved::ReservedRule;
@@ -72,16 +72,19 @@ impl NameChain {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::naming::rules::STEM_RULES.names().len(), 9);
+/// assert_eq!(mda_core::naming::rules::STEM_RULES.names().len(), 12);
 /// ```
 pub static STEM_RULES: NameChain = NameChain::new(&[
     &LengthRule {
         max: MAX_STEM_BYTES,
     },
     &EmptyRule,
-    &EdgeSpaceRule,
+    &EdgeSpaceRule { unicode: true },
     &EdgeDotRule { leading: true },
+    &EdgeUnderscoreRule,
     &IllegalCharRule,
+    &WikilinkCharRule,
+    &WhitespaceRule,
     &ControlRule { format: true },
     &NfcRule,
     &ReservedRule,
@@ -93,16 +96,19 @@ pub static STEM_RULES: NameChain = NameChain::new(&[
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::naming::rules::SEGMENT_RULES.names().len(), 8);
+/// assert_eq!(mda_core::naming::rules::SEGMENT_RULES.names().len(), 11);
 /// ```
 pub static SEGMENT_RULES: NameChain = NameChain::new(&[
     &LengthRule {
         max: MAX_NAME_BYTES,
     },
     &EmptyRule,
-    &EdgeSpaceRule,
+    &EdgeSpaceRule { unicode: true },
     &EdgeDotRule { leading: false },
+    &EdgeUnderscoreRule,
     &IllegalCharRule,
+    &WikilinkCharRule,
+    &WhitespaceRule,
     &ControlRule { format: true },
     &NfcRule,
     &ReservedRule,
@@ -120,7 +126,7 @@ pub static OUTPUT_RULES: NameChain = NameChain::new(&[
         max: MAX_NAME_BYTES,
     },
     &EmptyRule,
-    &EdgeSpaceRule,
+    &EdgeSpaceRule { unicode: false },
     &EdgeDotRule { leading: false },
     &IllegalCharRule,
     &ControlRule { format: false },
@@ -131,17 +137,27 @@ pub static OUTPUT_RULES: NameChain = NameChain::new(&[
 mod tests {
     use super::*;
 
-    const BASE: [&str; 5] = ["length", "empty", "edge_space", "edge_dot", "illegal_char"];
+    const OUT_BASE: [&str; 5] = ["length", "empty", "edge_space", "edge_dot", "illegal_char"];
+    const VAULT_BASE: [&str; 8] = [
+        "length",
+        "empty",
+        "edge_space",
+        "edge_dot",
+        "edge_underscore",
+        "illegal_char",
+        "wikilink_char",
+        "whitespace",
+    ];
 
     #[test]
-    fn chains_keep_todays_order() {
-        let mut stem = BASE.to_vec();
+    fn chains_keep_their_order() {
+        let mut stem = VAULT_BASE.to_vec();
         stem.extend(["control_char", "not_nfc", "reserved", "md_extension"]);
         assert_eq!(STEM_RULES.names(), stem);
-        let mut seg = BASE.to_vec();
+        let mut seg = VAULT_BASE.to_vec();
         seg.extend(["control_char", "not_nfc", "reserved"]);
         assert_eq!(SEGMENT_RULES.names(), seg);
-        let mut out = BASE.to_vec();
+        let mut out = OUT_BASE.to_vec();
         out.extend(["control_char", "reserved"]);
         assert_eq!(OUTPUT_RULES.names(), out);
     }
@@ -149,10 +165,14 @@ mod tests {
     #[test]
     fn each_rule_refuses_its_input() {
         use NameError::*;
-        let cases: [(&dyn NameRule, &str, NameError); 9] = [
+        let cases: [(&dyn NameRule, &str, NameError); 13] = [
             (&LengthRule { max: 3 }, "abcd", TooLong),
             (&EmptyRule, " \t", Empty),
-            (&EdgeSpaceRule, " a", EdgeSpace),
+            (&EdgeSpaceRule { unicode: false }, " a", EdgeSpace),
+            (&EdgeSpaceRule { unicode: true }, "a\t", EdgeSpace),
+            (&EdgeUnderscoreRule, "a_", EdgeUnderscore),
+            (&WikilinkCharRule, "a[b", IllegalChar),
+            (&WhitespaceRule, "a\u{a0}b", IllegalChar),
             (&EdgeDotRule { leading: true }, ".a", EdgeDot),
             (&IllegalCharRule, "a|b", IllegalChar),
             (&ControlRule { format: true }, "a\u{200b}", ControlChar),
@@ -163,8 +183,16 @@ mod tests {
         for (r, input, err) in cases {
             assert_eq!(r.judge(input), Err(err), "{}", r.name());
         }
+        assert_eq!(EdgeSpaceRule { unicode: false }.judge("a\t"), Ok(()));
+        assert_eq!(OUTPUT_RULES.judge("a#b^[c]"), Ok(()));
         assert_eq!(EdgeDotRule { leading: false }.judge(".a"), Ok(()));
         assert_eq!(ControlRule { format: false }.judge("a\u{200b}"), Ok(()));
+    }
+
+    #[test]
+    fn vault_chains_judge_the_new_rule() {
+        assert_eq!(STEM_RULES.judge("C#_Tips"), Err(NameError::IllegalChar));
+        assert_eq!(STEM_RULES.judge("__init__"), Err(NameError::EdgeUnderscore));
     }
 
     #[test]

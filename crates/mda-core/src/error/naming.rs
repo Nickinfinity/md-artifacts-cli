@@ -18,6 +18,8 @@ pub const NAMING_RESERVED: &str = "naming.reserved";
 pub const NAMING_TOO_LONG: &str = "naming.too_long";
 /// A vault file-name stem that already ends in `.md` (`x.md.md`; spec §14). No params.
 pub const NAMING_MD_EXTENSION: &str = "naming.md_extension";
+/// A vault file-name stem or new directory segment starting or ending with `_` (spec §14.1). No params.
+pub const NAMING_EDGE_UNDERSCORE: &str = "naming.edge_underscore";
 /// A vault file-name stem or new directory segment that is not in Unicode NFC form (spec §14.1). Param
 /// `segment` for a directory segment.
 pub const NAMING_NOT_NFC: &str = "naming.not_nfc";
@@ -27,7 +29,7 @@ pub const NAMING_NOT_NFC: &str = "naming.not_nfc";
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::error::NAMING_CODES.len(), 10);
+/// assert_eq!(mda_core::error::NAMING_CODES.len(), 11);
 /// ```
 pub const NAMING_CODES: &[&str] = &[
     NAMING_PATH_INJECTION,
@@ -40,4 +42,5 @@ pub const NAMING_CODES: &[&str] = &[
     NAMING_TOO_LONG,
     NAMING_MD_EXTENSION,
     NAMING_NOT_NFC,
+    NAMING_EDGE_UNDERSCORE,
 ];

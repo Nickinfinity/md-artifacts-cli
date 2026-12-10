@@ -34,7 +34,7 @@ fn steps_from_stdin_write_into_workspace() {
     );
     assert_eq!(out.status.code(), Some(0), "{:?}", out.stderr);
     assert_eq!(json_lines(&out.stdout)[0]["written"], 1);
-    assert!(ws.join("Edit me.ts").is_file());
+    assert!(ws.join("edit.ts").is_file());
     std::fs::remove_dir_all(ws).unwrap();
 }
 
@@ -57,7 +57,7 @@ fn relative_workspace_resolves_against_cwd() {
     .unwrap();
     let out = out.wait_with_output().unwrap();
     assert_eq!(out.status.code(), Some(0), "{:?}", out.stderr);
-    assert!(ws.join("Edit me.ts").is_file());
+    assert!(ws.join("edit.ts").is_file());
     std::fs::remove_dir_all(ws).unwrap();
 }
 

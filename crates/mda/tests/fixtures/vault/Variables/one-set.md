@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
 ---
-# One
+# one-set
 
 ## Only
 

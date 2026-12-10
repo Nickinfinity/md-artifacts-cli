@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: AIAgentsInstructions
 ---
-# Multi
+# multi
 
 ## One
 

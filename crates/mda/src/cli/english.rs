@@ -119,6 +119,7 @@ pub fn english(code: &str) -> Option<&'static str> {
         ARTIFACT_UNSUPPORTED_TYPE => {
             "this artifact type has its own format; this operation does not handle it"
         }
+        ARTIFACT_TITLE_MISMATCH => "title mismatch: the H1 is not the file name",
         ARTIFACT_NO_PAYLOAD => "no payload: the note has neither a code fence nor %% flags",
         LEETCODE_NOT_EXERCISE => "not a LeetCode exercise (no MDArtifact_Type: LeetCode)",
         LEETCODE_RULE_KEY_ORDER => "frontmatter key out of canonical order",
@@ -156,6 +157,7 @@ pub fn english(code: &str) -> Option<&'static str> {
         NAMING_EMPTY => "the file name is empty",
         NAMING_EDGE_SPACE => "the file name starts or ends with a space",
         NAMING_EDGE_DOT => "the file name starts or ends with a dot",
+        NAMING_EDGE_UNDERSCORE => "the file name starts or ends with an underscore",
         NAMING_ILLEGAL_CHAR => "the file name contains an illegal character (\\ / : * ? \" < > |)",
         NAMING_CONTROL_CHAR => "the file name contains a control character",
         NAMING_RESERVED => "the file name is a reserved system name",

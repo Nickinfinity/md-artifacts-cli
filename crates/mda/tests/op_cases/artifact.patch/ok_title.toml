@@ -1,4 +1,7 @@
+# F8.6 (was: refused `artifact.title_mismatch` since F8.3; before that, the H1 was rewritten in
+# place): a title patch is a rename. The typed title becomes the stem (`New title` -> `New_title`),
+# the note moves and its H1 is the new stem in the same publish; the old name is gone.
 vault = "vault"
-params = { path = "Templates/edit.md", expectedHash = "f955e33fa11aeb5db0bd5050c2f12bc212ed66b78c99eb637f06a6d441728b7f", edit = { field = "title", value = "New title" } }
-expect = { path = "Templates/edit.md", hash = "62b08d9ffdf2780eccc0d2ee892d23358540ae45ec6c80f4102786e1375aa792" }
-expect_files = { "Templates/edit.md" = "---\nMDArtifact_Type: Template\n---\n# New title\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }
+params = { path = "Templates/edit.md", expectedHash = "2da3ae717d395d1a5101b571f0991808849455c3414746bea0060500dab79433", edit = { field = "title", value = "New title" } }
+expect = { path = "Templates/New_title.md", hash = "901f282b57caa4c3ec9e6f0c65cadaa41143684bba8476d1c6ad3c758b76403f", warnings = [{ code = "rename.index_link", params = { index = "Templates/index.md", link = "edit" } }] }
+expect_files = { "Templates/edit.md" = false, "Templates/New_title.md" = "---\nMDArtifact_Type: Template\n---\n# New_title\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }

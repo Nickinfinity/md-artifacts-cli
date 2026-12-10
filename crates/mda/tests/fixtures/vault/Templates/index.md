@@ -3,7 +3,7 @@ MDArtifact_Type: Template
 MDArtifact_Index: true
 paths: [src/components, ../escape, src/components]
 ---
-# Index
+# index
 
 1. [[edit]]
 2. [Widget](sub/widget.md)

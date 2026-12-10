@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
 ---
-# Flat
+# flat
 
 ```yaml VKs
 VK-host: localhost

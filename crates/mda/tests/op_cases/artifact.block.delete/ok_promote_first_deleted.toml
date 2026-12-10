@@ -1,0 +1,5 @@
+# F8.7: delete the first of two: the second is promoted and names the note.
+vault = "vault_blocks"
+params = { path = "Snippets/duo.md", expectedHash = "4c7cd25bab39058d8aedca1adc9581efea61a3e9156954311c9567f53a030a2d", index = 0 }
+expect = { path = "Snippets/Second.md", hash = "92815baa29b519c5bac463d815eca37098d4133b80a8ca4946d7d4197a8ff356" }
+expect_files = { "Snippets/duo.md" = false, "Snippets/Second.md" = "---\nMDArtifact_Type: Snippet\n---\n# Second\n\n```sh\necho 2\n```\n" }

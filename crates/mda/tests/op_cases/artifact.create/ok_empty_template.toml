@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "Templates/blank.md", model = { artifactType = "Template", title = "Blank", extension = "ts" } }
-expect = { path = "Templates/blank.md", hash = "7a924a58f0442dc060448814e2b55e43a498b29fbc02dd170831d45836969d44" }
-expect_files = { "Templates/blank.md" = "---\nMDArtifact_Type: Template\nTemplate_Extension: ts\n---\n# Blank\n\n```\n```\n" }
+params = { path = "Templates/blank.md", model = { artifactType = "Template", title = "blank", extension = "ts" } }
+expect = { path = "Templates/blank.md", hash = "0e3dc39718a2ced859613a9f327b2d66381e972c55b2ab085c2c23ed18254dd0" }
+expect_files = { "Templates/blank.md" = "---\nMDArtifact_Type: Template\nTemplate_Extension: ts\n---\n# blank\n\n```\n```\n" }

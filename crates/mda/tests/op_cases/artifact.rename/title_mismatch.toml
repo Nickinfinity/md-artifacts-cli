@@ -1,0 +1,6 @@
+# 🔒 F8.3 rename with a model compares the model's title with the NEW stem: refused, nothing moved.
+vault = "vault_titles"
+params = { path = "Snippets/Fine.md", expectedHash = "ee700813b11fecf42d886476a63b9eaed6023b2f57190058d30f4a4518b54d8b", newPath = "Snippets/Other.md", model = { artifactType = "Snippet", title = "Fine", blocks = [{ code = "echo hi" }] } }
+expect_error = "artifact.title_mismatch"
+expect_error_params = { h1 = "Fine", stem = "Other" }
+expect_files = { "Snippets/Other.md" = false, "Snippets/Fine.md" = "---\nMDArtifact_Type: Snippet\n---\n# Fine\nOk note\n\n```sh\necho hi\n```\n" }

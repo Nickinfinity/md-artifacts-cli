@@ -1,17 +1,21 @@
 //! The artifact use-cases (W8): read, create, rewrite, rename, delete, one service each, behind
 //! one Facade. The request structs stay thin Command shells over it (D-100).
 
+mod collision;
 mod creator;
 mod deleter;
 mod reader;
 mod renamer;
 mod rewriter;
+mod title;
 
+pub use collision::CaseCollisionRule;
 pub use creator::ArtifactCreator;
 pub use deleter::ArtifactDeleter;
 pub use reader::ArtifactReaderService;
 pub use renamer::ArtifactRenamer;
 pub use rewriter::ArtifactRewriter;
+pub use title::TitleCheck;
 
 /// The artifact use-cases as one entry. Pattern: Facade (over the five services).
 ///

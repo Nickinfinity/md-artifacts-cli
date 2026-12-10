@@ -12,8 +12,10 @@ use mda_ops::executor::policy::AllowAll;
 use mda_ops::executor::{Caller, FrontEnd, Policy};
 use mda_ops::{OpError, Root, testing::Fixture};
 
-/// Plan 7.1, one row per registered op (48 since W3b: the migrate ops are gone).
+/// Plan 7.1, one row per registered op (48 since W3b: the migrate ops are gone; 49 with `artifact.repair_title`, 51 with `artifact.block.add|delete`, W8).
 const CLASSES: &[(&str, OpClass)] = &[
+    ("artifact.block.add", VaultWrite),
+    ("artifact.block.delete", VaultWrite),
     ("artifact.create", VaultWrite),
     ("artifact.delete", VaultWrite),
     ("artifact.patch", VaultWrite),
@@ -21,6 +23,7 @@ const CLASSES: &[(&str, OpClass)] = &[
     ("artifact.read", Read),
     ("artifact.rename", VaultWrite),
     ("artifact.render", Read),
+    ("artifact.repair_title", VaultWrite),
     ("artifact.tree", Read),
     ("artifact.update", VaultWrite),
     ("artifact.write_file", WorkspaceWrite),
@@ -67,7 +70,7 @@ const CLASSES: &[(&str, OpClass)] = &[
 #[test]
 fn catalog_has_one_row_per_op_each_with_its_plan_class() {
     let rows = OpCatalog::new(factory()).list();
-    assert_eq!(rows.len(), 48);
+    assert_eq!(rows.len(), 51);
     let got: Vec<_> = rows.iter().map(|r| (r.name, r.class)).collect();
     assert_eq!(got, CLASSES);
     let names: Vec<_> = mda_ops::ops().iter().map(|r| r.name).collect();
@@ -114,7 +117,7 @@ fn deny_all_policy_refuses_create_and_writes_nothing() {
     };
     let client = ctx.client_with_policy(caller, Box::new(DenyAll));
     let params = serde_json::json!({"path": "Templates/guard-new.md",
-        "model": {"artifactType": "Template", "title": "G", "blocks": [{"code": "x"}]}});
+        "model": {"artifactType": "Template", "title": "guard-new", "blocks": [{"code": "x"}]}});
     let err = client.call("artifact.create", params.clone()).unwrap_err();
     assert_eq!(err.code, "op.unknown");
     assert!(!target.exists(), "denied write reached the disk");

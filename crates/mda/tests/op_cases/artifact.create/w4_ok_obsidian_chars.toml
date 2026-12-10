@@ -1,4 +1,0 @@
-vault = "vault"
-params = { path = "Snippets/a#b^c[d].md", model = { artifactType = "Snippet", title = "x", blocks = [{ code = "y" }] } }
-expect = { path = "Snippets/a#b^c[d].md", hash = "1b4ac4f55ed38634ae6e44730ffb9a9f9dae7e1e47de9f03db9011bbe00bd1ff" }
-expect_files = { "Snippets/a#b^c[d].md" = "---\nMDArtifact_Type: Snippet\n---\n# x\n\n```\ny\n```\n" }

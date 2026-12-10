@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
 ---
-# A
+# a
 
 ```bash
 echo a

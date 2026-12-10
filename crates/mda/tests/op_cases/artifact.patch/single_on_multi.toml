@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "AIAgentsInstructions/multi.md", expectedHash = "138fc8ce24ea9fe329e51046bc976c8b7d62fbb5e2abcb043e66e7b5cb41c88a", edit = { field = "code", code = "x" } }
+params = { path = "AIAgentsInstructions/multi.md", expectedHash = "9e9dae3034921c1ae92b124395828aaa7b444a34e9dce15cfed2bf03dc5a728f", edit = { field = "code", code = "x" } }
 expect_error = "artifact.block_not_found"
-expect_files = { "AIAgentsInstructions/multi.md" = "---\nMDArtifact_Type: AIAgentsInstructions\n---\n# Multi\n\n## One\n\n```bash\necho one\n```\n\n## Two\n\n```bash\necho two\n```\n" }
+expect_files = { "AIAgentsInstructions/multi.md" = "---\nMDArtifact_Type: AIAgentsInstructions\n---\n# multi\n\n## One\n\n```bash\necho one\n```\n\n## Two\n\n```bash\necho two\n```\n" }

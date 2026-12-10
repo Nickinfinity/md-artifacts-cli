@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "Templates/users.md", expectedHash = "68ab6856c78c2789d32485b08e0f009199655a715adb0a5c7175eb6e7da9f476", newPath = "Templates/users2.md", updateLinks = true }
-expect = { path = "Templates/users2.md", hash = "68ab6856c78c2789d32485b08e0f009199655a715adb0a5c7175eb6e7da9f476", warnings = [], updatedIndexes = [] }
+params = { path = "Templates/users.md", expectedHash = "5947c5e9f3bb4cfab43009b9502a6124e562f79bfb8b49c088efad434e24c093", newPath = "Templates/users2.md", updateLinks = true }
+expect = { path = "Templates/users2.md", hash = "5947c5e9f3bb4cfab43009b9502a6124e562f79bfb8b49c088efad434e24c093", warnings = [], updatedIndexes = [] }
 expect_files = { "Templates/users.md" = false }

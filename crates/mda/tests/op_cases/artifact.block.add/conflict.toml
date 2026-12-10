@@ -1,0 +1,5 @@
+# 🔒 F8.7: a stale hash is a conflict; the bytes are kept.
+vault = "vault_blocks"
+params = { path = "Snippets/trio.md", expectedHash = "stale", heading = "D", code = "d" }
+expect_error = "file.conflict"
+expect_files = { "Snippets/trio.md" = "---\nMDArtifact_Type: Snippet\n---\n# trio\n\n## A\n\n```sh\na\n```\n\n## B\n\n```sh\nb\n```\n\n## C\n\n```sh\nc\n```\n" }

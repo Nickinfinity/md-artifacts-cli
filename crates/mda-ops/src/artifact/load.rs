@@ -6,12 +6,13 @@ use mda_core::document::DocumentParser;
 use mda_core::hash::ContentHash;
 use mda_core::model::{ParsedArtifact, PayloadKind};
 use mda_core::parse::decode;
-use mda_core::registry::ArtifactType;
+use mda_core::registry::{ArtifactType, Format};
 
 use super::paths::{artifact_path, generic_path, no_dot_below_root};
 use super::{MAX_ARTIFACT_BYTES, ReadRequest, ReadResponse};
 use crate::command::ExecutionContext;
 use crate::location::{Resolved, physical};
+use crate::services::artifact::TitleCheck;
 use crate::{OpError, error};
 
 /// `locate` for the generic ops: refuses non-artifact-format types before `locate`'s I/O.
@@ -56,8 +57,15 @@ pub(crate) fn load_at(cx: &ExecutionContext<'_>, r: &Resolved) -> Result<ReadRes
     let content = decode(&bytes);
     let artifact = DocumentParser::new().parse(&content, &r.virt);
     refuse_no_payload(&artifact, &content, &r.virt)?;
+    // LeetCode keeps its own title keys until W11 (D-91).
+    let warnings = (r.ty.info().format != Format::LeetCode)
+        .then(|| TitleCheck::warning(&r.virt, artifact.frontmatter.title.as_deref()))
+        .flatten()
+        .into_iter()
+        .collect();
     Ok(ReadResponse {
         artifact,
+        warnings,
         hash: ContentHash::of(&bytes).as_str().to_owned(),
     })
 }

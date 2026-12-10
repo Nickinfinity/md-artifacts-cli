@@ -70,6 +70,20 @@ pub enum ArtifactCmd {
         #[arg(long = "code-file", group = "edit")]
         code_file: Option<String>,
     },
+    /// Set the H1 to the file stem (the description is kept), when the hash is `--expected-hash`.
+    #[command(name = "repair-title")]
+    RepairTitle {
+        /// Vault-relative path.
+        path: String,
+        /// The content hash last read.
+        #[arg(long = "expected-hash", alias = "hash")]
+        expected_hash: String,
+    },
+    /// Add or delete a block of a multi-block artifact.
+    Block {
+        #[command(subcommand)]
+        cmd: BlockCmd,
+    },
     /// Render an artifact (or one block) with variable values.
     Render {
         /// Vault-relative path.
@@ -157,6 +171,66 @@ pub enum ArtifactCmd {
     },
 }
 
+/// `mda artifact block …`
+#[derive(clap::Subcommand)]
+pub enum BlockCmd {
+    /// Append a block (a single-block note becomes multi-block), when the hash is `--hash`.
+    Add {
+        /// Vault-relative path.
+        path: String,
+        /// The content hash last read.
+        #[arg(long)]
+        hash: String,
+        /// The new block's heading.
+        #[arg(long)]
+        heading: String,
+        /// The new block's code (file, or `-` for stdin).
+        #[arg(long = "code-file")]
+        code_file: String,
+        /// The fence language (default: the first block's).
+        #[arg(long)]
+        language: Option<String>,
+    },
+    /// Delete block `--index`, when the hash is `--hash`; one block left renames the note after it.
+    Delete {
+        /// Vault-relative path.
+        path: String,
+        /// The content hash last read.
+        #[arg(long)]
+        hash: String,
+        /// Block index (as `artifact show` lists them).
+        #[arg(long)]
+        index: usize,
+    },
+}
+
+/// `artifact.block.add|delete` params from `mda artifact block …`.
+fn block_request(cmd: BlockCmd) -> (String, Result<Value, OpError>) {
+    match cmd {
+        BlockCmd::Add {
+            path,
+            hash,
+            heading,
+            code_file,
+            language,
+        } => (
+            "artifact.block.add".to_owned(),
+            read_input(&code_file).map(|code| {
+                let mut p =
+                    json!({ "path": path, "expectedHash": hash, "heading": heading, "code": code });
+                if let (Some(l), Some(o)) = (language, p.as_object_mut()) {
+                    o.insert("language".into(), json!(l));
+                }
+                p
+            }),
+        ),
+        BlockCmd::Delete { path, hash, index } => (
+            "artifact.block.delete".to_owned(),
+            Ok(json!({ "path": path, "expectedHash": hash, "index": index })),
+        ),
+    }
+}
+
 /// `mda artifact …`: write inputs (model, code) are read here, client side; the op does the vault I/O.
 pub(super) fn artifact_request(cmd: ArtifactCmd) -> (String, Result<Value, OpError>) {
     let model = |m: &str| {
@@ -217,6 +291,14 @@ pub(super) fn artifact_request(cmd: ArtifactCmd) -> (String, Result<Value, OpErr
             let p = edit.map(|e| json!({ "path": path, "expectedHash": hash, "edit": e }));
             ("artifact.patch".to_owned(), p)
         }
+        ArtifactCmd::RepairTitle {
+            path,
+            expected_hash,
+        } => (
+            "artifact.repair_title".to_owned(),
+            Ok(json!({ "path": path, "expectedHash": expected_hash })),
+        ),
+        ArtifactCmd::Block { cmd } => block_request(cmd),
         ArtifactCmd::Read { path } => ("artifact.read".to_owned(), Ok(json!({ "path": path }))),
         ArtifactCmd::Tree { artifact_type, dir } => (
             "artifact.tree".to_owned(),

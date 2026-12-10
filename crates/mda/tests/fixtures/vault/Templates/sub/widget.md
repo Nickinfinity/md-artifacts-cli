@@ -2,7 +2,7 @@
 MDArtifact_Type: Template
 Template_Extension: ts
 ---
-# Widget
+# widget
 
 ```ts
 export const <VK-label> = 2;

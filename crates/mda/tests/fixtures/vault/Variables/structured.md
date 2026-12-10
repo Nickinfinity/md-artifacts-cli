@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
 ---
-# Structured
+# structured
 
 ```yaml VKs
 VK-db:

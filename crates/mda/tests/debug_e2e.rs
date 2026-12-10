@@ -159,7 +159,7 @@ fn debug_write_keeps_model_values_out_of_stderr() {
     let m = d.join("m.json");
     std::fs::write(
         &m,
-        r#"{"artifactType":"Template","title":"N","blocks":[{"language":"ts","code":"marker-9c1e"}]}"#,
+        r#"{"artifactType":"Template","title":"n","blocks":[{"language":"ts","code":"marker-9c1e"}]}"#,
     )
     .unwrap();
     let out = run(
@@ -248,7 +248,7 @@ fn debug_index_run_does_not_log_values() {
     assert!(err.contains("index.run"), "{err}");
     assert!(String::from_utf8(out.stdout).unwrap().contains("1 written"));
     assert!(
-        std::fs::read_to_string(ws.join("Edit me.ts"))
+        std::fs::read_to_string(ws.join("edit.ts"))
             .unwrap()
             .contains("marker-9c4d")
     );
@@ -280,7 +280,7 @@ fn debug_vars_set_keeps_values_out_of_stderr() {
         &d,
     );
     let v = d.to_str().unwrap();
-    let h = "268e72f499d05aa6e69dc4c881ffd3b4a18a49ebdfb1f67a18c88e2563588d8b";
+    let h = "32ccfef0c27d898dc312f620d16a39d9da993490b37455bd72a5909e775e7a92";
     let args = |lvl: &'static str| {
         [
             "--vault",

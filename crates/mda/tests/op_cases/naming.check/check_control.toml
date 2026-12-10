@@ -1,2 +1,2 @@
-params = { type = "Snippet", fileName = "a\u0085b" }
-expect = { fileName = "a\u0085b", ok = false, error = { code = "naming.control_char", params = {} } }
+params = { type = "Snippet", fileName = "a\u009bb" }
+expect = { fileName = "a\u009bb", ok = false, error = { code = "naming.control_char", params = {} } }

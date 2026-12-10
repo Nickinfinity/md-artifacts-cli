@@ -1,6 +1,6 @@
 ---
 MDArtifact_Type: Snippet
 ---
-# No Fence
+# nofence
 
 echo hi

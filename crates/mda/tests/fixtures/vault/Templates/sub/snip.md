@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
 ---
-# Stray snippet
+# snip
 
 ```bash
 echo hi

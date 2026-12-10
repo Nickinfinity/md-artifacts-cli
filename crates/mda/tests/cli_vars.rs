@@ -5,9 +5,9 @@ mod common;
 use common::{copy_tree, json_lines, run};
 
 const FIX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/vault");
-const FLAT: &str = "268e72f499d05aa6e69dc4c881ffd3b4a18a49ebdfb1f67a18c88e2563588d8b";
-const SETS: &str = "b51f5326ec0c9762df3b74dd4f1375dcfefd888d8ed418aed5eb0576531b7a91";
-const HEAD: &str = "---\nMDArtifact_Type: Variables\n---\n# Flat\n\n```yaml VKs\n";
+const FLAT: &str = "32ccfef0c27d898dc312f620d16a39d9da993490b37455bd72a5909e775e7a92";
+const SETS: &str = "1889d7d4346c36f032d7f8232961fed77ed618d92ddcdf4b3732556f53c7245d";
+const HEAD: &str = "---\nMDArtifact_Type: Variables\n---\n# flat\n\n```yaml VKs\n";
 
 fn vault(name: &str) -> String {
     let d = std::env::temp_dir().join(format!("mda-cli-vars-{}-{name}", std::process::id()));
@@ -217,13 +217,13 @@ fn file_new_and_tags_clear() {
     let o = go(&["vars", "file", "new", "Local Dev", "--tag", "env"], &v);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(
-        out(&o).starts_with("wrote Variables/local-dev.md  "),
+        out(&o).starts_with("wrote Variables/Local_Dev.md  "),
         "{}",
         out(&o)
     );
     assert_eq!(
-        file(&v, "Variables/local-dev.md"),
-        "---\nMDArtifact_Type: Variables\ntags:\n  - env\n---\n# Local Dev\n"
+        file(&v, "Variables/Local_Dev.md"),
+        "---\nMDArtifact_Type: Variables\ntags:\n  - env\n---\n# Local_Dev\n"
     );
     let o = go(
         &["vars", "meta", "tags", "Variables/sets.md", "--hash", SETS],
@@ -256,7 +256,7 @@ fn json_flag_prints_the_response_line() {
     assert_eq!(lines.len(), 1);
     assert_eq!(
         lines[0],
-        serde_json::json!({"path": "Variables/flat.md", "hash": "a0c72655f08e03c3d573160bd4e4c6350a1b0dbf634e665bb02e11cc0ea2b726"})
+        serde_json::json!({"path": "Variables/flat.md", "hash": "bf907c837934737f9f3819bb937c897e010acaaed53606bcd81ae1af5b7d1b3c"})
     );
 }
 

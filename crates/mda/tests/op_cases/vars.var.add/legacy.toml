@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/legacy.md", "expectedHash" = "2b2f0f32aae2b420c8ce556e827eca3d1f53e76685cadc8c6fcd52b14c13a3bd", "name" = "VK-new", "value" = "x" }
-expect = { "path" = "Variables/legacy.md", "hash" = "cfab46c947045cc9c0bb9edf7fc64d1805dcb93c9a43044d5481e54be2dd519e" }
-expect_files = { "Variables/legacy.md" = "---\nMDArtifact_Type: Variables\n---\n# Legacy\n\n```yaml VKs\nVK-host: localhost\nAPI_URL: http://a\nVK-new: x\n```\n" }
+params = { "path" = "Variables/legacy.md", "expectedHash" = "2476230c1a930ce51e1f94b5211147822e20f9bd17eb7a443d1d659ca88d6f98", "name" = "VK-new", "value" = "x" }
+expect = { "path" = "Variables/legacy.md", "hash" = "20c1822ad1b7b1fdd4d237dd18bfd70b7a7c1eca2530aee5750ceaeac03c8988" }
+expect_files = { "Variables/legacy.md" = "---\nMDArtifact_Type: Variables\n---\n# legacy\n\n```yaml VKs\nVK-host: localhost\nAPI_URL: http://a\nVK-new: x\n```\n" }

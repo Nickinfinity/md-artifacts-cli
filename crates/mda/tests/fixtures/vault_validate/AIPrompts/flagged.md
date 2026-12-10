@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: AIPrompt
 ---
-# Flagged
+# flagged
 
 %%MD:start%%
 Review <VK-repo>.

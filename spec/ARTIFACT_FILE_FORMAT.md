@@ -153,8 +153,13 @@ defaults section is kept, after the detected ones.
 
 - **Title:** the first line after the closing `---`, when it is `# <text>` (one `#`, one space, non-empty
   text), is the title, verbatim. No blank line may come between: if the first body line is not such an H1,
-  the note has no title and no description. (Title = file stem and the `artifact.title_mismatch` check
-  arrive with the title rules, W8.)
+  the note has no title and no description.
+- **Title = file stem** *(W8)*: the title must equal the file's stem (§14.1), compared literally. Reading a
+  note whose title differs, or that has none, answers with the warning `artifact.title_mismatch{h1, stem}`
+  (`h1` is `""` when absent) in `artifact.read`'s `warnings` and in `vault.validate`. Every write whose outgoing
+  H1 is not the target stem is refused `artifact.title_mismatch{h1, stem}` before anything is written — also a
+  Variables edit on such a file. `artifact.repair_title {path, expectedHash}` sets the H1 to `# <stem>` (inserted
+  right after the frontmatter when absent; the description is kept). LeetCode exercises are exempt.
 - **Description:** the lines right after the H1 up to, not including, the first blank line, flag line,
   fence opener, or line starting `#` (`##` included), `>`, `-` or `---`; joined with `\n`; may be empty or
   multi-line; opaque text. These lines are never payload, flag-region notes or block text.
@@ -163,8 +168,11 @@ defaults section is kept, after the detected ones.
   description early (blank, or starting with `#`, `>`, `-`, `---`, a fence or a flag) are refused
   `artifact.unrepresentable{field: title|description, reason: round_trip}` — never collapsed. On the wire
   they stay `frontmatter.title` / `frontmatter.description` (read) and `title` / `description` (model).
-- `artifact.patch` with `title` / `description` edits these body lines; removing the title while a
-  description exists is refused (`artifact.unrepresentable{field: description}`).
+- `artifact.patch` with `description` edits these body lines. **A title patch is a rename** *(W8)*: the typed
+  title's stem (§14.1) must pass the stem rule; equal to the current stem it rewrites the H1 only, otherwise the note
+  moves to `<same dir>/<stem>.md` with H1 `# <stem>` in one publish (no clobber, case collisions refused, index links
+  warned, never rewritten — §14.2, §14.3). Removing the title while a description exists is refused
+  (`artifact.unrepresentable{field: description}`).
 
 ---
 
@@ -182,6 +190,14 @@ file**. Each section is a block.
   that block's code, overlaid with that fence's values (code order kept; vks-only keys appended).
 - A section whose **first** fence is ```` ```yaml VKs ```` is a pure **sub-set** (Variables files, §3).
 - **The same token in two blocks is two separate vars** — block-scoped.
+
+- **Adding and deleting blocks** *(W8)*: `artifact.block.add` appends `## <heading>` + the code fence (a one-block
+  note becomes multi-block: its block gets `## <title>` and a copy of the note's description); headings stay unique
+  and non-empty. `artifact.block.delete` removes block `index`; deleting down to one block **promotes** it: the note is
+  renamed to the remaining heading's stem (§14.1; no rename when it equals the current stem), its heading becomes the
+  H1, its description the note's description, and it is written as a one-block note. The rename and the rewrite are one
+  step sequence: if the rewrite fails the rename is undone, so the old name and bytes are kept. Only multi-block types
+  take block edits.
 
 ### 2.1 Emission rules (multi-block)
 
@@ -928,7 +944,9 @@ checks the current format only.
 - **Errors:** a read failure (`file.too_large`, `file.not_regular`, `io.failed`, `path.outside_root`),
   a file/block `varsError`, and the LeetCode structural rules (`leetcode.rule.key_order`,
   `leetcode.rule.discriminator`). **Warnings:** a mixed Variables file (§13.1), a `LeetCode/` note that
-  is not an exercise (`leetcode.not_exercise`), and the LeetCode parse warnings.
+  is not an exercise (`leetcode.not_exercise`), the LeetCode parse warnings, a note whose H1 is not its stem
+  (`artifact.title_mismatch{h1, stem}`, §1.5; LeetCode exempt) and a note whose stem breaks the stem rule (the
+  `naming.*` code of §14.1).
 - `mda vault validate` exits 1 when `errors > 0`, else 0.
 
 ## 12. Engine configuration files *(ruled — engine-port W4 Role A pass 1, 2026-10-11)*
@@ -1020,8 +1038,8 @@ and description, var name and every string inside its value; a match keeps its a
   sub-set's unmatched variables are the artifact's minus its matched ones.
 - **Apply** returns the new values and one change per var: `filled` (old value absent or `""`), `overridden`, `kept`.
   Structured values are applied whole. Nothing is written.
-- **Save** creates `Variables/<slug>.md` (or under a given `Variables/` subdirectory); the stem is the default stem of the
-  title (§14.1: slugified, at most 252 bytes, `untitled` when empty) and must pass the vault stem rule (§14.1). An existing file is never overwritten. Empty values are kept (§3).
+- **Save** creates `Variables/<stem>.md` (or under a given `Variables/` subdirectory); the stem is the typed title's stem
+  (§14.1: trimmed, white-space runs → `_`, case kept) and must pass the vault stem rule (§14.1); the H1 is that stem. An existing file is never overwritten. Empty values are kept (§3).
 - **Render text** fills `<VK-…>` tokens in free text with values: the same response, rules and limits as rendering an
   artifact (§4.1, §10), with no file and no vault.
 
@@ -1038,34 +1056,38 @@ is stranded. The rule **rejects, never fixes**. Checks run **in this order**; th
 |---|---|---|
 | 1 | `<stem>.md` longer than 255 bytes (a stem over 252 bytes) | `naming.too_long{max: 255}` |
 | 2 | empty after trimming | `naming.empty` |
-| 3 | a leading or trailing space | `naming.edge_space` |
+| 3 | leading or trailing Unicode white space (space, TAB, NBSP, …) | `naming.edge_space` |
 | 4 | a **leading or trailing** dot (`.hidden`, `trail.`) | `naming.edge_dot` |
-| 5 | any of `\ / : * ? " < > \|` | `naming.illegal_char` |
-| 6 | a control character: C0, DEL or C1; or an invisible format character U+200B, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069, U+FEFF, U+2028, U+2029 (ZWNJ U+200C and ZWJ U+200D are allowed) | `naming.control_char` |
-| 7 | not in Unicode NFC form | `naming.not_nfc` |
-| 8 | a Windows reserved name, whole or before the first dot with trailing spaces removed (`CON`, `con.txt`, `CON .txt`), ASCII case-insensitive: `CON PRN AUX NUL CONIN$ CONOUT$`, `COM0`–`COM9`, `LPT0`–`LPT9`, `COM¹ COM² COM³ LPT¹ LPT² LPT³` (`COM10` is allowed) | `naming.reserved` |
-| 9 | ends in `.md`, ASCII case-insensitive (`x.md` would be `x.md.md`) | `naming.md_extension` |
+| 5 | a **leading or trailing** underscore (`_x`, `__init__`) *(W8)* | `naming.edge_underscore` |
+| 6 | any of `\ / : * ? " < > \|`; Obsidian's link characters `# ^ [ ]` *(W8)*; any inner Unicode white space (`a b`; also NEL, U+2028, U+2029) *(W8)* | `naming.illegal_char` |
+| 7 | a control character: C0, DEL or C1; or an invisible format character U+200B, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069, U+FEFF (ZWNJ U+200C and ZWJ U+200D are allowed) | `naming.control_char` |
+| 8 | not in Unicode NFC form | `naming.not_nfc` |
+| 9 | a Windows reserved name, whole or before the first dot with trailing spaces removed (`CON`, `con.txt`, `CON .txt`), ASCII case-insensitive: `CON PRN AUX NUL CONIN$ CONOUT$`, `COM0`–`COM9`, `LPT0`–`LPT9`, `COM¹ COM² COM³ LPT¹ LPT² LPT³` (`COM10` is allowed) | `naming.reserved` |
+| 10 | ends in `.md`, ASCII case-insensitive (`x.md` would be `x.md.md`) | `naming.md_extension` |
 
-Unicode letters are allowed in a typed stem (`café`, `日本語`); clients send names in **NFC** (`s.normalize("NFC")`). Obsidian's
-link characters `# ^ [ ]` are allowed (Obsidian allows the file; it warns only about links to it). The rule differs from the
-output-name rule (§5.1) in the leading dot, the 252-byte stem, the format characters, NFC and `naming.md_extension`. The
+Unicode letters are allowed in a typed stem (`café`, `日本語`); clients send names in **NFC** (`s.normalize("NFC")`). Since W8
+a stem is a linkable, space-free name: `# ^ [ ]`, inner white space and edge `_` are refused, so every note's name works as an
+Obsidian link and as its title (§1.5). The rule differs from the output-name rule (§5.1) in the leading dot, the 252-byte stem,
+the format characters, NFC, `naming.md_extension` and these W8 rules (output names still accept `# ^ [ ]`, inner spaces and edge `_`).
+A reserved name with a space before its dot (`CON .txt`) is now refused as `naming.illegal_char` (rule 6 runs first); it stays
+refused. The
 reserved list follows Microsoft's "Naming Files, Paths, and Namespaces" and applies on every OS, so a vault stays portable.
 
-**Default stem** of a title: `slugify(title)` — the title (first 1024 characters) in NFC, lower-cased, in NFC again; letters and
-digits of any script kept (with a combining mark that follows one), every other run → one `-`, edge `-` trimmed — cut to at most
-252 bytes on a character boundary, trailing `-` trimmed, `untitled` when empty (`Button Group` → `button-group`, `Café notes` →
-`café-notes`, `日本語 メモ` → `日本語-メモ`, `!!!` → `untitled`). ASCII titles give the same names as before 0.14.0. The same slug
-names `index.create`'s derived files and directories. A default that fails the rule (`Con` → `con`) is reported, never altered. `naming.check`
-answers both questions without a vault: a given `fileName` is checked as given; without one the default stem of
-`title` is derived and checked.
+**Typed title → stem** *(W8)*: `StemTitle::from_typed(title)` — the title trimmed, every run of Unicode white space replaced by
+one `_`; nothing else changes (case kept, no slugging, no truncation, no fallback): `Button Group` → `Button_Group`, `Café notes` →
+`Café_notes`, `!!!` → `!!!`. The stem must then pass the rule; a failure is reported, never altered (`Con` →
+`naming.reserved`, an empty title → `naming.empty`, over 252 bytes → `naming.too_long`). `vars.file.new` and `varsets.save` name
+their file this way and write that stem as the H1. `index.create`'s derived files and directories keep the slug (`slugify`: NFC,
+lower-cased, letters and digits of any script kept, other runs → `-`). `naming.check` answers both questions without a vault: a
+given `fileName` is checked as given; without one the stem of `title` is derived and checked.
 
 ### 14.1a Directory segments
 
 Each **new** directory segment below the type directory of a name-creating write — the path of `artifact.create`, the `newPath`
 of `artifact.rename`, the `dir` of `index.create` and the directories it derives, the `dir` of `vars.file.new` /
 `varsets.save` — passes the stem rule without `md_extension` and with a leading dot allowed: `too_long` (255 bytes), `empty`,
-`edge_space`, `edge_dot` (trailing only), `illegal_char`, `control_char`, `not_nfc`, `reserved`. A refusal carries the param
-`segment`; the check runs before anything is created, so a refusal creates no directory. A segment whose directory **already
+`edge_space`, `edge_dot` (trailing only), `edge_underscore`, `illegal_char`, `control_char`, `not_nfc`, `reserved`. A refusal carries the param
+`segment`; the W8 rules (edge `_`, `# ^ [ ]`, inner white space) apply to new segments too; the check runs before anything is created, so a refusal creates no directory. A segment whose directory **already
 exists** is accepted even if it fails a rule (a Finder-made NFD folder keeps working) — except a **reserved** name, which is
 always refused. `index.create` therefore refuses a source path with a directory named like a device (`aux/x.ts`). Directory
 segments are checked before the stem.
@@ -1073,8 +1095,10 @@ segments are checked before the stem.
 ### 14.1b Across operating systems
 
 The rules are the union of what Windows, macOS and Linux refuse, so a vault that passes them can be opened on any of the three.
-NTFS and APFS fold case (`Café.md` and `CAFÉ.md` are one file there): creating one when the other exists is `file.exists`,
-never an overwrite. Every accepted name in the engine's test list (`# ^ [ ]`, Unicode, a 252-byte stem) is created and read
+NTFS and APFS fold case (`Café.md` and `CAFÉ.md` are one file there). Since W8 the engine refuses on **every** OS a new
+name that folds equal (NFC, then lower case) to another entry in its folder: `file.exists{path, actual}`, `path` naming the
+existing file — for `artifact.create`, `artifact.rename`, a title patch, a block promotion, `vars.file.new`, `varsets.save`,
+`index.create`, `leetcode.create` and `leetcode.write`; never an overwrite. Every accepted name in the engine's test list (`a_b`, Unicode, a 252-byte stem) is created and read
 back on each OS in CI.
 
 ### 14.2 Rename
@@ -1085,8 +1109,8 @@ is `artifact.bad_path`; `newPath == path` is `op.bad_request`. Every path rule i
 (`file.conflict`). An existing target is never overwritten (`file.exists`). Without a model the bytes move
 verbatim (the hash is unchanged, the file is never parsed); with a model the moved file is written from it with
 exactly the guards of `artifact.update`. The new file is published by hard link before the old one is removed, so
-a crash leaves the old file, or both, never neither. A rename that changes only letter case on a
-case-insensitive file system renames in place.
+a crash leaves the old file, or both, never neither. A rename that changes only letter case renames in place (the source is
+not a collision with itself, §14.1b). With a model the new H1 must be the new stem (§1.5).
 
 ### 14.3 Links on rename
 

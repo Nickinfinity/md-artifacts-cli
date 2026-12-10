@@ -12,10 +12,10 @@ relativePath = "hello.md"
 code = "echo <VK-greeting> <VK-name>"
 vars = [{ name = "VK-greeting", defaultValue = "marker-7f3a" }]
 blocks = []
-hash = "00198fc3cdefcd56f98520f49628bfc9ee9500045ae0c5bf9b0045a432852523"
+hash = "1c53d97d3cc4414fa544b128426d13a97ff73b768ff49093815f3b84a2d1a9d3"
 [expect.frontmatter]
 artifactType = "Snippet"
-title = "Hello"
+title = "hello"
 description = "Fixture snippet"
 language = "bash"
 tags = ["fixture"]

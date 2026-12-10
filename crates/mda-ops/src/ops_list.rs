@@ -9,6 +9,10 @@ use crate::{
 };
 
 pub(crate) static FACTORY: CommandFactory = CommandFactory::new(&[
+    entry::<artifact_write::BlockAddRequest>("Add a block to a multi-block artifact"),
+    entry::<artifact_write::BlockDeleteRequest>(
+        "Delete a block; the last one left gives its name to the note",
+    ),
     entry::<artifact_write::CreateRequest>("Create an artifact file from a model"),
     entry::<artifact_write::DeleteRequest>("Delete an artifact file"),
     entry::<artifact_write::PatchRequest>("Edit a title, description or block code in place"),
@@ -18,6 +22,9 @@ pub(crate) static FACTORY: CommandFactory = CommandFactory::new(&[
         "Move an artifact file to a new name in its type directory",
     ),
     entry::<render::RenderRequest>("Render a block with variable values"),
+    entry::<artifact_write::RepairTitleRequest>(
+        "Set the H1 to the file stem, keeping the description",
+    ),
     entry::<artifact::TreeRequest>("List one level of a type directory"),
     entry::<artifact_write::UpdateRequest>("Rewrite an artifact file from a model"),
     entry::<write_file::WriteFileRequest>("Render a whole-file artifact into a workspace file"),

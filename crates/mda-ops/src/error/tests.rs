@@ -108,6 +108,7 @@ fn w3_codes_exact_json() {
         (NAMING_EMPTY, "naming.empty"),
         (NAMING_EDGE_SPACE, "naming.edge_space"),
         (NAMING_EDGE_DOT, "naming.edge_dot"),
+        (NAMING_EDGE_UNDERSCORE, "naming.edge_underscore"),
         (NAMING_ILLEGAL_CHAR, "naming.illegal_char"),
         (NAMING_CONTROL_CHAR, "naming.control_char"),
         (NAMING_RESERVED, "naming.reserved"),
@@ -428,7 +429,7 @@ fn w6_codes_exact_json() {
         assert!(ALL_CODES.contains(&e.code), "{} not in ALL_CODES", e.code);
         assert_eq!(serde_json::to_value(e).unwrap(), want);
     }
-    assert_eq!(ALL_CODES.len(), 88);
+    assert_eq!(ALL_CODES.len(), 90);
     assert_eq!(
         ARTIFACT_UNREPRESENTABLE,
         mda_core::error::ARTIFACT_UNREPRESENTABLE
@@ -469,6 +470,7 @@ fn move_codes_exact_json() {
         (MOVE_SOURCE_KEPT, "path", "Snippets/a.md"),
         (ARTIFACT_UNSUPPORTED_TYPE, "type", "LeetCode"),
         (ARTIFACT_NO_PAYLOAD, "path", "Templates/n.md"),
+        (ARTIFACT_TITLE_MISMATCH, "stem", "a"),
         (LEETCODE_NOT_EXERCISE, "path", "LeetCode/note.md"),
         (LEETCODE_RULE_DISCRIMINATOR, "found", "Leetcode"),
         (LEETCODE_NOT_SERIALIZABLE, "reason", "fence"),

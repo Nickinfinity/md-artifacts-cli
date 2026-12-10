@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "Variables/structured.md", expectedHash = "b5b8204084d4d9ac4702f6022cb55abaa53b1efa653116639d1031385430784f", edit = { field = "code", code = "x" } }
+params = { path = "Variables/structured.md", expectedHash = "58c0c260f466606bb647be01af46bdefeb1ec3ba7a7604052323419447f8b969", edit = { field = "code", code = "x" } }
 expect_error = "artifact.not_serializable"
-expect_files = { "Variables/structured.md" = "---\nMDArtifact_Type: Variables\n---\n# Structured\n\n```yaml VKs\nVK-db:\n  zeta: z\n  alpha: a\n```\n" }
+expect_files = { "Variables/structured.md" = "---\nMDArtifact_Type: Variables\n---\n# structured\n\n```yaml VKs\nVK-db:\n  zeta: z\n  alpha: a\n```\n" }

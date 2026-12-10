@@ -1,0 +1,6 @@
+# 🔒 F8.7: a heading already in the note is refused; the bytes are kept.
+vault = "vault_blocks"
+params = { path = "Snippets/trio.md", expectedHash = "0b2b64879e364f21444632d8fa53eab0653b3cdfca666f15a9d80726a9d36597", heading = "B", code = "d" }
+expect_error = "vars.subset_exists"
+expect_error_params = { heading = "B" }
+expect_files = { "Snippets/trio.md" = "---\nMDArtifact_Type: Snippet\n---\n# trio\n\n## A\n\n```sh\na\n```\n\n## B\n\n```sh\nb\n```\n\n## C\n\n```sh\nc\n```\n" }

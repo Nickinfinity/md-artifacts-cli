@@ -3,6 +3,14 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-09): W8 format of plan `refactoring-reformat` (MAC-40) — breaking**: H1 = file stem (`TitleCheck`,
+> `services/artifact/title.rs`, the one owner of `artifact.title_mismatch{h1, stem}`: `artifact.read` / `vault.validate` warn, every write
+> refuses; LeetCode exempt); `artifact.repair_title` (`artifact_write/repair.rs`, `RepairTitle` edit); the stem rule refuses `# ^ [ ]`,
+> inner white space and an edge `_` (`WikilinkCharRule`, `WhitespaceRule`, `EdgeUnderscoreRule`, code `naming.edge_underscore`; `OUTPUT_RULES`
+> unchanged); typed title → stem `StemTitle::from_typed` (`default_stem` deleted; `index.create` keeps `slugify`); case collisions
+> `CaseCollisionRule` (`services/artifact/collision.rs`, `file.exists{path, actual}`, every OS); a title patch is a rename
+> (`ArtifactRenamer::rename_with`); `artifact.block.add|delete` (`artifact_write/block.rs`, promotion = rename + rewrite under `StepRunner`);
+> `Containment::plain` / `check_dirs_in` ask `ReservedRule` directly; fixtures `vault_titles/`, `vault_blocks/`; protocol 3.0 (unreleased).
 > **Status (2026-12-03): W8 seam of plan `refactoring-reformat` (MAC-40) — behaviour-neutral**: name rules are `NameRule` structs in three
 > `NameChain` statics (`mda-core/src/naming/rules/`; `Mode` / `check` / `validate_*` gone, guard `tests/no_old_name_check.rs`), `StemTitle`,
 > `OutputNamePolicy` via `ArtifactKind::output_name`; `mda-core/src/edit/` (`DocumentEdit` with `mode()` → `Edited::{Model, Bytes}`, the
@@ -317,7 +325,7 @@ md-artifacts-cli/
 │   │       ├── system.rs · system/catalog.rs  # system.version / system.ops · TypeCatalog (the `initialize.types` rows from KindRegistry; W5)
 │   │       ├── testing.rs     # `Fixture`: a Session + Services by constructor, for tests and doctests (W4c)
 │   │       ├── session/       # Session (State), VaultResolver (FlagStep, DefaultStep), VaultInspector (W4b)
-│   │       ├── services/      # Services (artifacts, events, factories), StoreFactory, FileSinkFactory (Fs + memory impls) (W4b); artifact/ (W8: ArtifactService Facade over ArtifactReaderService, ArtifactCreator, ArtifactRewriter (Template Method), ArtifactRenamer, ArtifactDeleter); type_move/ (MovePlan, TypeMoveCommand)
+│   │       ├── services/      # Services (artifacts, events, factories), StoreFactory, FileSinkFactory (Fs + memory impls) (W4b); artifact/ (W8: ArtifactService Facade over ArtifactReaderService, ArtifactCreator, ArtifactRewriter (Template Method), ArtifactRenamer (`rename_with`), ArtifactDeleter; title.rs TitleCheck; collision.rs CaseCollisionRule); type_move/ (MovePlan, TypeMoveCommand)
 │   │       ├── events/        # DomainEvent, EventPublisher (`standard()`), EventSubscriber, EventOutcome; link_rewriter.rs (LinkRewriter); links/ (index-link scan and rewrite) (W8)
 │   │       ├── steps.rs       # ReversibleStep, StepRunner (compensation; W8)
 │   │       ├── ops_list.rs    # THE registration list: a `static FACTORY: CommandFactory`, one `entry::<XRequest>(summary)` per op (W2)
@@ -325,7 +333,7 @@ md-artifacts-cli/
 │   │       ├── executor/      # OpExecutor, Policy, Caller; direct.rs (CoreExecutor), guarded.rs (GuardedExecutor), policy.rs (AllowAll, AllOf, AnyOf) (W1)
 │   │       ├── client/        # EngineClient port; logging.rs (LoggingClient decorator: the op log lines) (W1); in_process.rs (InProcessClient: factory + GuardedExecutor; W2)
 │   │       ├── error.rs       # OpError { code, params } — the ONLY error shape clients see; error/translate.rs ErrorTranslator (W4a)
-│   │       ├── artifact_write/  # create/update/patch/delete request shells over `cx.services.artifacts` (W8)
+│   │       ├── artifact_write/  # create/update/patch/delete request shells over `cx.services.artifacts` (W8); repair.rs (artifact.repair_title), block.rs (artifact.block.add|delete, RenameStep / RewriteStep)
 │   │       ├── artifact_rename.rs  # artifact.rename shell over ArtifactRenamer (links via the ArtifactRenamed event)
 │   │       ├── naming.rs      # naming.check, naming.output
 │   │       ├── render.rs · write_file.rs · prefill.rs  # artifact.render / write_file / prefill (W3)
@@ -463,7 +471,9 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | The vks codec · walks over a value (emit, limits, search text) | `mda-core/src/vks/` · `vks/visit.rs` (`VarValueVisitor`) |
 | `vks.*` codes | `mda-core/src/error.rs` (listed in `mda-ops` `ALL_CODES`) |
 | JS trim / line split / decoding | `mda-core/src/parse/text.rs` |
-| Slugs, file names, the vault stem rule | `mda-core/src/naming/rules/` (`STEM_RULES`, `SEGMENT_RULES`, `OUTPUT_RULES`) · `naming/stem.rs` (`StemTitle`) · `naming.rs` (`default_stem`) |
+| Slugs, file names, the vault stem rule | `mda-core/src/naming/rules/` (`STEM_RULES`, `SEGMENT_RULES`, `OUTPUT_RULES`) · `naming/stem.rs` (`StemTitle`) (`from_typed`: typed title → stem) · `naming.rs` (`slugify`, index.create only) |
+| H1 = stem (`artifact.title_mismatch`: warn on read, refuse on write) | `mda-ops/src/services/artifact/title.rs` (`TitleCheck`) over `naming/stem.rs` (`StemTitle`) |
+| Case collisions (NFC + lower-case fold) | `mda-ops/src/services/artifact/collision.rs` (`CaseCollisionRule`) |
 | Output file names per kind | `mda-core/src/naming/policy.rs` (`OutputNamePolicy` via `ArtifactKind::output_name`) |
 | Edits to a document (one per change) | `mda-core/src/edit/` (`DocumentEdit`) |
 | read → hash → refuse → edit → serialize → guard → replace | `mda-ops/src/services/artifact/rewriter.rs` (`ArtifactRewriter`) |
@@ -581,7 +591,7 @@ analysis:
   the engine reports it in the render response (`containsEscape`),
   so every client can apply the same rule. The CLI's human `render` refuses it
   (`render.contains_escape`); `--json` returns the response unchanged.
-- **MCP write tools are off unless `--allow-write`** (when MCP exists): at least `artifact.create|update|patch|delete|rename`,
+- **MCP write tools are off unless `--allow-write`** (when MCP exists): at least `artifact.create|update|patch|delete|rename|repair_title`, `artifact.block.add|delete`,
   `artifact.write_file`, `index.run|create`, `vault.select|use`, `types.set_enabled|set_location`, `types.move.apply`, `vars.file.new`, `vars.meta.tags`,
   `vars.subset.*`, `vars.var.*`, `varsets.save`, `leetcode.record_outcome`, `leetcode.create`, `leetcode.write`.
 

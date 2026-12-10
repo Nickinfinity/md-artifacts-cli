@@ -1,5 +1,5 @@
 vault = "vault"
-params = { path = "AIPrompts/flagged.md", expectedHash = "a8010c689a5807a8509a0316b64f2b74f4fe619bf3fbb897ed5735b02e1bf5c7", newPath = "AIPrompts/f2.md", model = { artifactType = "AIPrompt" } }
+params = { path = "AIPrompts/flagged.md", expectedHash = "6141efe36be80efb58d225ee8c1247d215366cb9f4374bde2fff4da4a35b5f44", newPath = "AIPrompts/f2.md", model = { artifactType = "AIPrompt" } }
 expect_error = "artifact.not_serializable"
 expect_error_params = { reason = "flagged" }
 expect_files = { "AIPrompts/f2.md" = false }

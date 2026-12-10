@@ -88,10 +88,10 @@ fn pa(extra: Value) -> Value {
 fn precompute_h1_h2() -> (String, String) {
     let (_scratch, ctx) = vault("long-scratch");
     let h1 = hash_of(
-        &ctx.call("artifact.create", pa(json!({"model": model("A", "one")})))
+        &ctx.call("artifact.create", pa(json!({"model": model("a", "one")})))
             .unwrap(),
     );
-    let upd = pa(json!({"expectedHash": h1, "model": model("A", "two")}));
+    let upd = pa(json!({"expectedHash": h1, "model": model("a", "two")}));
     let h2 = hash_of(&ctx.call("artifact.update", upd).unwrap());
     assert_ne!(h1, h2);
     (h1, h2)
@@ -108,18 +108,18 @@ fn long_session_hashes_select_under_trace() {
         req(
             3,
             "artifact.create",
-            &pa(json!({"model": model("A", "one")})),
+            &pa(json!({"model": model("a", "one")})),
         ),
         req(4, "artifact.read", &pa(json!({}))),
         req(
             5,
             "artifact.update",
-            &pa(json!({"expectedHash": h1, "model": model("A", "two")})),
+            &pa(json!({"expectedHash": h1, "model": model("a", "two")})),
         ),
         req(
             6,
             "artifact.update",
-            &pa(json!({"expectedHash": h1, "model": model("A", "three")})),
+            &pa(json!({"expectedHash": h1, "model": model("a", "three")})),
         ),
         req(7, "artifact.read", &pa(json!({}))),
         req(8, "system.ops", &json!({})),
@@ -184,7 +184,7 @@ fn pipelined_under_backpressure() {
 fn eof_mid_request() {
     let _clean = Clean("eof");
     let (v, ctx) = vault("eof");
-    let m = model("A", "one");
+    let m = model("a", "one");
     let h = hash_of(
         &ctx.call(
             "artifact.create",
@@ -196,7 +196,7 @@ fn eof_mid_request() {
     let full = req(
         2,
         "artifact.update",
-        &json!({"path": "Templates/a.md", "expectedHash": h, "model": model("A", "two")}),
+        &json!({"path": "Templates/a.md", "expectedHash": h, "model": model("a", "two")}),
     );
     let cut = &full[..full.len() - 10]; // no trailing newline
     let input = format!("{INIT}\n{cut}");
@@ -226,7 +226,7 @@ fn seed_ab(ctx: &Fixture, abs: &Path) -> (Vec<u8>, String, Vec<u8>, String) {
                 .unwrap(),
         )
     };
-    let m = |c: char| model("Big", &c.to_string().repeat(SIZE));
+    let m = |c: char| model("big", &c.to_string().repeat(SIZE));
     ctx.call(
         "artifact.create",
         json!({"path": KILL_PATH, "model": m('a')}),
@@ -273,7 +273,7 @@ fn kill_during_write_leaves_old_or_new() {
         } else {
             ('a', &hash_b, &bytes_a)
         };
-        let upd = json!({"path": KILL_PATH, "expectedHash": h, "model": model("Big", &to.to_string().repeat(SIZE))});
+        let upd = json!({"path": KILL_PATH, "expectedHash": h, "model": model("big", &to.to_string().repeat(SIZE))});
         kill_once(&v, &cfg, &upd, i * 5);
         let now = std::fs::read(&abs).unwrap();
         assert!(

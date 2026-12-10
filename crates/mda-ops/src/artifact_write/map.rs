@@ -68,5 +68,6 @@ pub(crate) fn written(path: String, text: &str) -> WriteResponse {
     WriteResponse {
         hash: ContentHash::of(text.as_bytes()).as_str().to_owned(),
         path,
+        warnings: vec![],
     }
 }

@@ -20,13 +20,13 @@ pub use mda_core::error::{
     LEETCODE_PROGRAM_ENTRY_REJECTED, LEETCODE_PROGRAM_NO_CHANNEL, LEETCODE_PROGRAM_UNKNOWN_CHANNEL,
     LEETCODE_RULE_CODES, LEETCODE_RULE_DISCRIMINATOR, LEETCODE_RULE_KEY_ORDER,
     LEETCODE_TYPE_UNKNOWN, LEETCODE_WARNING_CODES, NAMING_CONTROL_CHAR, NAMING_EDGE_DOT,
-    NAMING_EDGE_SPACE, NAMING_EMPTY, NAMING_ILLEGAL_CHAR, NAMING_MD_EXTENSION, NAMING_NOT_NFC,
-    NAMING_PATH_INJECTION, NAMING_RESERVED, NAMING_TOO_LONG, PATH_ABSOLUTE, PATH_BACKSLASH,
-    PATH_CODES, PATH_CONTROL_CHAR, PATH_DRIVE_OR_SCHEME, PATH_EMPTY, PATH_PARENT_SEGMENT,
-    RENDER_EACH_NOT_LIST, RENDER_JOIN_EMPTY, RENDER_JOIN_RECORD, RENDER_NOT_SCALAR,
-    RENDER_SELF_NESTED, RENDER_UNKNOWN_VAR, RENDER_UNMATCHED_END, RENDER_UNTERMINATED,
-    RENDER_WARNING_CODES, VKS_BAD_KEY, VKS_CONTROL_CHAR, VKS_DUPLICATE_KEY, VKS_INDENT,
-    VKS_INLINE_COMMENT, VKS_LIMIT, VKS_MIXED_LIST, VKS_SYNTAX, VKS_UNREPRESENTABLE,
+    NAMING_EDGE_SPACE, NAMING_EDGE_UNDERSCORE, NAMING_EMPTY, NAMING_ILLEGAL_CHAR,
+    NAMING_MD_EXTENSION, NAMING_NOT_NFC, NAMING_PATH_INJECTION, NAMING_RESERVED, NAMING_TOO_LONG,
+    PATH_ABSOLUTE, PATH_BACKSLASH, PATH_CODES, PATH_CONTROL_CHAR, PATH_DRIVE_OR_SCHEME, PATH_EMPTY,
+    PATH_PARENT_SEGMENT, RENDER_EACH_NOT_LIST, RENDER_JOIN_EMPTY, RENDER_JOIN_RECORD,
+    RENDER_NOT_SCALAR, RENDER_SELF_NESTED, RENDER_UNKNOWN_VAR, RENDER_UNMATCHED_END,
+    RENDER_UNTERMINATED, RENDER_WARNING_CODES, VKS_BAD_KEY, VKS_CONTROL_CHAR, VKS_DUPLICATE_KEY,
+    VKS_INDENT, VKS_INLINE_COMMENT, VKS_LIMIT, VKS_MIXED_LIST, VKS_SYNTAX, VKS_UNREPRESENTABLE,
     VKS_UNSUPPORTED,
 };
 
@@ -172,6 +172,9 @@ pub const ARTIFACT_UNSUPPORTED_TYPE: &str = "artifact.unsupported_type";
 /// A non-index, non-Variables note with neither a code fence nor `%%` flags: it has no payload and every
 /// op that loads it refuses it (spec §7, D-12, D-22). Param `path`.
 pub const ARTIFACT_NO_PAYLOAD: &str = "artifact.no_payload";
+/// A note's H1 is not its file stem (spec §1.5, D-90, D-91): a read warning, a write error. Params `h1`
+/// (`""` when absent), `stem`.
+pub const ARTIFACT_TITLE_MISMATCH: &str = "artifact.title_mismatch";
 /// A `.md` under `LeetCode/` without `MDArtifact_Type: LeetCode` (a tree row's `error`, D-25). Param `path`.
 pub const LEETCODE_NOT_EXERCISE: &str = "leetcode.not_exercise";
 /// `types.move.apply`: a target file already exists; nothing is clobbered (spec §15). Param `path`
@@ -245,6 +248,7 @@ pub const ALL_CODES: &[&str] = &[
     NAMING_TOO_LONG,
     NAMING_MD_EXTENSION,
     NAMING_NOT_NFC,
+    NAMING_EDGE_UNDERSCORE,
     ARTIFACT_NOT_WHOLE_FILE,
     ARTIFACT_MULTI_BLOCK,
     ARTIFACT_IS_INDEX,
@@ -284,6 +288,7 @@ pub const ALL_CODES: &[&str] = &[
     MOVE_SOURCE_KEPT,
     ARTIFACT_UNSUPPORTED_TYPE,
     ARTIFACT_NO_PAYLOAD,
+    ARTIFACT_TITLE_MISMATCH,
     LEETCODE_NOT_EXERCISE,
     LEETCODE_RULE_KEY_ORDER,
     LEETCODE_RULE_DISCRIMINATOR,
@@ -343,6 +348,11 @@ impl From<mda_core::variables::EditError> for OpError {
             // W8: rewriter maps these with the path (D-112); never constructed yet.
             EditError::Patch(_) => Self::new(ARTIFACT_NOT_SERIALIZABLE),
             EditError::WrongType(_) => Self::new(ARTIFACT_BAD_PATH),
+            // The create-time refusal of several blocks on a one-block kind, same params.
+            EditError::NotMultiBlock(_) => Self::new(ARTIFACT_UNREPRESENTABLE)
+                .with("field", "blocks")
+                .with("reason", mda_core::error::FieldReason::MultiBlock.as_str()),
+            EditError::BadBlock(reason) => Self::new(OP_BAD_REQUEST).with("reason", reason),
             EditError::TooLarge { size } => {
                 Self::new(FILE_TOO_LARGE).with("size", size.to_string())
             }

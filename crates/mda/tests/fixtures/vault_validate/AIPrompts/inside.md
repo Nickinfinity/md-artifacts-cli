@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: AIPrompt
 ---
-# Inside
+# inside
 
 %%MD:start%%
 ```yaml VKs

@@ -1,4 +1,14 @@
 [[expect.ops]]
+name = "artifact.block.add"
+summary = "Add a block to a multi-block artifact"
+class = "vault_write"
+
+[[expect.ops]]
+name = "artifact.block.delete"
+summary = "Delete a block; the last one left gives its name to the note"
+class = "vault_write"
+
+[[expect.ops]]
 name = "artifact.create"
 summary = "Create an artifact file from a model"
 class = "vault_write"
@@ -32,6 +42,11 @@ class = "vault_write"
 name = "artifact.render"
 summary = "Render a block with variable values"
 class = "read"
+
+[[expect.ops]]
+name = "artifact.repair_title"
+summary = "Set the H1 to the file stem, keeping the description"
+class = "vault_write"
 
 [[expect.ops]]
 name = "artifact.tree"

@@ -41,7 +41,7 @@ fn list_first_line_is_dev_flat_with_tag() {
     let text = out(&o);
     assert_eq!(
         text.lines().next().unwrap(),
-        "Variables/dev.md  Dev  [flat]  #api"
+        "Variables/dev.md  dev  [flat]  #api"
     );
     assert!(text.contains("\n  VK-host = localhost\n"), "{text}");
     assert!(text.contains("\n  ## Stage Staging box.\n    VK-host = stage.example.com\n"));
@@ -55,7 +55,7 @@ fn search_shows_only_the_matching_var() {
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     let lines: Vec<String> = out(&o).lines().map(str::to_owned).collect();
     assert_eq!(lines.len(), 3, "{lines:?}");
-    assert_eq!(lines[0], "Variables/envs.md  Envs  [sets]");
+    assert_eq!(lines[0], "Variables/envs.md  envs  [sets]");
     assert_eq!(lines[1], "  ## Prod");
     assert!(lines[2].starts_with("    VK-db = "), "{lines:?}");
     assert!(lines[2].contains("eu-west"));
@@ -69,7 +69,7 @@ fn match_prints_four_ranked_lines() {
     let t = out(&o);
     let lines: Vec<&str> = t.lines().collect();
     assert_eq!(lines.len(), 4, "{t}");
-    assert_eq!(lines[0], "0.767  Variables/dev.md  Dev  (2/3 vars, 1 tags)");
+    assert_eq!(lines[0], "0.767  Variables/dev.md  dev  (2/3 vars, 1 tags)");
 }
 
 #[test]
@@ -82,8 +82,8 @@ fn match_json_is_the_op_response() {
         "artifactVars": ["VK-host", "VK-port", "VK-path"],
         "paths": ["Variables/dev.md", "Variables/envs.md", "Variables/team/ops.md"],
         "matches": [
-            {"pathIndex": 0, "subset": {"index": 0, "heading": ""}, "label": "Dev", "score": 0.7666666666666666, "matchRatio": 0.6666666666666666, "tagMatches": 1, "matchedVars": ["VK-host", "VK-port"], "extraVars": []},
-            {"pathIndex": 2, "subset": {"index": 0, "heading": ""}, "label": "Ops", "score": 0.3, "matchRatio": 0.0, "tagMatches": 1, "matchedVars": [], "extraVars": ["VK-user"]},
+            {"pathIndex": 0, "subset": {"index": 0, "heading": ""}, "label": "dev", "score": 0.7666666666666666, "matchRatio": 0.6666666666666666, "tagMatches": 1, "matchedVars": ["VK-host", "VK-port"], "extraVars": []},
+            {"pathIndex": 2, "subset": {"index": 0, "heading": ""}, "label": "ops", "score": 0.3, "matchRatio": 0.0, "tagMatches": 1, "matchedVars": [], "extraVars": ["VK-user"]},
             {"pathIndex": 1, "subset": {"index": 0, "heading": "Stage"}, "label": "Stage", "score": 0.2333333333333333, "matchRatio": 0.3333333333333333, "tagMatches": 0, "matchedVars": ["VK-host"], "extraVars": []},
             {"pathIndex": 1, "subset": {"index": 1, "heading": "Prod"}, "label": "Prod", "score": 0.2333333333333333, "matchRatio": 0.3333333333333333, "tagMatches": 0, "matchedVars": ["VK-host"], "extraVars": ["VK-db"]}
         ]
@@ -139,9 +139,9 @@ fn save_prints_wrote_and_creates_the_file() {
     );
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     let t = out(&o);
-    assert!(t.starts_with("wrote Variables/local-dev.md  "), "{t}");
+    assert!(t.starts_with("wrote Variables/Local_Dev.md  "), "{t}");
     let body =
-        std::fs::read_to_string(std::path::Path::new(&v).join("Variables/local-dev.md")).unwrap();
+        std::fs::read_to_string(std::path::Path::new(&v).join("Variables/Local_Dev.md")).unwrap();
     assert!(body.contains("VK-a"), "{body}");
     assert!(body.contains("env"), "{body}");
 }

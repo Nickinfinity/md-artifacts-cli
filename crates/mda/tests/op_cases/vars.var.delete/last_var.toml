@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/sub/nested.md", "expectedHash" = "8a19147fc64a4b6d7ac9d3a65f938b3b5784e99743faae7e00342fd782c40412", "name" = "VK-x" }
-expect = { "path" = "Variables/sub/nested.md", "hash" = "ee7137507449f6040e91f27e26524d7f358546172cf098b192e621ea4932144b" }
-expect_files = { "Variables/sub/nested.md" = "---\nMDArtifact_Type: Variables\n---\n# Nested\n" }
+params = { "path" = "Variables/sub/nested.md", "expectedHash" = "5aeab7a50bb4eae9761beef4e381c80fabe66bbf94fae221177206be8faf35d1", "name" = "VK-x" }
+expect = { "path" = "Variables/sub/nested.md", "hash" = "b29635bfca79f8858a8c56ae8ae7cdb551b7e927870ac3e8dda06733ce61cf8d" }
+expect_files = { "Variables/sub/nested.md" = "---\nMDArtifact_Type: Variables\n---\n# nested\n" }

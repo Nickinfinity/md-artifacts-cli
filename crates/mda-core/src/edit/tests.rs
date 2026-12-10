@@ -256,3 +256,27 @@ fn update_document_compares_the_path_folder_type() {
         ))
     ));
 }
+
+#[test]
+fn repair_title_replaces_or_inserts_the_h1_and_keeps_the_description() {
+    let e = RepairTitle { stem: "b".into() };
+    let edited = |c: &str| match run(&e, c, 1 << 20) {
+        Ok(Edited::Bytes(t)) => t,
+        other => format!("{other:?}"),
+    };
+    assert_eq!(
+        edited("---\nMDArtifact_Type: Snippet\n---\n# B\nKept\n\n```sh\nls\n```\n"),
+        "---\nMDArtifact_Type: Snippet\n---\n# b\nKept\n\n```sh\nls\n```\n"
+    );
+    assert_eq!(
+        edited("---\nMDArtifact_Type: Snippet\n---\n\n```sh\nls\n```\n"),
+        "---\nMDArtifact_Type: Snippet\n---\n# b\n\n```sh\nls\n```\n"
+    );
+    let bad = RepairTitle {
+        stem: "a\nb".into(),
+    };
+    assert!(matches!(
+        run(&bad, SNIPPET, 1 << 20),
+        Err(EditError::Patch(_))
+    ));
+}

@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Variables
 ---
-# Legacy
+# hosts
 
 ```yaml VKs
 VK-host: localhost

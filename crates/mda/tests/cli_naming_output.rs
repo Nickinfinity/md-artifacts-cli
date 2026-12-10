@@ -21,7 +21,7 @@ fn out(args: &[&str]) -> (Option<i32>, String, String) {
 fn prints_the_name() {
     assert_eq!(
         out(&["Templates/component.md"]),
-        (Some(0), "Button.tsx\n".into(), String::new())
+        (Some(0), "component.tsx\n".into(), String::new())
     );
 }
 
@@ -46,5 +46,5 @@ fn refusal_is_english_and_nonzero() {
 #[test]
 fn json_is_the_response() {
     let (_, o, _) = out(&["Templates/component.md", "--json"]);
-    assert_eq!(o.trim(), r#"{"fileName":"Button.tsx"}"#);
+    assert_eq!(o.trim(), r#"{"fileName":"component.tsx"}"#);
 }

@@ -1,0 +1,5 @@
+vault = "vault"
+params = { title = "C# Tips" }
+expect_error = "naming.illegal_char"
+expect_error_params = {}
+expect_files = { "Variables/C#_Tips.md" = false }

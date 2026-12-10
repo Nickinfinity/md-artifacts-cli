@@ -1,0 +1,4 @@
+# F8.6: a typed title that derives the current stem is a plain H1 edit: no move, same path.
+vault = "vault"
+params = { path = "Templates/edit.md", expectedHash = "2da3ae717d395d1a5101b571f0991808849455c3414746bea0060500dab79433", edit = { field = "title", value = " edit " } }
+expect = { path = "Templates/edit.md", hash = "2da3ae717d395d1a5101b571f0991808849455c3414746bea0060500dab79433" }

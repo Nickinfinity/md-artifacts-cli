@@ -1,7 +1,7 @@
 ---
 MDArtifact_Type: Snippet
 ---
-# Defaults only
+# defaults_only
 
 ```yaml VKs
 VK-a: 1

@@ -10,6 +10,7 @@ use mda_core::model::PayloadKind;
 use mda_core::parse::decode;
 use mda_core::registry::ArtifactType;
 
+use super::TitleCheck;
 use crate::artifact::{MAX_ARTIFACT_BYTES, bad_path, refuse_no_payload};
 use crate::artifact_write::{
     WriteResponse, map_patch, map_serialize, max_bytes, not_serializable, written,
@@ -98,7 +99,12 @@ impl ArtifactRewriter {
             "an edit's mode() must agree with the variant it returns"
         );
         match edited {
-            Edited::Bytes(text) => Ok(text),
+            Edited::Bytes(text) => {
+                // The outgoing H1 of a surgical edit is the one in the patched bytes.
+                let out = DocumentParser::new().parse(&text, err_path);
+                TitleCheck::refuse(err_path, out.frontmatter.title.as_deref())?;
+                Ok(text)
+            }
             Edited::Model(model) => {
                 // Data-loss protection: a model that says `fence` for a flagged file (or has no
                 // `paths` for an index) would silently drop notes, flags or `paths` (W-7).
@@ -108,9 +114,11 @@ impl ArtifactRewriter {
                 if paths && model.paths.is_empty() {
                     return Err(not_serializable(Refusal::Index));
                 }
-                DocumentWriter::new()
+                let text = DocumentWriter::new()
                     .write(&model, max_bytes())
-                    .map_err(|e| map_serialize(e, err_path))
+                    .map_err(|e| map_serialize(e, err_path))?;
+                TitleCheck::refuse(err_path, Some(&model.title))?;
+                Ok(text)
             }
         }
     }
@@ -170,7 +178,7 @@ mod tests {
     use super::*;
     use crate::services::memory::run;
 
-    const NOTE: &str = "---\nMDArtifact_Type: Snippet\n---\n# Seeded\n\n```sh\necho hi\n```\n";
+    const NOTE: &str = "---\nMDArtifact_Type: Snippet\n---\n# a\n\n```sh\necho hi\n```\n";
 
     #[test]
     fn rewrite_replaces_in_the_memory_store_and_conflict_names_the_virtual_path() {
@@ -196,12 +204,12 @@ mod tests {
                 (e.code, e.params["path"].as_str()),
                 ("file.conflict", "Snippets/a.md")
             );
-            model.title = "Changed".into();
+            model.description = "Changed".into();
             let h = ContentHash::of(NOTE.as_bytes());
             rw.rewrite(cx, &r, h.as_str(), &UpdateDocument { model })
                 .unwrap();
             let now = store.read("Snippets/a.md".as_ref(), 1 << 20).unwrap();
-            assert!(String::from_utf8(now).unwrap().contains("# Changed"));
+            assert!(String::from_utf8(now).unwrap().contains("Changed"));
         });
     }
 }
