@@ -11,6 +11,7 @@ use crate::language::is_markdown;
 use crate::model::{ArtifactModel, Layout, PayloadKind};
 use crate::parse::fm_lines::strip;
 use crate::payload::read::flags::extract_flagged_regions;
+use crate::payload::scope::VarScope;
 use crate::payload::write::markdown_payload;
 
 /// The payload format of a Template note: flags for Markdown output, one fence otherwise.
@@ -56,10 +57,10 @@ pub(crate) fn flag_chrome(l: &Layout) -> bool {
 }
 
 impl PayloadReader for MarkdownTemplatePayload {
-    fn read(&self, content: &str, layout: PayloadKind) -> PayloadParts {
+    fn read(&self, content: &str, layout: PayloadKind, scope: &dyn VarScope) -> PayloadParts {
         match layout {
-            PayloadKind::Flags => FLAGGED.read(content, layout),
-            _ => SINGLE_FENCE.read(content, layout),
+            PayloadKind::Flags => FLAGGED.read(content, layout, scope),
+            _ => SINGLE_FENCE.read(content, layout, scope),
         }
     }
 }

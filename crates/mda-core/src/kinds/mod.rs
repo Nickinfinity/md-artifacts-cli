@@ -18,6 +18,7 @@ pub use registry::KindRegistry;
 use crate::model::PayloadKind;
 use crate::naming::policy::OutputNamePolicy;
 use crate::payload::PayloadFormat;
+use crate::payload::scope::VarScope;
 use crate::properties::PropertySchema;
 
 /// One artifact type's behaviour. Pattern: Abstract Factory (each kind hands out its type's
@@ -41,6 +42,9 @@ pub trait ArtifactKind: Sync {
     /// The type's output-file-name policy; `None` for kinds that are not written to a workspace as
     /// a file of their own name (W8, T8.1 routes `naming::output_name` through it).
     fn output_name(&self) -> Option<&'static dyn OutputNamePolicy>;
+
+    /// How the type binds its `yaml VKs` defaults (W9, D-121).
+    fn var_scope(&self) -> &'static dyn VarScope;
 }
 
 #[cfg(test)]
@@ -58,6 +62,19 @@ mod tests {
             let want = matches!(d.artifact_type, T::Template | T::AIAgentsInstructions);
             assert_eq!(k.output_name().is_some(), want, "{:?}", d.artifact_type);
             assert_eq!(d.output_name_key.is_some(), want, "{:?}", d.artifact_type);
+        }
+    }
+
+    #[test]
+    fn every_kind_maps_its_var_scope() {
+        // Seam (D-121): wholly-fenced and file kinds bind per file, fragment kinds per block.
+        for k in KindRegistry::all() {
+            let d = k.descriptor();
+            let want = match d.artifact_type {
+                T::Template | T::AIAgentsInstructions | T::AIPrompt | T::LeetCode => "file",
+                T::Snippet | T::Command | T::Variables => "block",
+            };
+            assert_eq!(k.var_scope().name(), want, "{:?}", d.artifact_type);
         }
     }
 }

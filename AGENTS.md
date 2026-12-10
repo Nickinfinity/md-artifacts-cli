@@ -3,6 +3,13 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-10): W9 seam of plan `refactoring-reformat` (MAC-41) — behaviour-neutral**: render runs as `DirectiveNode`s over one
+> `RenderContext` (`render/interp/`, `eval.rs` gone); join is one `JoinStrategy` struct per technique + `JoinRefusalScanner` (`render/join/`;
+> `JoinTechnique::strategy()`); `TerminalSafety` (`render/safety.rs`, `has_terminal_control` gone); `VarScope` (`FileScope`, `BlockScope`;
+> `payload/scope.rs`, `ArtifactKind::var_scope`, `PayloadReader::read(content, layout, scope)`; seam: both bind as before); `DocumentBuilder`
+> (`document/builder.rs`, `index_create::model` gone); `PrefillInput` per source, `TreeLister` + `TreeEntrySummarizer`, `VariablesEditor`
+> (`Services.variables`) in `mda-ops/src/services/`; `SetScorer` / `SetApplier` (`varset/`, free `score` / `order` / `apply` gone); op cases
+> `render.text/limit_{output,iterations}`; protocol 3.0 (unreleased).
 > **Status (2026-12-09): W8 follow-ups (MAC-40)**: D-118 — Markdown payloads are always `%%MD:` flags, every other payload a
 > fence in its language; the writer turns all-Markdown models into flags (`payload/write.rs` `markdown_payload`; `language::is_markdown` the one
 > predicate), a note with a Markdown payload fence (or a fenced `AIPrompt`) is refused `artifact.markdown_fence{path}` (`refuse_no_payload`,
@@ -303,13 +310,13 @@ md-artifacts-cli/
 │   │       ├── payload/       # THE payload formats (W7): role traits + PayloadFormat, one unit struct per format (markdown_template.rs: Markdown Templates written with flags), read/ (fence.rs: THE fence rule, sections, flags scanner), write.rs, patch.rs, contract.rs (suite, `test-fakes`)
 │   │       │   └── text.rs    # JS string semantics (trim, line split) + decode
 │   │       ├── vks/           # {mod, control, yaml, value, emit, visit}.rs — the vks codec (YAML only, read and emit; W7e); visit.rs VarValueVisitor (W7)
-│   │       ├── render/        # token substitution + the directive engine (paths, each/end, join, limits)
+│   │       ├── render/        # token substitution + the directive engine (paths, each/end, join, limits); interp/ (W9: DirectiveNode nodes over RenderContext, build.rs), join/ (W9: JoinStrategy, one struct per technique, scanner.rs JoinRefusalScanner), safety.rs (TerminalSafety)
 │   │       ├── names/         # THE name catalogue: types.rs (type / folder names), keys.rs (frontmatter disk keys), mod.rs (prefixes, `prop_key`) (W1; split W6)
 │   │       ├── properties/    # THE frontmatter keys (W6): PropertyKey (disk, wire, shape, read/write binding), PropertySchema, SharedProperties, CompositeSchema, per-kind schemas, UnionProperties (seam-only)
 │   │       ├── naming.rs      # NameError, NameField, default stem (§14.1); naming/{slug,reserved}.rs; naming/rules/ (W8: NameRule structs, NameChain statics STEM_RULES / SEGMENT_RULES / OUTPUT_RULES); naming/stem.rs (StemTitle); naming/policy.rs (OutputNamePolicy: TemplateNaming, AgentTargetNaming, `output_name`)
 │   │       ├── edit/          # THE edits (W8): DocumentEdit (mode + apply → Edited), EditContext, EditError; artifact.rs (UpdateDocument, PatchField, SetTags), vars.rs (the 8 Variables edits), title.rs (RepairTitle), blocks.rs (AddBlock, DeleteBlock)
 │   │       ├── multi_index.rs # index links, safe_rel_path (rejection authority)
-│   │       ├── varset/        # shapes, sub-sets, search text; score.rs: scoring, order, apply (W5b)
+│   │       ├── varset/        # shapes, sub-sets, search text; score.rs: profiles, scores, changes (W5b); scorer.rs SetScorer, applier.rs SetApplier (W9)
 │   │       ├── variables.rs   # Variables-file edits: sub-sets, vars, name rule, shapes (W5)
 │   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7)
 │   │       ├── hash.rs        # ContentHash (SHA-256 hex; W4a)
@@ -330,7 +337,7 @@ md-artifacts-cli/
 │   │       ├── system.rs · system/catalog.rs  # system.version / system.ops · TypeCatalog (the `initialize.types` rows from KindRegistry; W5)
 │   │       ├── testing.rs     # `Fixture`: a Session + Services by constructor, for tests and doctests (W4c)
 │   │       ├── session/       # Session (State), VaultResolver (FlagStep, DefaultStep), VaultInspector (W4b)
-│   │       ├── services/      # Services (artifacts, events, factories), StoreFactory, FileSinkFactory (Fs + memory impls) (W4b); artifact/ (W8: ArtifactService Facade over ArtifactReaderService, ArtifactCreator, ArtifactRewriter (Template Method), ArtifactRenamer (`rename_with`), ArtifactDeleter; title.rs TitleCheck; collision.rs CaseCollisionRule); type_move/ (MovePlan, TypeMoveCommand)
+│   │       ├── services/      # Services (artifacts, events, factories), StoreFactory, FileSinkFactory (Fs + memory impls) (W4b); artifact/ (W8: ArtifactService Facade over ArtifactReaderService, ArtifactCreator, ArtifactRewriter (Template Method), ArtifactRenamer (`rename_with`), ArtifactDeleter; title.rs TitleCheck; collision.rs CaseCollisionRule); type_move/ (MovePlan, TypeMoveCommand); prefill.rs (W9: PrefillInput per source), tree.rs (TreeLister, TreeEntrySummarizer), variables.rs (VariablesEditor Facade)
 │   │       ├── events/        # DomainEvent, EventPublisher (`standard()`), EventSubscriber, EventOutcome; link_rewriter.rs (LinkRewriter); links/ (index-link scan and rewrite) (W8)
 │   │       ├── steps.rs       # ReversibleStep, StepRunner (compensation; W8)
 │   │       ├── ops_list.rs    # THE registration list: a `static FACTORY: CommandFactory`, one `entry::<XRequest>(summary)` per op (W2)
@@ -473,7 +480,10 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | The defaults fence info string (`yaml VKs`) | `mda-core/src/payload/mod.rs` (`DEFAULTS_INFO`) |
 | The flag-region scanner | `mda-core/src/payload/read/flags.rs` (`scan_flags`) |
 | Token substitution, directives, expansion limits | `mda-core/src/render/` (tokenizes only through `TOKEN_PATTERN`) |
-| Joining a Command into one line (techniques, the refusal scanner) | `mda-core/src/render/join.rs` |
+| Joining a Command into one line (techniques, the refusal scanner) | `mda-core/src/render/join/` (`JoinStrategy` per technique, `JoinRefusalScanner`) |
+| The terminal-control rule (`containsEscape`) | `mda-core/src/render/safety.rs` (`TerminalSafety`) |
+| Which defaults fence binds to which block | `mda-core/src/payload/scope.rs` (`VarScope`: `FileScope`, `BlockScope`, via `ArtifactKind::var_scope`) |
+| An empty artifact model (prefill, new Variables file, index) | `mda-core/src/document/builder.rs` (`DocumentBuilder`) |
 | The vks codec · walks over a value (emit, limits, search text) | `mda-core/src/vks/` · `vks/visit.rs` (`VarValueVisitor`) |
 | `vks.*` codes | `mda-core/src/error.rs` (listed in `mda-ops` `ALL_CODES`) |
 | JS trim / line split / decoding | `mda-core/src/parse/text.rs` |
@@ -489,7 +499,7 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Variables-file addressing, names, model (`SubsetRef`, `is_var_name`, `model_of`) · the edits | `mda-core/src/variables.rs` · `mda-core/src/edit/vars.rs` |
 | The bounded walk (symlink rule, starts) · its caps | `mda-vault/src/adapters/walk.rs` (`FsVaultWalk`) · `mda-core/src/ports/budget.rs` (`WalkBudget`) |
 | The validate / type-move scope walk | `mda-ops/src/scope.rs` (`scope`) over `VaultWalk` |
-| Var-set scoring, apply, search text | `mda-core/src/varset/` |
+| Var-set scoring, apply, search text | `mda-core/src/varset/` (`SetScorer`, `SetApplier`) |
 | LeetCode layout blocks (raw ranges, field mapping) | `mda-core/src/leetcode/layout/` (types: `leetcode/model/layout.rs`) |
 | LeetCode canonical emission, scalar quoting | `mda-core/src/leetcode/emit/` (`quote.rs` the only quoting) |
 | The render variable rule | `mda-core/src/render/` (`variable_names`) |
@@ -593,7 +603,7 @@ analysis:
 - **No panics on input:** `#![forbid(unsafe_code)]`; `unwrap`/`expect`/`panic!` denied outside tests.
 - **stdout discipline** in `serve`/`mcp` (above): a stray byte breaks every client.
 - **Terminal safety for rendered output:** clients that send rendered text to a terminal refuse
-  content containing a terminal control (C0 except TAB/LF, a CR before LF exempt; DEL; C1 — `has_terminal_control`);
+  content containing a terminal control (C0 except TAB/LF, a CR before LF exempt; DEL; C1 — `TerminalSafety::contains_control`);
   the engine reports it in the render response (`containsEscape`),
   so every client can apply the same rule. The CLI's human `render` refuses it
   (`render.contains_escape`); `--json` returns the response unchanged.

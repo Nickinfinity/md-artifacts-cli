@@ -66,7 +66,11 @@ pub fn spans_match_read(f: &dyn PayloadFormat, content: &str) {
     // The reader sees the note without its head, as `DocumentParser` feeds it.
     let view = crate::document::head::Head::of(content, parsed.frontmatter.artifact_type)
         .payload_view(content);
-    let read = f.read(&view, parsed.layout.payload);
+    let read = f.read(
+        &view,
+        parsed.layout.payload,
+        crate::kinds::KindRegistry::of(parsed.frontmatter.artifact_type).var_scope(),
+    );
     let at =
         |r: std::ops::Range<usize>| js_trim_end(content.get(r).unwrap_or("<bad span>")).to_owned();
     if read.blocks.is_empty() {

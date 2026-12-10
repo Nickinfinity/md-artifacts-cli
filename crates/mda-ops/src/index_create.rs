@@ -1,6 +1,7 @@
 //! `index.create` (spec §8): scaffold a template index plus one empty sibling artifact per path, every
 //! check done before the first write, collisions skipped (never overwritten).
 
+use mda_core::document::DocumentBuilder;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -177,7 +178,9 @@ fn derive_link(
 /// carried by the type's own key (`extension` or `target`).
 fn sibling(t: ArtifactType, link: &str, norm: &str) -> ArtifactModel {
     let base = norm.rsplit('/').next().unwrap_or(norm);
-    let mut m = model(t, link.rsplit('/').next().unwrap_or(link));
+    let mut m = DocumentBuilder::new(t)
+        .title(link.rsplit('/').next().unwrap_or(link))
+        .build();
     match t.info().output_name_key {
         Some(OutputNameKey::Extension) => m.extension = node_ext(base).to_owned(),
         Some(OutputNameKey::Target) => m.target = base.to_owned(),
@@ -189,7 +192,7 @@ fn sibling(t: ArtifactType, link: &str, norm: &str) -> ArtifactModel {
 
 /// The index: `index: true`, one numbered `[[link]]` per sibling.
 fn index_model(t: ArtifactType, links: &[String], name: &str) -> ArtifactModel {
-    let mut m = model(t, name);
+    let mut m = DocumentBuilder::new(t).title(name).build();
     m.index = true;
     let code = links
         .iter()
@@ -216,27 +219,6 @@ fn index_name(links: &[String]) -> String {
         name = format!("index-{n}");
     }
     name
-}
-
-pub(crate) fn model(t: ArtifactType, title: &str) -> ArtifactModel {
-    ArtifactModel {
-        artifact_type: t,
-        title: title.to_owned(),
-        description: String::new(),
-        tags: vec![],
-        extension: String::new(),
-        output_file_name: String::new(),
-        provider: String::new(),
-        model: String::new(),
-        version: String::new(),
-        env: String::new(),
-        target: String::new(),
-        index: false,
-        paths: vec![],
-        sug_dir: vec![],
-        blocks: vec![],
-        layout: Default::default(),
-    }
 }
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};

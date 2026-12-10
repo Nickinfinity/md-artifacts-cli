@@ -52,4 +52,8 @@ impl ArtifactKind for SnippetKind {
     fn output_name(&self) -> Option<&'static dyn crate::naming::policy::OutputNamePolicy> {
         None
     }
+
+    fn var_scope(&self) -> &'static dyn crate::payload::scope::VarScope {
+        &crate::payload::scope::BLOCK_SCOPE
+    }
 }

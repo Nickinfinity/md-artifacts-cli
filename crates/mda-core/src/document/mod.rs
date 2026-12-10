@@ -2,6 +2,7 @@
 //! the wire models, the [`parser::DocumentParser`], the [`writer::DocumentWriter`] with its mandatory
 //! [`guard::RoundTripGuard`], the [`patcher::Patcher`] and the [`visitor::DocumentVisitor`].
 
+pub mod builder;
 pub mod error;
 pub mod guard;
 pub(crate) mod head;
@@ -14,6 +15,7 @@ pub mod writer;
 use crate::model::{Frontmatter, Layout, ModelBlock};
 use crate::registry::ArtifactType;
 
+pub use builder::DocumentBuilder;
 pub use error::SerializeError;
 pub use guard::RoundTripGuard;
 pub use mapper::DocumentMapper;

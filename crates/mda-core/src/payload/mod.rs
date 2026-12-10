@@ -10,6 +10,7 @@ pub mod markdown_template;
 pub mod multi_fence;
 pub mod patch;
 pub mod read;
+pub mod scope;
 pub mod single_fence;
 pub mod unsupported;
 pub mod variable_sets;
@@ -75,9 +76,10 @@ pub struct PayloadParts {
 /// fn _takes(_: &dyn mda_core::payload::PayloadReader) {}
 /// ```
 pub trait PayloadReader: Sync {
-    /// Read the payload of the whole note `content`; `layout` is the parser's candidate (Flags when
+    /// Read the payload of the whole note `content`; `scope` binds the defaults fence (D-123); `layout` is the parser's candidate (Flags when
     /// flag regions were found, else Index when `MDArtifact_Index` is true, else Fence; D-86).
-    fn read(&self, content: &str, layout: PayloadKind) -> PayloadParts;
+    fn read(&self, content: &str, layout: PayloadKind, scope: &dyn scope::VarScope)
+    -> PayloadParts;
 }
 
 /// Writes a model's payload (the body after the frontmatter). Pattern: Strategy (write role).

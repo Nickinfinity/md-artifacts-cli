@@ -10,13 +10,14 @@ use super::{
     FlaggedMarkdownPayload, IndexListPayload, MultiFencePayload, PayloadParts, PayloadReader,
     SingleFencePayload, UnsupportedPayload, VariableSetsPayload,
 };
-use crate::error::{Limit, VKS_LIMIT, VarsError};
+use crate::error::VarsError;
 use crate::model::{Layout, ParsedBlock, ParsedVar, PayloadKind};
 use crate::parse::fm_lines::strip;
 use crate::parse::text::js_trim;
 use crate::parse::tokens;
+use crate::payload::scope::{ScopeUnit, VarScope};
 use crate::payload::{DEFAULTS_INFO, PAYLOAD_LANG};
-use crate::vks::{MAX_BLOCK_DEFAULTS, VksValue};
+use crate::vks::VksValue;
 use flags::scan_flags;
 use std::collections::{HashMap, HashSet};
 
@@ -53,15 +54,15 @@ pub(crate) fn overlay(
 
 /// The classic fence payload: top-level vars are the file's defaults **only** (no token detection),
 /// blocks are the `##` sections.
-pub(crate) fn fenced(content: &str) -> PayloadParts {
+pub(crate) fn fenced(content: &str, scope: &dyn VarScope) -> PayloadParts {
     let (code, fence_lang) = fence::code_block(strip(content)).unwrap_or_default();
-    let (vars, vars_error) =
-        fence::parse_vars(content).map_or_else(|e| (vec![], Some(e)), |v| (v, None));
+    let (blocks, bound) = sections::parse_blocks(content, scope);
+    let (vars, vars_error) = bound.file.map_or_else(|e| (vec![], Some(e)), |v| (v, None));
     PayloadParts {
         code,
         fence_lang,
         vars,
-        blocks: sections::parse_blocks(content),
+        blocks,
         vars_error,
         layout: Layout::default(),
     }
@@ -70,8 +71,8 @@ pub(crate) fn fenced(content: &str) -> PayloadParts {
 /// A flag-less file: the fenced payload, or, for an index note with no content fence, its body (the
 /// member list). A `vks` fence is the defaults section, not content. Any other note with no fence
 /// is a fenced payload with no blocks (`load_at` refuses it).
-pub(crate) fn unflagged(content: &str, index: bool) -> PayloadParts {
-    let fenced = fenced(content);
+pub(crate) fn unflagged(content: &str, index: bool, scope: &dyn VarScope) -> PayloadParts {
+    let fenced = fenced(content, scope);
     let has_content_fence =
         !fenced.code.is_empty() && fenced.fence_lang.as_deref() != Some(DEFAULTS_INFO);
     // An empty content fence is the written form of an empty body: a fenced payload, not a list.
@@ -103,22 +104,20 @@ pub(crate) fn unflagged(content: &str, index: bool) -> PayloadParts {
 /// A flag-delimited payload: region content is the artifact, verbatim. One region is a single-block
 /// file; two or more become blocks. Vars are detected per region and overlaid with the file's
 /// defaults; a defaults error goes on the artifact only (blocks keep `""` defaults, no error).
-pub(crate) fn flagged(content: &str) -> PayloadParts {
+pub(crate) fn flagged(content: &str, scope: &dyn VarScope) -> PayloadParts {
     let scan = scan_flags(strip(content));
     let regions = &scan.regions;
-    let mut defaults = fence::parse_vars(content);
-    // Every block gets every default (TS parity), so output is regions x defaults: refuse the
-    // overlay past the cap, before it is built. Same path as a failed defaults fence.
-    let n = defaults.as_ref().map_or(0, Vec::len);
-    if regions.len() > 1 && regions.len().saturating_mul(n) > MAX_BLOCK_DEFAULTS {
-        defaults = Err(VarsError::new(VKS_LIMIT, 0)
-            .with("limit", Limit::BlockDefaults.as_str())
-            .with("max", MAX_BLOCK_DEFAULTS.to_string()));
-    }
-    let vars_for = |code: &str| overlay(tokens::detect_vars(code), defaults.clone());
+    let units: Vec<ScopeUnit<'_>> = regions
+        .iter()
+        .map(|r| ScopeUnit {
+            code: &r.content,
+            gap: None,
+        })
+        .collect();
+    let bound = scope.bind(content, &units);
     let (code, vars, vars_error) = match regions.first() {
         Some(first) => {
-            let (vars, err) = vars_for(&first.content);
+            let (vars, err) = overlay(tokens::detect_vars(&first.content), bound.file.clone());
             (first.content.clone(), vars, err)
         }
         None => (String::new(), vec![], None),
@@ -126,12 +125,13 @@ pub(crate) fn flagged(content: &str) -> PayloadParts {
     let blocks = if regions.len() > 1 {
         regions
             .iter()
-            .map(|r| ParsedBlock {
+            .zip(&bound.units)
+            .map(|(r, defaults)| ParsedBlock {
                 heading: r.name.clone(),
                 description: String::new(),
                 code: r.content.clone(),
                 fence_lang: Some(PAYLOAD_LANG.into()),
-                vars: vars_for(&r.content).0,
+                vars: overlay(tokens::detect_vars(&r.content), defaults.clone()).0,
                 vars_error: None,
             })
             .collect()
@@ -153,47 +153,47 @@ pub(crate) fn flagged(content: &str) -> PayloadParts {
 }
 
 /// The payload `layout` names: the one dispatch a format without a layout of its own shares.
-fn by_layout(content: &str, layout: PayloadKind) -> PayloadParts {
+fn by_layout(content: &str, layout: PayloadKind, scope: &dyn VarScope) -> PayloadParts {
     match layout {
-        PayloadKind::Flags => flagged(content),
-        PayloadKind::Index => unflagged(content, true),
-        PayloadKind::Fence => fenced(content),
+        PayloadKind::Flags => flagged(content, scope),
+        PayloadKind::Index => unflagged(content, true, scope),
+        PayloadKind::Fence => fenced(content, scope),
     }
 }
 
 impl PayloadReader for SingleFencePayload {
-    fn read(&self, content: &str, _layout: PayloadKind) -> PayloadParts {
-        fenced(content)
+    fn read(&self, content: &str, _layout: PayloadKind, scope: &dyn VarScope) -> PayloadParts {
+        fenced(content, scope)
     }
 }
 
 impl PayloadReader for MultiFencePayload {
-    fn read(&self, content: &str, _layout: PayloadKind) -> PayloadParts {
-        fenced(content)
+    fn read(&self, content: &str, _layout: PayloadKind, scope: &dyn VarScope) -> PayloadParts {
+        fenced(content, scope)
     }
 }
 
 impl PayloadReader for FlaggedMarkdownPayload {
-    fn read(&self, content: &str, _layout: PayloadKind) -> PayloadParts {
-        flagged(content)
+    fn read(&self, content: &str, _layout: PayloadKind, scope: &dyn VarScope) -> PayloadParts {
+        flagged(content, scope)
     }
 }
 
 impl PayloadReader for VariableSetsPayload {
-    fn read(&self, content: &str, layout: PayloadKind) -> PayloadParts {
-        by_layout(content, layout)
+    fn read(&self, content: &str, layout: PayloadKind, scope: &dyn VarScope) -> PayloadParts {
+        by_layout(content, layout, scope)
     }
 }
 
 impl PayloadReader for IndexListPayload {
-    fn read(&self, content: &str, _layout: PayloadKind) -> PayloadParts {
-        unflagged(content, true)
+    fn read(&self, content: &str, _layout: PayloadKind, scope: &dyn VarScope) -> PayloadParts {
+        unflagged(content, true, scope)
     }
 }
 
 impl PayloadReader for UnsupportedPayload {
-    fn read(&self, content: &str, layout: PayloadKind) -> PayloadParts {
-        by_layout(content, layout)
+    fn read(&self, content: &str, layout: PayloadKind, scope: &dyn VarScope) -> PayloadParts {
+        by_layout(content, layout, scope)
     }
 }
 
@@ -227,7 +227,11 @@ mod tests {
                 serde_json::from_value(l["payload"].clone()).unwrap_or_default()
             });
             let content = crate::document::head::Head::of(&content, t).payload_view(&content);
-            let got = KindRegistry::of(t).payload(layout).read(&content, layout);
+            let got = KindRegistry::of(t).payload(layout).read(
+                &content,
+                layout,
+                KindRegistry::of(t).var_scope(),
+            );
             assert_eq!(got.code, want["code"], "{id}: code");
             assert_eq!(
                 serde_json::to_value(&got.blocks).unwrap(),
@@ -263,6 +267,7 @@ mod tests {
     use super::*;
     use crate::document::DocumentParser;
     use crate::error::{VKS_SYNTAX, VarsError};
+    use crate::payload::scope::FILE_SCOPE;
 
     #[test]
     fn index_note_reads_as_the_index_layout_with_its_members() {
@@ -290,7 +295,7 @@ mod tests {
 
     #[test]
     fn one_flagged_region_is_a_single_block_file() {
-        let p = flagged(&regions(&[("r", "Hi <VK-a>")]));
+        let p = flagged(&regions(&[("r", "Hi <VK-a>")]), &FILE_SCOPE);
         assert_eq!(p.code, "Hi <VK-a>");
         assert_eq!(p.fence_lang.as_deref(), Some("markdown"));
         assert!(p.blocks.is_empty());
@@ -303,7 +308,7 @@ mod tests {
             "```yaml VKs\nVK-a: 1\nVK-b: 2\n```\n{}",
             regions(&[("one", "x <VK-a>"), ("two", "y <VK-c>")])
         );
-        let p = flagged(&content);
+        let p = flagged(&content, &FILE_SCOPE);
         assert_eq!(p.blocks.len(), 2);
         assert_eq!(p.blocks[0].heading, "one");
         assert_eq!(p.blocks[1].fence_lang.as_deref(), Some("markdown"));

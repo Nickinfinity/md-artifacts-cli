@@ -1,19 +1,20 @@
 //! `varsets.match` / `varsets.apply` / `varsets.save` (W5b, spec §13.3): rank Variables sub-sets
 //! against an artifact, apply one as a diff (nothing written), save values as a new Variables file.
 
+use mda_core::document::DocumentBuilder;
 use mda_core::document::DocumentMapper;
 use mda_core::model::{ModelBlock, ParsedArtifact, ParsedVar};
 use mda_core::parse::text::js_trim;
 use mda_core::registry::ArtifactType;
 use mda_core::render::{Values, check_values, select_block, variable_names};
 use mda_core::variables::{SubsetRef, is_var_name, target};
-use mda_core::varset::{Applied, Profile, Score, order, subsets};
+use mda_core::varset::{Applied, Profile, Score, SetApplier, SetScorer, subsets};
 
 use crate::artifact::{artifact_path, bad_path, load_at, locate, locate_generic};
 use crate::artifact_write::WriteResponse;
 use crate::render::render_error;
 use crate::vars::{create_variables_file, scan};
-use crate::{OpError, error, index_create};
+use crate::{OpError, error};
 
 /// `varsets.match` params: the artifact and an optional block index.
 ///
@@ -92,9 +93,9 @@ pub struct MatchResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_core::{variables::SubsetRef, varset::{score, Profile}};
+/// use mda_core::{variables::SubsetRef, varset::{Profile, SetScorer}};
 /// let m = mda_ops::varsets::Match { path_index: 0, subset: SubsetRef { index: 0, heading: String::new() },
-///     label: "Dev".into(), score: score(&Profile::new(vec![], &[]), &[], &[]) };
+///     label: "Dev".into(), score: SetScorer::new().score(&Profile::new(vec![], &[]), &[], &[]) };
 /// assert!(serde_json::to_value(&m).unwrap().get("matchRatio").is_some());
 /// ```
 #[derive(Debug, serde::Serialize)]
@@ -135,7 +136,7 @@ pub fn match_(cx: &ExecutionContext<'_>, req: MatchRequest) -> Result<MatchRespo
         let tags = p.frontmatter.tags.clone().unwrap_or_default();
         let before = ranked.len();
         for sub in subsets(&p).into_iter().filter(|s| !s.vars.is_empty()) {
-            let score = mda_core::varset::score(&profile, &sub.vars, &tags);
+            let score = SetScorer::new().score(&profile, &sub.vars, &tags);
             ranked.push((
                 paths.len(),
                 Match {
@@ -157,7 +158,8 @@ pub fn match_(cx: &ExecutionContext<'_>, req: MatchRequest) -> Result<MatchRespo
         let path = paths.get(*pi).map_or("", String::as_str);
         (m.score.score, path, m.subset.index)
     };
-    ranked.sort_by(|a, b| order(key(a), key(b)));
+    let scorer = SetScorer::new();
+    ranked.sort_by(|a, b| scorer.order(key(a), key(b)));
     Ok(MatchResponse {
         artifact_vars: names,
         paths,
@@ -193,7 +195,7 @@ pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<Applied, Op
         .get(i)
         .map(|b| b.vars.as_slice())
         .unwrap_or_default();
-    Ok(mda_core::varset::apply(&req.values, vars))
+    Ok(SetApplier::new().apply(&req.values, vars))
 }
 
 /// `varsets.save`: values as a new Variables file `<dir>/<slug(title)>.md`; never overwrites.
@@ -213,7 +215,9 @@ pub fn save(cx: &ExecutionContext<'_>, req: SaveRequest) -> Result<WriteResponse
     if let Some(name) = req.values.keys().find(|n| !is_var_name(n)) {
         return Err(OpError::new(error::VARS_BAD_NAME).with("name", name));
     }
-    let mut model = index_create::model(ArtifactType::Variables, title);
+    let mut model = DocumentBuilder::new(ArtifactType::Variables)
+        .title(title)
+        .build();
     model.description = req.description;
     model.tags = req.tags;
     if !req.values.is_empty() {

@@ -5,7 +5,10 @@
 pub mod artifact;
 #[cfg(any(test, feature = "test-fakes"))]
 pub mod memory;
+pub mod prefill;
+pub mod tree;
 pub mod type_move;
+pub mod variables;
 
 use std::path::PathBuf;
 
@@ -18,6 +21,7 @@ use crate::Root;
 use crate::error::ErrorTranslator;
 use crate::events::EventPublisher;
 use crate::services::artifact::ArtifactService;
+use crate::services::variables::VariablesEditor;
 
 /// Makes the vault-side adapters for a root. Pattern: Abstract Factory.
 ///
@@ -117,6 +121,8 @@ pub struct Services {
     pub events: EventPublisher,
     /// The artifact use-cases (W8).
     pub artifacts: ArtifactService,
+    /// The Variables-file use-case (W9).
+    pub variables: VariablesEditor,
 }
 
 impl Services {
@@ -134,6 +140,7 @@ impl Services {
             errors: ErrorTranslator,
             events,
             artifacts: ArtifactService::new(),
+            variables: VariablesEditor::new(),
         }
     }
 

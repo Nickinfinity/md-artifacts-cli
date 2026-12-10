@@ -1,8 +1,12 @@
 //! Variable sets over parsed Variables files (spec §6, §13.2–§13.3): shapes, listed sub-sets, the
 //! search text and filter, and (in `score`) scoring, ordering and apply. Pure.
 
+mod applier;
 mod score;
+mod scorer;
+pub use applier::SetApplier;
 pub use score::*;
+pub use scorer::SetScorer;
 
 use crate::error::VarsError;
 use crate::model::{ParsedArtifact, ParsedVar};

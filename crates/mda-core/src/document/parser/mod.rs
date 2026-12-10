@@ -158,9 +158,8 @@ fn read_payload(content: &str, fm: &Frontmatter, scan: PayloadScan) -> PayloadPa
         PayloadScan::Flags => PayloadKind::Flags,
         PayloadScan::Index => PayloadKind::Index,
     };
-    KindRegistry::of(fm.artifact_type)
-        .payload(layout)
-        .read(content, layout)
+    let kind = KindRegistry::of(fm.artifact_type);
+    kind.payload(layout).read(content, layout, kind.var_scope())
 }
 
 /// Node `basename(p, '.md')`: a name that is exactly `.md` stays `.md`.

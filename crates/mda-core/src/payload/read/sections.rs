@@ -9,13 +9,29 @@ use crate::model::{ParsedBlock, ParsedVar};
 use crate::parse::fm_lines::strip;
 use crate::parse::text::js_trim;
 use crate::parse::tokens;
+use crate::payload::scope::{Binding, ScopeUnit, VarScope};
 use crate::vks;
 
-/// Every `## ` section of `content` (frontmatter stripped) that has a heading and a code fence.
-pub(crate) fn parse_blocks(content: &str) -> Vec<ParsedBlock> {
-    sections(strip(content))
-        .filter_map(|(_, s)| parse_section(s))
-        .collect()
+/// Every `## ` section of `content` (frontmatter stripped) that has a heading and a code fence,
+/// with the defaults `scope` bound over them (`Binding::file` is the file-level fence).
+pub(crate) fn parse_blocks(content: &str, scope: &dyn VarScope) -> (Vec<ParsedBlock>, Binding) {
+    let secs: Vec<Section<'_>> = sections(strip(content))
+        .filter_map(|(_, s)| Section::of(s))
+        .collect();
+    let units: Vec<ScopeUnit<'_>> = secs
+        .iter()
+        .map(|s| ScopeUnit {
+            code: &s.code,
+            gap: Some(s.gap),
+        })
+        .collect();
+    let binding = scope.bind(content, &units);
+    let blocks = secs
+        .into_iter()
+        .zip(binding.units.iter())
+        .map(|(s, defaults)| s.into_block(defaults.clone()))
+        .collect();
+    (blocks, binding)
 }
 
 /// `(heading, absolute byte range of the code)` of every block `parse_blocks` yields, in order:
@@ -89,33 +105,54 @@ fn heading_raw(section: &str) -> Option<&str> {
     (!raw.is_empty()).then_some(raw)
 }
 
-fn parse_section(section: &str) -> Option<ParsedBlock> {
-    let raw = heading_raw(section)?;
-    let (code, fence_lang) = fence::code_block(section)?;
-    let opener = fence::first_fence(section)?.open;
-    // JS `slice(b < a)` is ""; `get` is `None` there.
-    let start = section.find('\n').map_or(0, |i| i + 1);
-    let description = section.get(start..opener).map_or("", js_trim).to_owned();
-
-    // A leading `vks` fence is a pure sub-set (an error empties it); otherwise the section's first
-    // `vks` fence, if any, overlays defaults on the tokens detected in the code.
-    let (vars, vars_error) = if fence_lang.as_deref() == Some(crate::payload::DEFAULTS_INFO) {
-        vks::read_fence(&code).map_or_else(|e| (vec![], Some(e)), |v| (v, None))
-    } else {
-        overlay(tokens::detect_vars(&code), trailing_defaults(section))
-    };
-    Some(ParsedBlock {
-        heading: js_trim(raw).to_owned(),
-        description,
-        code,
-        fence_lang,
-        vars,
-        vars_error,
-    })
+/// A `##` section split before its defaults are bound.
+struct Section<'a> {
+    heading: &'a str,
+    description: String,
+    code: String,
+    fence_lang: Option<String>,
+    /// The text after the code fence: where the section's own defaults fence lives.
+    gap: &'a str,
 }
 
-fn trailing_defaults(section: &str) -> Result<Vec<ParsedVar>, VarsError> {
-    fence::vks_fence(section).map_or(Ok(vec![]), vks::read_fence)
+impl<'a> Section<'a> {
+    fn of(section: &'a str) -> Option<Self> {
+        let heading = heading_raw(section)?;
+        let (code, fence_lang) = fence::code_block(section)?;
+        let first = fence::first_fence(section)?;
+        // JS `slice(b < a)` is ""; `get` is `None` there.
+        let start = section.find('\n').map_or(0, |i| i + 1);
+        let description = section
+            .get(start..first.open)
+            .map_or("", js_trim)
+            .to_owned();
+        Some(Self {
+            heading,
+            description,
+            code,
+            fence_lang,
+            gap: section.get(first.end..).unwrap_or(""),
+        })
+    }
+
+    /// A leading `vks` fence is a pure sub-set (an error empties it, never the scope's business);
+    /// otherwise the bound `defaults` overlay the tokens detected in the code.
+    fn into_block(self, defaults: Result<Vec<ParsedVar>, VarsError>) -> ParsedBlock {
+        let (vars, vars_error) =
+            if self.fence_lang.as_deref() == Some(crate::payload::DEFAULTS_INFO) {
+                vks::read_fence(&self.code).map_or_else(|e| (vec![], Some(e)), |v| (v, None))
+            } else {
+                overlay(tokens::detect_vars(&self.code), defaults)
+            };
+        ParsedBlock {
+            heading: js_trim(self.heading).to_owned(),
+            description: self.description,
+            code: self.code,
+            fence_lang: self.fence_lang,
+            vars,
+            vars_error,
+        }
+    }
 }
 
 #[cfg(test)]

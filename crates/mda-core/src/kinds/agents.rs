@@ -52,4 +52,8 @@ impl ArtifactKind for AIAgentsInstructionsKind {
     fn output_name(&self) -> Option<&'static dyn crate::naming::policy::OutputNamePolicy> {
         Some(&crate::naming::policy::AgentTargetNaming)
     }
+
+    fn var_scope(&self) -> &'static dyn crate::payload::scope::VarScope {
+        &crate::payload::scope::FILE_SCOPE
+    }
 }

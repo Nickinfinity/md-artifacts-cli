@@ -239,7 +239,7 @@ fn contains_escape_flag() {
 
 #[test]
 fn terminal_control_predicate_table() {
-    use mda_core::render::has_terminal_control as f;
+    let f = |s: &str| mda_core::render::TerminalSafety::new().contains_control(s);
     for s in [
         "a\u{9b}31mb",
         "\u{85}",

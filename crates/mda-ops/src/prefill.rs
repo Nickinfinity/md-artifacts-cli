@@ -3,11 +3,10 @@
 //! read or written.
 
 use crate::command::ExecutionContext;
+use mda_core::document::DocumentBuilder;
 use mda_core::language::map_language_id;
-use mda_core::model::{ArtifactModel, ModelBlock};
-use mda_core::naming::rules::OUTPUT_RULES;
-use mda_core::naming::{NameField, check_injection, node_ext};
-use mda_core::registry::{ArtifactType, LanguageMode, OutputNameKey};
+use mda_core::model::ArtifactModel;
+use mda_core::registry::ArtifactType;
 
 use crate::artifact::generic_type;
 use crate::{OpError, error};
@@ -30,6 +29,25 @@ pub enum PrefillSource {
     Selection,
     File,
     Terminal,
+}
+
+impl PrefillSource {
+    /// The source's rules (W9, D-120).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_ops::prefill::PrefillSource;
+    /// let _ = PrefillSource::Terminal.input();
+    /// ```
+    pub fn input(self) -> &'static dyn crate::services::prefill::PrefillInput {
+        use crate::services::prefill::{FILE, SELECTION, TERMINAL};
+        match self {
+            Self::Selection => &SELECTION,
+            Self::File => &FILE,
+            Self::Terminal => &TERMINAL,
+        }
+    }
 }
 
 /// `artifact.prefill` params.
@@ -89,52 +107,10 @@ pub fn prefill(cx: &ExecutionContext<'_>, req: PrefillRequest) -> Result<Artifac
             .with("max", MAX_PREFILL_BYTES.to_string()));
     }
     let info = req.artifact_type.info();
-    let mut model = ArtifactModel {
-        artifact_type: req.artifact_type,
-        title: String::new(),
-        description: String::new(),
-        tags: vec![],
-        extension: String::new(),
-        output_file_name: String::new(),
-        provider: String::new(),
-        model: String::new(),
-        version: String::new(),
-        env: String::new(),
-        target: String::new(),
-        index: false,
-        paths: vec![],
-        sug_dir: vec![],
-        blocks: vec![],
-        layout: Default::default(),
-    };
+    let input = req.source.input();
     let mapped = map_language_id(req.language_id.as_deref().unwrap_or(""));
-    let language = match req.source {
-        PrefillSource::Terminal => "",
-        _ => mapped,
-    };
-    let language = match info.language {
-        // Hidden types never show a language picker, so the capture is overridden (TS captures).
-        Some(l) if l.mode == LanguageMode::Hidden && req.source != PrefillSource::File => l.default,
-        _ => language,
-    };
-    if req.source == PrefillSource::File {
-        let name = name.ok_or_else(|| {
-            OpError::new(error::OP_BAD_REQUEST).with("reason", "fileName required")
-        })?;
-        check_injection(name, NameField::FileName)?;
-        OUTPUT_RULES.judge(name)?;
-        match info.output_name_key {
-            Some(OutputNameKey::Target) => model.target = name.to_owned(),
-            Some(OutputNameKey::Extension) => model.extension = node_ext(name).to_owned(),
-            None => {}
-        }
-    }
-    model.blocks.push(ModelBlock {
-        language: language.to_owned(),
-        code: req.text,
-        ..ModelBlock::default()
-    });
-    Ok(model)
+    let b = input.naming(name, info, DocumentBuilder::new(req.artifact_type))?;
+    Ok(b.block(input.language(mapped, info), req.text).build())
 }
 
 #[cfg(test)]

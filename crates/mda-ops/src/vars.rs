@@ -4,15 +4,8 @@
 
 use crate::command::ExecutionContext;
 
-use mda_core::edit::{
-    AddSubset, AddVar, DeleteSubset, DeleteVar, DescribeSubset, DocumentEdit, RenameSubset,
-    RenameVar, SetTags, SetVar,
-};
-use mda_core::parse::text::js_trim;
-
-use crate::artifact::{artifact_path, bad_path, locate};
+use crate::OpError;
 use crate::artifact_write::WriteResponse;
-use crate::{ArtifactType, OpError, error, index_create};
 
 mod create;
 mod list;
@@ -24,24 +17,6 @@ pub use requests::*;
 pub(crate) use scan::to_virtual;
 pub(crate) use scan::{Scanned, scan, walk_types};
 
-/// The one edit path: the file must sit under `Variables/`; the edit (a model edit, which refuses a
-/// note that is not a Variables file with `WrongType`, so a Snippet parked there is never rewritten
-/// as vars) goes through the rewriter.
-fn edit(
-    cx: &ExecutionContext<'_>,
-    path: &str,
-    hash: &str,
-    edit: &dyn DocumentEdit,
-) -> Result<WriteResponse, OpError> {
-    if artifact_path(path)? != ArtifactType::Variables {
-        return Err(bad_path(path));
-    }
-    cx.services
-        .artifacts
-        .rewriter()
-        .rewrite(cx, &locate(cx, path)?, hash, edit)
-}
-
 /// `vars.file.new`: create a blank Variables file; never overwrites (`file.exists`).
 ///
 /// # Examples
@@ -52,14 +27,7 @@ fn edit(
 /// assert_eq!(Fixture::new(None).with(|cx| file_new(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn file_new(cx: &ExecutionContext<'_>, req: NewFileRequest) -> Result<WriteResponse, OpError> {
-    let title = js_trim(&req.title);
-    if title.is_empty() {
-        return Err(OpError::new(error::VARS_BAD_TITLE));
-    }
-    let mut model = index_create::model(ArtifactType::Variables, title);
-    model.description = req.description;
-    model.tags = req.tags;
-    create_variables_file(cx, req.dir.as_deref(), model)
+    cx.services.variables.file_new(cx, req)
 }
 
 /// `vars.meta.tags`: replace the file's tags.
@@ -73,12 +41,7 @@ pub fn file_new(cx: &ExecutionContext<'_>, req: NewFileRequest) -> Result<WriteR
 /// assert_eq!(Fixture::new(None).with(|cx| meta_tags(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn meta_tags(cx: &ExecutionContext<'_>, req: TagsRequest) -> Result<WriteResponse, OpError> {
-    edit(
-        cx,
-        &req.path,
-        &req.expected_hash,
-        &SetTags { tags: req.tags },
-    )
+    cx.services.variables.tags(cx, req)
 }
 
 /// `vars.subset.add`: append an empty sub-set.
@@ -95,14 +58,7 @@ pub fn subset_add(
     cx: &ExecutionContext<'_>,
     req: SubsetAddRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(
-        cx,
-        &req.path,
-        &req.expected_hash,
-        &AddSubset {
-            heading: req.heading,
-        },
-    )
+    cx.services.variables.subset_add(cx, req)
 }
 
 /// `vars.subset.rename`: rename a sub-set.
@@ -119,15 +75,7 @@ pub fn subset_rename(
     cx: &ExecutionContext<'_>,
     req: SubsetRenameRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(
-        cx,
-        &req.path,
-        &req.expected_hash,
-        &RenameSubset {
-            at: req.subset,
-            heading: req.heading,
-        },
-    )
+    cx.services.variables.subset_rename(cx, req)
 }
 
 /// `vars.subset.describe`: set or remove a sub-set's description.
@@ -144,15 +92,7 @@ pub fn subset_describe(
     cx: &ExecutionContext<'_>,
     req: SubsetDescribeRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(
-        cx,
-        &req.path,
-        &req.expected_hash,
-        &DescribeSubset {
-            at: req.subset,
-            description: req.description,
-        },
-    )
+    cx.services.variables.subset_describe(cx, req)
 }
 
 /// `vars.subset.delete`: delete a sub-set.
@@ -169,12 +109,7 @@ pub fn subset_delete(
     cx: &ExecutionContext<'_>,
     req: SubsetDeleteRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(
-        cx,
-        &req.path,
-        &req.expected_hash,
-        &DeleteSubset { at: req.subset },
-    )
+    cx.services.variables.subset_delete(cx, req)
 }
 
 /// `vars.var.add`: add a variable.
@@ -188,16 +123,7 @@ pub fn subset_delete(
 /// assert_eq!(Fixture::new(None).with(|cx| var_add(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn var_add(cx: &ExecutionContext<'_>, req: VarAddRequest) -> Result<WriteResponse, OpError> {
-    edit(
-        cx,
-        &req.path,
-        &req.expected_hash,
-        &AddVar {
-            at: req.subset,
-            name: req.name,
-            value: req.value,
-        },
-    )
+    cx.services.variables.var_add(cx, req)
 }
 
 /// `vars.var.rename`: rename a variable, keeping its value.
@@ -214,16 +140,7 @@ pub fn var_rename(
     cx: &ExecutionContext<'_>,
     req: VarRenameRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(
-        cx,
-        &req.path,
-        &req.expected_hash,
-        &RenameVar {
-            at: req.subset,
-            name: req.name,
-            new_name: req.new_name,
-        },
-    )
+    cx.services.variables.var_rename(cx, req)
 }
 
 /// `vars.var.set`: set a variable's value.
@@ -237,16 +154,7 @@ pub fn var_rename(
 /// assert_eq!(Fixture::new(None).with(|cx| var_set(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn var_set(cx: &ExecutionContext<'_>, req: VarSetRequest) -> Result<WriteResponse, OpError> {
-    edit(
-        cx,
-        &req.path,
-        &req.expected_hash,
-        &SetVar {
-            at: req.subset,
-            name: req.name,
-            value: req.value,
-        },
-    )
+    cx.services.variables.var_set(cx, req)
 }
 
 /// `vars.var.delete`: delete a variable (every var of that name).
@@ -263,15 +171,7 @@ pub fn var_delete(
     cx: &ExecutionContext<'_>,
     req: VarDeleteRequest,
 ) -> Result<WriteResponse, OpError> {
-    edit(
-        cx,
-        &req.path,
-        &req.expected_hash,
-        &DeleteVar {
-            at: req.subset,
-            name: req.name,
-        },
-    )
+    cx.services.variables.var_delete(cx, req)
 }
 
 #[cfg(test)]
