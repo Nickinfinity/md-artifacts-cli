@@ -5,14 +5,14 @@
 use crate::command::ExecutionContext;
 use std::path::Path;
 
-use mda_core::hash::ContentHash;
-use mda_core::model::ParsedArtifact;
-use mda_core::naming::policy::output_name;
-use mda_core::render::{Values, Warning, check_values, render_artifact};
-use mda_vault::{Root, VaultError};
+use mda_core::delivery::{
+    DeliveryError, DeliveryPlan, DeliveryPlanBuilder, DestinationResolver, WHOLE_FILE_DELIVERY,
+};
+use mda_core::render::{Values, Warning, check_values};
+use mda_vault::Root;
 
-use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic, segments};
-use crate::render::render_error;
+use crate::artifact::{load_at, locate_generic};
+use crate::services::delivery::{delivery_error, dest_error};
 use crate::{OpError, error};
 
 /// `artifact.write_file` params. `workspaceRoot` is absolute; `destDir` is workspace-relative POSIX
@@ -98,115 +98,26 @@ pub fn write_file(
     let ws =
         Root::new(Path::new(&req.workspace_root)).map_err(|e| cx.services.errors.rootless(e))?;
     let p = load_at(cx, &r)?.artifact;
-    emit(
-        cx,
-        &WholeFile {
-            ws: &ws,
-            dest_dir: &req.dest_dir,
-            artifact: &p,
-            block: req.block,
-            file_name: req.file_name.as_deref(),
-            values: &req.values,
-            expected: req.expected_hash.as_deref(),
-        },
-    )
-}
-
-/// The whole-file checks, in the one skip order (`emit`, `index.plan`): the parsed type writes
-/// a file → not an index → at most one block.
-pub(crate) fn check_whole_file(p: &ParsedArtifact) -> Result<(), OpError> {
-    // The parsed type decides, not the directory (TS `writesWholeFile(frontmatter.artifactType)`).
-    if !p.frontmatter.artifact_type.info().writes_file {
-        return Err(OpError::new(error::ARTIFACT_NOT_WHOLE_FILE)
-            .with("type", p.frontmatter.artifact_type.as_str()));
-    }
-    if p.frontmatter.index == Some(true) {
-        return Err(OpError::new(error::ARTIFACT_IS_INDEX));
-    }
-    if p.blocks.len() > 1 {
-        return Err(
-            OpError::new(error::ARTIFACT_MULTI_BLOCK).with("count", p.blocks.len().to_string())
-        );
-    }
-    Ok(())
-}
-
-/// One whole-file emission: where it goes and what is rendered. Pattern: Parameter Object (Value
-/// Object) — replaces the seven loose arguments of the old `emit_whole_file`.
-///
-/// # Examples
-pub(crate) struct WholeFile<'a> {
-    pub ws: &'a Root,
-    pub dest_dir: &'a str,
-    pub artifact: &'a ParsedArtifact,
-    pub block: Option<usize>,
-    pub file_name: Option<&'a str>,
-    pub values: &'a Values,
-    pub expected: Option<&'a str>,
-}
-
-/// The reusable core: type checks, output name, render, then an atomic write inside `ws` through
-/// the workspace sink. Also the per-step writer of `index.run`, so the `destDir` rule lives here
-/// and cannot be bypassed.
-pub(crate) fn emit(
-    cx: &ExecutionContext<'_>,
-    w: &WholeFile<'_>,
-) -> Result<WriteFileResponse, OpError> {
-    check_whole_file(w.artifact)?;
-    let name = output_name(w.artifact, w.file_name)?;
-    let rel = dest_rel(w.dest_dir, &name)?;
-    let out = render_artifact(w.artifact, w.block, None, w.values).map_err(render_error)?;
-    let bytes = out.output.as_bytes();
-    let path = Path::new(&rel);
-    let sink = cx.services.sinks.sink(w.ws);
-    match w.expected {
-        None => sink
-            .create_new(path, bytes)
-            .map_err(|e| exists_actual(cx, w.ws, path, &rel, e))?,
-        Some(h) => sink
-            .replace(path, bytes, &ContentHash::from_hex(h), MAX_ARTIFACT_BYTES)
-            .map_err(|e| cx.services.errors.at_root(e, w.ws))?,
-    }
-    Ok(WriteFileResponse {
-        path: rel,
-        hash: ContentHash::of(bytes).as_str().to_owned(),
-        warnings: out.warnings,
-        contains_escape: out.contains_escape,
-    })
+    let plan = DeliveryPlanBuilder::new(&p)
+        .block(req.block)
+        .file_name(req.file_name.as_deref())
+        .values(&req.values)
+        .dest_dir(&req.dest_dir)
+        .build(&WHOLE_FILE_DELIVERY)
+        .map_err(delivery_error)?;
+    let DeliveryPlan::File(file) = plan else {
+        return Err(delivery_error(DeliveryError::NotDelivered));
+    };
+    cx.services
+        .delivery
+        .deliver(cx, &ws, &file, req.expected_hash.as_deref())
 }
 
 fn check_dest(dest_dir: &str) -> Result<(), OpError> {
-    if dest_dir.is_empty() || segments(dest_dir).is_ok() {
-        return Ok(());
-    }
-    Err(OpError::new(error::PATH_OUTSIDE_ROOT).with("path", dest_dir))
-}
-
-/// Workspace-relative POSIX path of the output: `name` alone for `destDir` `""`, else
-/// `destDir/name`. A `destDir` that is not plain segments is `path.outside_root` (reject, never
-/// sanitise); the writer's containment re-checks the real path.
-pub(crate) fn dest_rel(dest_dir: &str, name: &str) -> Result<String, OpError> {
-    check_dest(dest_dir)?;
-    Ok(if dest_dir.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{dest_dir}/{name}")
-    })
-}
-
-/// Map a create-time vault error: `file.exists` also carries `actual`, the hash of the file in the
-/// way, so a client can retry as a replace. The `path` param names the virtual path `virt` (D-1).
-pub(crate) fn exists_actual(
-    cx: &ExecutionContext<'_>,
-    root: &Root,
-    rel: &Path,
-    virt: &str,
-    e: VaultError,
-) -> OpError {
-    let store = cx.services.stores.store(root);
-    cx.services
-        .errors
-        .exists_actual(&*store, root, rel, virt, e)
+    DestinationResolver::new()
+        .dest_rel(dest_dir, "")
+        .map(drop)
+        .map_err(dest_error)
 }
 
 #[cfg(test)]
@@ -219,5 +130,43 @@ mod tests {
             serde_json::json!({"path": "Templates/a.md", "destDir": ""}),
         );
         assert!(r.is_err());
+    }
+
+    /// 🔒 an untrusted `destDir` `../x` is refused before any sink: nothing appears in the
+    /// workspace's parent (the escape target) nor in the workspace.
+    #[test]
+    fn dest_dir_escape_leaves_no_dir_in_the_workspace_parent() {
+        use crate::testing::Fixture;
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let parent = std::env::temp_dir().join(format!("mda-wf-{}-{nanos}", std::process::id()));
+        let (vault, ws) = (parent.join("vault"), parent.join("ws"));
+        std::fs::create_dir_all(vault.join("Templates")).unwrap();
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::write(
+            vault.join("Templates/a.md"),
+            "---\nMDArtifact_Type: Template\nTemplate_Extension: txt\n---\n# a\n```txt\nhi\n```\n",
+        )
+        .unwrap();
+        let fx = Fixture::new(Some(Root::new(&vault).unwrap()));
+        let req = |dest: &str| WriteFileRequest {
+            path: "Templates/a.md".into(),
+            block: None,
+            values: Values::default(),
+            workspace_root: ws.to_str().unwrap().into(),
+            dest_dir: dest.into(),
+            file_name: Some("f".into()),
+            expected_hash: None,
+        };
+        let e = fx.with(|cx| write_file(cx, req("../x"))).unwrap_err();
+        assert_eq!(e.code, "path.outside_root");
+        assert_eq!(e.params["path"], "../x");
+        assert!(!parent.join("x").exists() && !parent.join("x/f.txt").exists());
+        assert_eq!(std::fs::read_dir(&ws).unwrap().count(), 0);
+        // control: a plain destDir does write
+        assert!(fx.with(|cx| write_file(cx, req("ok"))).is_ok());
+        assert!(ws.join("ok/f.txt").is_file());
+        std::fs::remove_dir_all(&parent).unwrap();
     }
 }

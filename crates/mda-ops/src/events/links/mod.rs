@@ -8,7 +8,8 @@ use std::path::Path;
 use mda_core::document::DocumentParser;
 use mda_core::document::Patcher;
 use mda_core::hash::ContentHash;
-use mda_core::multi_index::{is_index, plan_links, rewrite_links};
+use mda_core::index::{DeliverableFactory, LinkResolver};
+use mda_core::kinds::KindRegistry;
 use mda_core::parse::decode;
 use mda_core::ports::{StoreError, WalkMode};
 use mda_core::registry::type_for_dir;
@@ -183,7 +184,9 @@ fn rewrite_one(
         None => ("", text),
     };
     let code = DocumentParser::new().parse(body, &hit.rel).code;
-    let new_code = rewrite_links(&code, from_rel, to_rel).map_err(|_| "unlinkable")?;
+    let new_code = LinkResolver::new()
+        .rewrite(&code, from_rel, to_rel)
+        .map_err(|_| "unlinkable")?;
     let patched = Patcher
         .index_body(body, &hit.rel, &new_code)
         .map_err(|_| "not_patchable")?;
@@ -227,7 +230,7 @@ fn collect(
         unchecked: None,
     };
     // Only whole-file types can be indexes.
-    if !type_for_dir(dir).is_some_and(|t| t.info().writes_file) {
+    if !type_for_dir(dir).is_some_and(|t| KindRegistry::of(t).writes_file()) {
         return scan;
     }
     let root = &place.root;
@@ -245,12 +248,12 @@ fn collect(
             return;
         }
         let file = DocumentParser::new().parse(&decode(&bytes), rel);
-        if !is_index(&file.frontmatter) {
+        if !DeliverableFactory::new().is_index(&file.frontmatter) {
             return;
         }
         let idx_dir = rel.rsplit_once('/').map_or("", |(d, _)| d);
         let (mut seen, mut links, mut matches) = (HashSet::new(), Vec::new(), 0);
-        for step in plan_links(&file.code).steps {
+        for step in LinkResolver::new().plan(&file.code).steps {
             // The joined vault path, not `rel_path` alone: links resolve from the index's dir.
             let target = format!("{idx_dir}/{}", step.rel_path);
             if target.eq_ignore_ascii_case(old) {

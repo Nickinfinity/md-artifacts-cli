@@ -21,7 +21,6 @@ static DESCRIPTOR: KindDescriptor = KindDescriptor {
     dir: names::DIR_TEMPLATES,
     contexts: &[Context::Explorer],
     default_enabled: false,
-    writes_file: true,
     output_name_key: Some(OutputNameKey::Extension),
     multi_block: false,
     language: Some(Language {
@@ -59,5 +58,9 @@ impl ArtifactKind for TemplateKind {
 
     fn var_scope(&self) -> &'static dyn crate::payload::scope::VarScope {
         &crate::payload::scope::FILE_SCOPE
+    }
+
+    fn delivery(&self) -> &'static dyn crate::delivery::Delivery {
+        &crate::delivery::WHOLE_FILE_DELIVERY
     }
 }

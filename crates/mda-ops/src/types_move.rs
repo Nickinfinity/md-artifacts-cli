@@ -4,14 +4,12 @@
 //! writes. Non-`.md` entries are left behind (warned); a crashed move is not resumed (D-18).
 
 use crate::OpError;
-use crate::location::{LocationSpec, LocationView, check_location, place_for, resolve};
+use crate::location::{LocationSpec, LocationView};
 use crate::scope::FileRef;
-use crate::services::type_move::{MovePlan, TypeMoveCommand};
-use crate::steps::StepRunner;
-use crate::vault::machine;
+use crate::services::type_move::TypeMove;
 use mda_core::registry::ArtifactType;
 
-use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, PlannedCommand, respond};
 
 impl OpMeta for PlanRequest {
     const NAME: &'static str = "types.move.plan";
@@ -116,35 +114,11 @@ pub struct ApplyResponse {
 /// assert_eq!(Fixture::new(None).with(|cx| plan(cx, req)).unwrap_err().code, "config.invalid");
 /// ```
 pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse, OpError> {
-    let t = req.artifact_type;
-    let (_, cfg) = machine(cx)?;
-    let loc = req.to.to_location(t)?;
-    check_location(cx, &cfg, t, loc.as_ref())?;
-    let target = place_for(cx, t, loc.as_ref())?;
-    let (files, left) = shared::walk_source(cx, t, &resolve(cx, t)?)?;
-    let mut conflicts = Vec::new();
-    for s in &files {
-        let clash = match shared::target_rel(cx, t, &target, &s.virt) {
-            Ok(rel) => shared::occupied(cx, &target, &rel, &s.virt)?,
-            Err(e) if e.code == crate::error::MOVE_BAD_PATH => true,
-            Err(e) => return Err(e),
-        };
-        if clash {
-            conflicts.push(s.virt.clone());
-        }
+    TypeMove {
+        t: req.artifact_type,
+        to: req.to,
     }
-    Ok(PlanResponse {
-        bytes: files.iter().map(|s| s.bytes.len() as u64).sum(),
-        files: files
-            .iter()
-            .map(|s| FileRef {
-                path: s.virt.clone(),
-                hash: shared::hash_of(&s.bytes),
-            })
-            .collect(),
-        conflicts,
-        warnings: shared::left_warning(left).into_iter().collect(),
-    })
+    .plan(cx)
 }
 
 /// `types.move.apply`: copy → verify → switch → delete (D-9). Every check runs before the first
@@ -158,5 +132,9 @@ pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse,
 /// assert_eq!(Fixture::new(None).with(|cx| apply(cx, req)).unwrap_err().code, "config.invalid");
 /// ```
 pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<ApplyResponse, OpError> {
-    TypeMoveCommand::new(MovePlan::build(cx, &req)?).execute(cx, &StepRunner)
+    TypeMove {
+        t: req.artifact_type,
+        to: req.to,
+    }
+    .apply(cx, req.files)
 }

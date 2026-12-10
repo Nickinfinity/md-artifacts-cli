@@ -11,7 +11,6 @@ use crate::artifact::{bad_path, check_dirs, locate_generic, mid_dirs, segments};
 use crate::artifact_write::{WriteResponse, map_serialize, max_bytes, written};
 use crate::command::ExecutionContext;
 use crate::events::DomainEvent;
-use crate::write_file::exists_actual;
 
 /// Creates one artifact: the one name-creating write path. Pattern: Facade (use-case; stateless).
 ///
@@ -50,9 +49,11 @@ impl ArtifactCreator {
         let rel = Path::new(&r.rel);
         let store = cx.services.stores.store(root);
         CaseCollisionRule.judge_at(&*store, &r.rel, virt, None)?;
-        store
-            .create_new(rel, text.as_bytes())
-            .map_err(|e| exists_actual(cx, root, rel, virt, e))?;
+        store.create_new(rel, text.as_bytes()).map_err(|e| {
+            cx.services
+                .errors
+                .exists_actual(&*cx.services.stores.store(root), root, rel, virt, e)
+        })?;
         let out = written(virt.to_owned(), &text);
         cx.services.events.publish(
             &DomainEvent::ArtifactWritten {

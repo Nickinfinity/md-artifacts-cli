@@ -7,8 +7,13 @@ use crate::services::Services;
 use crate::session::Session;
 use crate::{OpError, error};
 
+pub mod batch;
 pub mod catalog;
 pub mod factory;
+pub mod planned;
+
+pub use batch::BatchCommand;
+pub use planned::PlannedCommand;
 
 /// THE op registry (`ops_list.rs`), for every front-end and the catalog.
 ///

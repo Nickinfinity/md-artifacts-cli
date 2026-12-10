@@ -1,9 +1,10 @@
 //! `artifact.render`: render one artifact (or one block, or unsaved code for it) with the client's
 //! values. Pure apart from the bounded read; nothing is written.
 
+use mda_core::delivery::FRAGMENT_DELIVERY;
 use mda_core::render::{
-    JoinError, JoinTechnique, RenderError, Rendered, TerminalSafety, Unjoinable, Values,
-    check_join_values, check_values, select_block,
+    JoinError, JoinTechnique, RenderError, Rendered, Unjoinable, Values, check_join_values,
+    check_values, select_block,
 };
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic};
@@ -126,15 +127,13 @@ pub fn unjoinable_error(u: Unjoinable) -> OpError {
 
 /// Apply `join` (when sent) to a finished render: the one place `joined` becomes true, and only
 /// after every kept line passed the scanner.
-fn finish(mut r: Rendered, join: Option<JoinTechnique>) -> Result<Rendered, OpError> {
-    let Some(t) = join else { return Ok(r) };
-    r.output = t.strategy().join(&r.output).map_err(|e| match e {
+fn finish(r: Rendered, join: Option<JoinTechnique>) -> Result<Rendered, OpError> {
+    // Called directly, never through `kind.delivery()`: a Template's `join` and kind-less
+    // `render.text` keep this path.
+    FRAGMENT_DELIVERY.finish(r, join).map_err(|e| match e {
         JoinError::Unjoinable(u) => unjoinable_error(u),
         JoinError::Limit(l) => render_error(RenderError::Limit(l)),
-    })?;
-    r.contains_escape = TerminalSafety::new().contains_control(&r.output);
-    r.joined = true;
-    Ok(r)
+    })
 }
 
 /// `render.text` params: free text and the client's values (no artifact, no vault).

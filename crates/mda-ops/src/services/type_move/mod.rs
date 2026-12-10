@@ -2,6 +2,8 @@
 
 mod command;
 mod plan;
+mod planned;
 
 pub use command::TypeMoveCommand;
 pub use plan::MovePlan;
+pub use planned::TypeMove;

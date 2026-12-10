@@ -169,6 +169,9 @@ pub trait PathProvisioner {
     fn ensure_dir(&self, rel: &Path) -> Result<bool, StoreError>;
     /// Create one level `rel`; `Ok(false)` when it already was a directory, `NotDir` for a file.
     fn create_dir(&self, rel: &Path) -> Result<bool, StoreError>;
+    /// Create `rel` and its missing ancestors, one contained level at a time; the newly created
+    /// dirs, outermost first. A file segment is a `StoreError` (W10, D-136).
+    fn ensure_dirs(&self, rel: &Path) -> Result<Vec<PathBuf>, StoreError>;
 }
 
 impl<T: PathProvisioner + ?Sized> PathProvisioner for std::rc::Rc<T> {
@@ -177,6 +180,9 @@ impl<T: PathProvisioner + ?Sized> PathProvisioner for std::rc::Rc<T> {
     }
     fn create_dir(&self, rel: &Path) -> Result<bool, StoreError> {
         (**self).create_dir(rel)
+    }
+    fn ensure_dirs(&self, rel: &Path) -> Result<Vec<PathBuf>, StoreError> {
+        (**self).ensure_dirs(rel)
     }
 }
 

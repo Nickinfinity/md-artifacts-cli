@@ -139,7 +139,7 @@ impl PayloadWriter for SingleFencePayload {
         let lang = block_lang(t, &b.language)?;
         // A whole-file artifact with nothing to write is an empty fence, so it reads back as one
         // empty block (frontmatter only would be "no payload", refused on read).
-        if t.info().writes_file
+        if crate::kinds::KindRegistry::of(t).writes_file()
             && m.blocks.len() <= 1
             && js_trim_end(&b.code).is_empty()
             && vars_part(&b.vars)?.is_empty()

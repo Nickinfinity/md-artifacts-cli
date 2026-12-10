@@ -18,7 +18,6 @@ use crate::artifact_write::{WriteResponse, too_large, written};
 use crate::leetcode_create::check_new_path;
 use crate::leetcode_write::refuse_at;
 use crate::services::artifact::CaseCollisionRule;
-use crate::write_file::exists_actual;
 use crate::{OpError, error};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
@@ -100,7 +99,7 @@ pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteRespon
         None => {
             check_new_path(cx, &r, &req.path)?;
             // Probe first so `file.exists` wins and no assemble work runs; `create_new` stays the
-            // atomic authority (a race still ends in `exists_actual`).
+            // atomic authority (a race still ends in `ErrorTranslator::exists_actual`).
             if let Ok(b) = store.read(rel, MAX_ARTIFACT_BYTES) {
                 return Err(OpError::new(error::FILE_EXISTS)
                     .with("path", &req.path)
@@ -137,9 +136,16 @@ pub fn write(cx: &ExecutionContext<'_>, req: WriteRequest) -> Result<WriteRespon
                 MAX_ARTIFACT_BYTES,
             )
             .map_err(|e| cx.services.errors.at_virtual(e, &r.place.root, &r.virt))?,
-        None => store
-            .create_new(rel, out.as_bytes())
-            .map_err(|e| exists_actual(cx, &r.place.root, rel, &req.path, e))?,
+        None => store.create_new(rel, out.as_bytes()).map_err(|e| {
+            let root = &r.place.root;
+            cx.services.errors.exists_actual(
+                &*cx.services.stores.store(root),
+                root,
+                rel,
+                &req.path,
+                e,
+            )
+        })?,
     }
     Ok(written(r.virt, &out))
 }

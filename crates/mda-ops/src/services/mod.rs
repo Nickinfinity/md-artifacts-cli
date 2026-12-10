@@ -3,6 +3,7 @@
 //! a type's place can be another vault (D-31).
 
 pub mod artifact;
+pub mod delivery;
 #[cfg(any(test, feature = "test-fakes"))]
 pub mod memory;
 pub mod prefill;
@@ -21,6 +22,7 @@ use crate::Root;
 use crate::error::ErrorTranslator;
 use crate::events::EventPublisher;
 use crate::services::artifact::ArtifactService;
+use crate::services::delivery::DeliveryService;
 use crate::services::variables::VariablesEditor;
 
 /// Makes the vault-side adapters for a root. Pattern: Abstract Factory.
@@ -123,6 +125,8 @@ pub struct Services {
     pub artifacts: ArtifactService,
     /// The Variables-file use-case (W9).
     pub variables: VariablesEditor,
+    /// The file-delivery use-case (W10).
+    pub delivery: DeliveryService,
 }
 
 impl Services {
@@ -141,6 +145,7 @@ impl Services {
             events,
             artifacts: ArtifactService::new(),
             variables: VariablesEditor::new(),
+            delivery: DeliveryService::new(),
         }
     }
 

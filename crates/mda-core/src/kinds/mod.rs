@@ -15,6 +15,7 @@ pub mod variables;
 pub use descriptor::{DeliveryKind, KindDescriptor};
 pub use registry::KindRegistry;
 
+use crate::delivery::Delivery;
 use crate::model::PayloadKind;
 use crate::naming::policy::OutputNamePolicy;
 use crate::payload::PayloadFormat;
@@ -45,6 +46,23 @@ pub trait ArtifactKind: Sync {
 
     /// How the type binds its `yaml VKs` defaults (W9, D-121).
     fn var_scope(&self) -> &'static dyn VarScope;
+
+    /// How the type's artifacts leave the vault (W10, D-139).
+    fn delivery(&self) -> &'static dyn Delivery;
+
+    /// Whether artifacts of this kind are written as a whole file (D-137: derived from the delivery
+    /// strategy, no descriptor flag).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_core::{kinds::KindRegistry, registry::ArtifactType};
+    /// assert!(KindRegistry::of(ArtifactType::Template).writes_file());
+    /// assert!(!KindRegistry::of(ArtifactType::Snippet).writes_file());
+    /// ```
+    fn writes_file(&self) -> bool {
+        self.delivery().name() == crate::delivery::WHOLE_FILE_DELIVERY.name()
+    }
 }
 
 #[cfg(test)]
@@ -75,6 +93,21 @@ mod tests {
                 T::Snippet | T::Command | T::AIPrompt | T::Variables => "block",
             };
             assert_eq!(k.var_scope().name(), want, "{:?}", d.artifact_type);
+        }
+    }
+
+    #[test]
+    fn every_kind_maps_its_delivery() {
+        // D-141: the strategy agrees with the descriptor's delivery kind; LeetCode is None (D-139).
+        use crate::kinds::DeliveryKind as K;
+        for k in KindRegistry::all() {
+            let d = k.descriptor();
+            let want = match d.kind {
+                K::WholeFile => "whole_file",
+                K::Fragment => "fragment",
+                K::Data | K::None => "none",
+            };
+            assert_eq!(k.delivery().name(), want, "{:?}", d.artifact_type);
         }
     }
 }

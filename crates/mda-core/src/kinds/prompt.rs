@@ -21,7 +21,6 @@ static DESCRIPTOR: KindDescriptor = KindDescriptor {
     dir: names::DIR_AI_PROMPTS,
     contexts: &[Context::Editor, Context::Terminal],
     default_enabled: true,
-    writes_file: false,
     output_name_key: None,
     multi_block: true,
     language: Some(Language {
@@ -55,5 +54,9 @@ impl ArtifactKind for AIPromptKind {
 
     fn var_scope(&self) -> &'static dyn crate::payload::scope::VarScope {
         &crate::payload::scope::BLOCK_SCOPE
+    }
+
+    fn delivery(&self) -> &'static dyn crate::delivery::Delivery {
+        &crate::delivery::FRAGMENT_DELIVERY
     }
 }

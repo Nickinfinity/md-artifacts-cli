@@ -2,5 +2,6 @@
 //! and `MemoryArtifactStore`), so they all honour one contract. Shipped behind `test-fakes`.
 
 pub mod config;
+pub mod provisioner;
 pub mod store;
 pub mod walk;

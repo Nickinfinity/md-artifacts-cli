@@ -259,3 +259,11 @@ mod contract_suites {
         });
     }
 }
+
+#[test]
+fn memory_passes_the_provisioner_suite() {
+    crate::ports::contract::provisioner::run_provisioner(|| {
+        let s = Rc::new(MemoryArtifactStore::new());
+        (Box::new(s.clone()), Box::new(s))
+    });
+}

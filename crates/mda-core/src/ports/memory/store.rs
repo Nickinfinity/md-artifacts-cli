@@ -264,6 +264,25 @@ impl PathProvisioner for MemoryArtifactStore {
         self.tree.borrow_mut().mkdirs(rel, &k, true)
     }
 
+    fn ensure_dirs(&self, rel: &Path) -> Result<Vec<PathBuf>, StoreError> {
+        let k = key(rel)?;
+        let mut t = self.tree.borrow_mut();
+        let mut all = ancestors(&k);
+        if !k.is_empty() {
+            all.push(k);
+        }
+        let mut made = Vec::new();
+        for d in all {
+            if t.files.contains_key(&d) {
+                return Err(err_at(rel, |path| StoreError::NotDir { path }));
+            }
+            if t.dirs.insert(d.clone()) {
+                made.push(PathBuf::from(d));
+            }
+        }
+        Ok(made)
+    }
+
     fn create_dir(&self, rel: &Path) -> Result<bool, StoreError> {
         let k = key(rel)?;
         let mut t = self.tree.borrow_mut();

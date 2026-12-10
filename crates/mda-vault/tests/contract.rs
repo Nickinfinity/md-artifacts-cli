@@ -6,10 +6,12 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use mda_core::ports::contract::{config, store, walk};
+use mda_core::ports::contract::{config, provisioner, store, walk};
 use mda_core::ports::{ArtifactStore, VaultWalk};
 use mda_vault::Root;
-use mda_vault::adapters::{Containment, FsArtifactStore, FsConfigStore, FsVaultWalk};
+use mda_vault::adapters::{
+    Containment, FsArtifactStore, FsConfigStore, FsPathProvisioner, FsVaultWalk,
+};
 
 /// A fresh, empty, canonical directory per call (the suites build one store per check).
 fn fresh(tag: &str) -> PathBuf {
@@ -55,4 +57,36 @@ fn fs_walk_passes_the_walk_suite() {
         let walker: Box<dyn VaultWalk> = Box::new(FsVaultWalk::with_caps(roots, caps));
         (stores, walker)
     });
+}
+
+fn provisioner_at(dir: &std::path::Path) -> FsPathProvisioner {
+    FsPathProvisioner::new(Containment::new(Root::new(dir).unwrap()))
+}
+
+#[test]
+fn fs_provisioner_passes_the_provisioner_suite() {
+    provisioner::run_provisioner(|| {
+        let d = fresh("prov");
+        (Box::new(provisioner_at(&d)), Box::new(store_at(&d)))
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn ensure_dirs_refuses_a_symlinked_segment_and_creates_nothing_outside() {
+    use mda_core::ports::{PathProvisioner, StoreError};
+    let base = fresh("prov-link");
+    let (root, outside) = (base.join("root"), base.join("outside"));
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+    std::os::unix::fs::symlink(&outside, root.join("link")).unwrap();
+    let p = provisioner_at(&root);
+    for rel in ["link/x", "link/x/y"] {
+        let e = p.ensure_dirs(std::path::Path::new(rel)).unwrap_err();
+        assert!(matches!(e, StoreError::OutsideRoot { .. }), "{rel}: {e:?}");
+    }
+    let e = p.ensure_dirs(std::path::Path::new("../x")).unwrap_err();
+    assert!(matches!(e, StoreError::OutsideRoot { .. }));
+    assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0);
+    assert!(!base.join("x").exists());
 }

@@ -22,7 +22,6 @@ static DESCRIPTOR: KindDescriptor = KindDescriptor {
     dir: names::DIR_LEETCODE,
     contexts: &[],
     default_enabled: false,
-    writes_file: false,
     output_name_key: None,
     multi_block: false,
     language: None,
@@ -53,5 +52,9 @@ impl ArtifactKind for LeetCodeKind {
 
     fn var_scope(&self) -> &'static dyn crate::payload::scope::VarScope {
         &crate::payload::scope::FILE_SCOPE
+    }
+
+    fn delivery(&self) -> &'static dyn crate::delivery::Delivery {
+        &crate::delivery::NO_DELIVERY
     }
 }

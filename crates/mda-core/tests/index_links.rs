@@ -3,13 +3,45 @@
 
 mod common;
 use common::fuzz_strings;
+use mda_core::delivery::{DestinationResolver, WorkspaceAnchor};
+use mda_core::index::wiki_link::{LinkPlan, RelPathError as E, RewriteError};
+use mda_core::index::{DeliverableFactory, LinkResolver};
 use mda_core::model::Frontmatter;
-use mda_core::multi_index::{
-    RelPathError as E, RewriteError, dest_candidates, extract_links, is_index, plan_links,
-    resolve_link, rewrite_links, safe_rel_path,
-};
 use mda_core::registry::ArtifactType;
 use std::time::{Duration, Instant};
+
+fn safe_rel_path(raw: &str) -> Result<String, E> {
+    LinkResolver::new().safe_rel_path(raw)
+}
+
+fn resolve_link(raw: &str) -> Result<String, E> {
+    LinkResolver::new().resolve(raw)
+}
+
+fn extract_links(body: &str) -> Vec<String> {
+    LinkResolver::new()
+        .scan(body)
+        .into_iter()
+        .map(|l| l.target)
+        .collect()
+}
+
+fn rewrite_links(body: &str, from: &str, to: &str) -> Result<String, RewriteError> {
+    LinkResolver::new().rewrite(body, from, to)
+}
+
+fn plan_links(body: &str) -> LinkPlan {
+    LinkResolver::new().plan(body)
+}
+
+fn dest_candidates(mirror: &str, rel_dir: &str, paths: &[String]) -> Vec<String> {
+    let anchor = WorkspaceAnchor::new("", mirror).unwrap();
+    DestinationResolver::new().candidates(&anchor, rel_dir, paths)
+}
+
+fn is_index(fm: &Frontmatter) -> bool {
+    DeliverableFactory::new().is_index(fm)
+}
 
 #[test]
 fn safe_rel_path_table() {

@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use mda_core::ports::{PathProvisioner, StoreError};
 
@@ -44,6 +44,20 @@ impl PathProvisioner for FsPathProvisioner {
         // Re-contain once the chain exists: a component swapped for a link is caught now.
         self.at.resolve(rel)?;
         Ok(true)
+    }
+
+    fn ensure_dirs(&self, rel: &Path) -> Result<Vec<PathBuf>, StoreError> {
+        // One contained `create_dir` per segment (never `create_dir_all`): each prefix is resolved
+        // right before its own create, so a `..` or a link out of the root stops the walk there.
+        let mut prefix = PathBuf::new();
+        let mut made = Vec::new();
+        for c in rel.components() {
+            prefix.push(c);
+            if self.create_dir(&prefix)? {
+                made.push(prefix.clone());
+            }
+        }
+        Ok(made)
     }
 
     fn create_dir(&self, rel: &Path) -> Result<bool, StoreError> {

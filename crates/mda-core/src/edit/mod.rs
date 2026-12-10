@@ -3,6 +3,7 @@
 
 mod artifact;
 mod blocks;
+mod heal;
 #[cfg(test)]
 mod tests;
 mod title;
@@ -10,6 +11,7 @@ mod vars;
 
 pub use artifact::{PatchField, PatchTarget, SetTags, UpdateDocument};
 pub use blocks::{AddBlock, DeleteBlock, holds_blocks};
+pub use heal::HealLinks;
 pub use title::RepairTitle;
 pub use vars::{
     AddSubset, AddVar, DeleteSubset, DeleteVar, DescribeSubset, RenameSubset, RenameVar, SetVar,

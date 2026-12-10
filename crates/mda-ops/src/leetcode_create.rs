@@ -13,7 +13,6 @@ use crate::artifact::{bad_path, check_dirs, leetcode_path, locate, mid_dirs, seg
 use crate::artifact_write::{WriteResponse, too_large, written};
 use crate::location::Resolved;
 use crate::services::artifact::CaseCollisionRule;
-use crate::write_file::exists_actual;
 use crate::{OpError, error};
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
@@ -108,9 +107,12 @@ pub fn create(cx: &ExecutionContext<'_>, req: CreateRequest) -> Result<WriteResp
     let rel = Path::new(&r.rel);
     let store = cx.services.stores.store(&r.place.root);
     CaseCollisionRule.judge_at(&*store, &r.rel, &path, None)?;
-    store
-        .create_new(rel, text.as_bytes())
-        .map_err(|e| exists_actual(cx, &r.place.root, rel, &path, e))?;
+    store.create_new(rel, text.as_bytes()).map_err(|e| {
+        let root = &r.place.root;
+        cx.services
+            .errors
+            .exists_actual(&*cx.services.stores.store(root), root, rel, &path, e)
+    })?;
     Ok(written(path, &text))
 }
 

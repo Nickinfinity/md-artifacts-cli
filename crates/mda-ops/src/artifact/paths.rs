@@ -13,11 +13,9 @@ use crate::{OpError, error};
 /// String-level path rule (reject, never sanitise): every `/` segment non-empty, not `.`/`..`,
 /// no `\\`, no NUL. Runs before any I/O; containment is re-checked by the vault on the real path.
 pub(crate) fn segments(p: &str) -> Result<Vec<&str>, ()> {
-    let segs: Vec<&str> = p.split('/').collect();
-    let ok = segs
-        .iter()
-        .all(|s| !s.is_empty() && *s != "." && *s != ".." && !s.contains(['\\', '\0']));
-    if ok { Ok(segs) } else { Err(()) }
+    mda_core::delivery::DestinationResolver::new()
+        .segments(p)
+        .ok_or(())
 }
 
 pub(crate) fn bad_path(p: &str) -> OpError {

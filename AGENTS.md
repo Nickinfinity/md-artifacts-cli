@@ -3,6 +3,14 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-10): W10 seam of plan `refactoring-reformat` (MAC-42) — behaviour-neutral**: delivery is a `Delivery` Strategy per
+> kind (`WholeFileDelivery`, `FragmentDelivery`, `NoDelivery`; `ArtifactKind::delivery()`, `writesFile` derived from it) planned by
+> `DeliveryPlanBuilder` + `DestinationResolver` (`mda-core/src/delivery/`) and written by `DeliveryService` (`Services.delivery`);
+> `PathProvisioner::ensure_dirs` (one contained `create_dir` per segment, returns the new dirs); wikilinks are `WikiLink` +
+> `LinkResolver` (`mda-core/src/index/`, index scan and the rename rewrite; `multi_index.rs` gone); `Deliverable` / `WholeFileArtifact` /
+> `ArtifactIndex` / `DeliverableFactory`, `IndexBuilder`, `LinkHealer` + `HealLinks` (declared; healing is the W10 format);
+> `PlannedCommand` (`types.move`, `index.plan|run`) and `BatchCommand` (one Proxy pass, children of the same class; `index.run` steps);
+> `exists_actual` → `ErrorTranslator`; protocol 3.0 (unreleased).
 > **Status (2026-12-10): W9 format of plan `refactoring-reformat` (MAC-41) — breaking**: Fragment kinds (Snippet, Command, AIPrompt) bind
 > defaults **per block only** (a `##` block's fence after its code fence; a flag region's fence in the gap after its `%%MD:end%%`, written
 > there; AIPrompt now `BlockScope`); a multi-block Fragment's top-level `vars` is `[]`; WholeFile kinds and index notes have **one** fence
@@ -320,8 +328,9 @@ md-artifacts-cli/
 │   │       ├── names/         # THE name catalogue: types.rs (type / folder names), keys.rs (frontmatter disk keys), mod.rs (prefixes, `prop_key`) (W1; split W6)
 │   │       ├── properties/    # THE frontmatter keys (W6): PropertyKey (disk, wire, shape, read/write binding), PropertySchema, SharedProperties, CompositeSchema, per-kind schemas, UnionProperties (seam-only)
 │   │       ├── naming.rs      # NameError, NameField, default stem (§14.1); naming/{slug,reserved}.rs; naming/rules/ (W8: NameRule structs, NameChain statics STEM_RULES / SEGMENT_RULES / OUTPUT_RULES); naming/stem.rs (StemTitle); naming/policy.rs (OutputNamePolicy: TemplateNaming, AgentTargetNaming, `output_name`)
-│   │       ├── edit/          # THE edits (W8): DocumentEdit (mode + apply → Edited), EditContext, EditError; artifact.rs (UpdateDocument, PatchField, SetTags), vars.rs (the 8 Variables edits), title.rs (RepairTitle), blocks.rs (AddBlock, DeleteBlock)
-│   │       ├── multi_index.rs # index links, safe_rel_path (rejection authority)
+│   │       ├── edit/          # THE edits (W8): DocumentEdit (mode + apply → Edited), EditContext, EditError; artifact.rs (UpdateDocument, PatchField, SetTags), vars.rs (the 8 Variables edits), title.rs (RepairTitle), blocks.rs (AddBlock, DeleteBlock); heal.rs (HealLinks, W10)
+│   │       ├── delivery/      # THE delivery (W10): Delivery Strategy (whole_file.rs, fragment.rs, none.rs), plan.rs (DeliveryPlan, DeliveryRequest, DeliveryPlanBuilder), destinations.rs (WorkspaceAnchor, DestinationResolver: candidates, destDir rule)
+│   │       ├── index/         # indexes (W10): wiki_link.rs (WikiLink, LinkForm, RelPathError, LinkPlan), link_resolver.rs (LinkResolver: scan, safe_rel_path, plan, rewrite), deliverable.rs (Deliverable, WholeFileArtifact, ArtifactIndex), factory.rs (DeliverableFactory), builder.rs (IndexBuilder), healer.rs (LinkHealer)
 │   │       ├── varset/        # shapes, sub-sets, search text; score.rs: profiles, scores, changes (W5b); scorer.rs SetScorer, applier.rs SetApplier (W9)
 │   │       ├── variables.rs   # Variables-file edits: sub-sets, vars, name rule, shapes (W5)
 │   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7)
@@ -343,11 +352,11 @@ md-artifacts-cli/
 │   │       ├── system.rs · system/catalog.rs  # system.version / system.ops · TypeCatalog (the `initialize.types` rows from KindRegistry; W5)
 │   │       ├── testing.rs     # `Fixture`: a Session + Services by constructor, for tests and doctests (W4c)
 │   │       ├── session/       # Session (State), VaultResolver (FlagStep, DefaultStep), VaultInspector (W4b)
-│   │       ├── services/      # Services (artifacts, events, factories), StoreFactory, FileSinkFactory (Fs + memory impls) (W4b); artifact/ (W8: ArtifactService Facade over ArtifactReaderService, ArtifactCreator, ArtifactRewriter (Template Method), ArtifactRenamer (`rename_with`), ArtifactDeleter; title.rs TitleCheck; collision.rs CaseCollisionRule); type_move/ (MovePlan, TypeMoveCommand); prefill.rs (W9: PrefillInput per source), tree.rs (TreeLister, TreeEntrySummarizer), variables.rs (VariablesEditor Facade)
+│   │       ├── services/      # Services (artifacts, events, factories), StoreFactory, FileSinkFactory (Fs + memory impls) (W4b); artifact/ (W8: ArtifactService Facade over ArtifactReaderService, ArtifactCreator, ArtifactRewriter (Template Method), ArtifactRenamer (`rename_with`), ArtifactDeleter; title.rs TitleCheck; collision.rs CaseCollisionRule); type_move/ (MovePlan, TypeMoveCommand); prefill.rs (W9: PrefillInput per source), tree.rs (TreeLister, TreeEntrySummarizer), variables.rs (VariablesEditor Facade); delivery.rs (W10: DeliveryService Facade)
 │   │       ├── events/        # DomainEvent, EventPublisher (`standard()`), EventSubscriber, EventOutcome; link_rewriter.rs (LinkRewriter); links/ (index-link scan and rewrite) (W8)
 │   │       ├── steps.rs       # ReversibleStep, StepRunner (compensation; W8)
 │   │       ├── ops_list.rs    # THE registration list: a `static FACTORY: CommandFactory`, one `entry::<XRequest>(summary)` per op (W2)
-│   │       ├── command/       # OpMeta + OpRun → OpCommand, OpClass, ExecutionContext, `respond`; factory.rs (CommandFactory), catalog.rs (OpCatalog) (W1); every request struct implements OpMeta + OpRun next to its op fn (W2); `factory()`
+│   │       ├── command/       # OpMeta + OpRun → OpCommand, OpClass, ExecutionContext, `respond`; factory.rs (CommandFactory), catalog.rs (OpCatalog) (W1); planned.rs (PlannedCommand), batch.rs (BatchCommand) (W10); every request struct implements OpMeta + OpRun next to its op fn (W2); `factory()`
 │   │       ├── executor/      # OpExecutor, Policy, Caller; direct.rs (CoreExecutor), guarded.rs (GuardedExecutor), policy.rs (AllowAll, AllOf, AnyOf) (W1)
 │   │       ├── client/        # EngineClient port; logging.rs (LoggingClient decorator: the op log lines) (W1); in_process.rs (InProcessClient: factory + GuardedExecutor; W2)
 │   │       ├── error.rs       # OpError { code, params } — the ONLY error shape clients see; error/translate.rs ErrorTranslator (W4a)
@@ -355,7 +364,7 @@ md-artifacts-cli/
 │   │       ├── artifact_rename.rs  # artifact.rename shell over ArtifactRenamer (links via the ArtifactRenamed event)
 │   │       ├── naming.rs      # naming.check, naming.output
 │   │       ├── render.rs · write_file.rs · prefill.rs  # artifact.render / write_file / prefill (W3)
-│   │       ├── index.rs · index_create.rs  # index.plan / run / create (W3b)
+│   │       ├── index.rs · index_create.rs  # index.plan / run / create (W3b); index/delivery.rs (IndexDelivery PlannedCommand, DeliverStep) (W10)
 │   │       ├── vars.rs        # vars.file/meta/subset/var edits (W5); vars/{requests,list,scan}.rs (W5b: list, search, the walk collector)
 │   │       ├── varsets.rs     # varsets.match / apply / save (W5b)
 │   │       ├── scope.rs       # THE shared walk over every type dir (`scope`), `FileRef`, `MAX_APPLY_FILES` (W3a)
@@ -501,7 +510,11 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | read → hash → refuse → edit → serialize → guard → replace | `mda-ops/src/services/artifact/rewriter.rs` (`ArtifactRewriter`) |
 | Index-link updates on rename | `mda-ops/src/events/` (`LinkRewriter`, subscriber of `ArtifactRenamed`) |
 | Compensation (undo in reverse) | `mda-ops/src/steps.rs` (`StepRunner`) |
-| Vault-authored relative paths (index links, `paths:`) | `mda-core/src/multi_index.rs` — `safe_rel_path` |
+| Vault-authored relative paths (index links, `paths:`) | `mda-core/src/index/link_resolver.rs` — `LinkResolver::safe_rel_path` |
+| Wikilinks: scan, resolve, rewrite (index members and the rename rewrite) | `mda-core/src/index/` (`WikiLink`, `LinkResolver`) |
+| Which kind delivers how (file, text, none) · destinations · writing a delivered file | `mda-core/src/delivery/` (`Delivery` via `ArtifactKind::delivery`, `DestinationResolver`) · `mda-ops/src/services/delivery.rs` (`DeliveryService`) |
+| Creating folders (vault, workspace) | `PathProvisioner` (`ensure_dirs`; Fs adapter `adapters/provisioner.rs`) |
+| Plan then apply · running several commands after one policy check | `mda-ops/src/command/planned.rs` (`PlannedCommand`) · `command/batch.rs` (`BatchCommand`) |
 | Variables-file addressing, names, model (`SubsetRef`, `is_var_name`, `model_of`) · the edits | `mda-core/src/variables.rs` · `mda-core/src/edit/vars.rs` |
 | The bounded walk (symlink rule, starts) · its caps | `mda-vault/src/adapters/walk.rs` (`FsVaultWalk`) · `mda-core/src/ports/budget.rs` (`WalkBudget`) |
 | The validate / type-move scope walk | `mda-ops/src/scope.rs` (`scope`) over `VaultWalk` |

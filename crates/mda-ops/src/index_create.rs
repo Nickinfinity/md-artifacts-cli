@@ -1,24 +1,24 @@
 //! `index.create` (spec §8): scaffold a template index plus one empty sibling artifact per path, every
 //! check done before the first write, collisions skipped (never overwritten).
 
-use mda_core::document::DocumentBuilder;
+use mda_core::index::{IndexBuilder, SlugLink};
 use std::collections::HashSet;
 use std::path::Path;
 
 use mda_core::document::DocumentWriter;
 use mda_core::hash::ContentHash;
-use mda_core::model::{ArtifactModel, ModelBlock, PayloadKind};
-use mda_core::multi_index::safe_rel_path;
+use mda_core::index::LinkResolver;
+use mda_core::kinds::KindRegistry;
 use mda_core::naming::rules::STEM_RULES;
-use mda_core::naming::{MAX_NAME_BYTES, NameError, node_ext, node_stem, slugify};
-use mda_core::registry::{ArtifactType, OutputNameKey};
+use mda_core::naming::{MAX_NAME_BYTES, NameError};
+use mda_core::registry::ArtifactType;
 
 use crate::artifact::{bad_path, check_dirs, generic_type, no_dot_below_root, segments};
 use crate::artifact_write::{map_serialize, max_bytes};
 use crate::index::{BatchResponse, MAX_STEPS, StepResult, limit_error, path_error};
 use crate::location::{Place, map, physical};
 use crate::services::artifact::CaseCollisionRule;
-use crate::write_file::{WriteFileResponse, exists_actual};
+use crate::write_file::WriteFileResponse;
 use crate::{OpError, error};
 
 /// `index.create` params: the whole-file type, the vault-relative folder (under the type's dir) and the
@@ -56,7 +56,7 @@ pub fn create(
 ) -> Result<BatchResponse, OpError> {
     let t = generic_type(req.artifact_type)?;
     let info = t.info();
-    if !info.writes_file {
+    if !KindRegistry::of(t).writes_file() {
         return Err(OpError::new(error::ARTIFACT_NOT_WHOLE_FILE).with("type", t.as_str()));
     }
     let dir_ok = segments(&req.dir).is_ok_and(|s| s.first() == Some(&info.dir));
@@ -79,13 +79,16 @@ pub fn create(
         .map_err(|e| cx.services.errors.at_virtual(e, root, &req.dir))?;
 
     // Derive, build and serialize every file before the first write: a late rejection leaves nothing.
+    let builder = IndexBuilder::new(t);
     let mut used = HashSet::new();
     let mut files: Vec<(String, String, String)> = Vec::new(); // (result relPath, vault path, bytes)
     let mut links = Vec::new();
     for raw in &req.paths {
-        let norm = safe_rel_path(raw).map_err(|e| path_error(e, raw))?;
-        let link = derive_link(cx, place, below, &norm, &mut used)?;
-        let model = sibling(t, &link, &norm);
+        let norm = LinkResolver::new()
+            .safe_rel_path(raw)
+            .map_err(|e| path_error(e, raw))?;
+        let link = derive_link(cx, place, below, &norm, &mut used, &builder)?;
+        let model = builder.sibling(&link, &norm);
         let path = format!("{}/{link}.md", req.dir);
         let text = DocumentWriter::new()
             .write(&model, max_bytes())
@@ -93,10 +96,10 @@ pub fn create(
         files.push((norm, path, text));
         links.push(link);
     }
-    let name = index_name(&links);
+    let name = builder.name(&links);
     let path = format!("{}/{name}.md", req.dir);
     let text = DocumentWriter::new()
-        .write(&index_model(t, &links, &name), max_bytes())
+        .write(&builder.index(&links, &name), max_bytes())
         .map_err(|e| map_serialize(e, &path))?;
     files.push((String::new(), path, text));
 
@@ -122,40 +125,31 @@ pub fn create(
                         contains_escape: false,
                     },
                 ),
-                Err(e) => StepResult::skipped(rel_path, exists_actual(cx, root, rel, &path, e)),
+                Err(e) => StepResult::skipped(
+                    rel_path,
+                    cx.services
+                        .errors
+                        .exists_actual(&*store, root, rel, &path, e),
+                ),
             }
         })
         .collect();
     Ok(BatchResponse::new(results))
 }
 
-/// The slugged link for a normalised input path, unique within `used` (the emitted set, so
-/// `a.ts, a.md, a-2.ts` give `a, a-2, a-2-2`).
+/// The slugged link for a normalised input path, unique within `used`: the pure slug part is
+/// `IndexBuilder::slug_link`, then `check_dirs` (I/O), `TooLong`, `STEM_RULES`.
 fn derive_link(
     cx: &ExecutionContext<'_>,
     place: &Place,
     below: &[&str],
     norm: &str,
     used: &mut HashSet<String>,
+    builder: &IndexBuilder,
 ) -> Result<String, OpError> {
-    let mut raw: Vec<&str> = norm.split('/').collect();
-    let base = raw.pop().unwrap_or_default();
-    raw.push(node_stem(base));
-    let mut slugs = Vec::with_capacity(raw.len());
-    for seg in raw {
-        let s = slugify(seg);
-        if s.is_empty() {
-            return Err(OpError::new(error::INDEX_UNSLUGGABLE).with("segment", seg));
-        }
-        slugs.push(s);
-    }
-    let stem = slugs.join("/");
-    let mut link = stem.clone();
-    let mut n = 1;
-    while used.contains(&link) {
-        n += 1;
-        link = format!("{stem}-{n}");
-    }
+    let SlugLink { link, slugs } = builder
+        .slug_link(norm, used)
+        .map_err(|u| OpError::new(error::INDEX_UNSLUGGABLE).with("segment", u.segment.as_str()))?;
     // Every dir slug is a directory name; the last (with its suffix and `.md`) is the file name.
     let file = link.rsplit('/').next().unwrap_or_default();
     // D-28: the request dir's segments, then the derived dir slugs (`too_long` included).
@@ -172,53 +166,6 @@ fn derive_link(
     STEM_RULES.judge(file)?;
     used.insert(link.clone());
     Ok(link)
-}
-
-/// An empty whole-file artifact for `norm`: title is the link's last segment, the output name is
-/// carried by the type's own key (`extension` or `target`).
-fn sibling(t: ArtifactType, link: &str, norm: &str) -> ArtifactModel {
-    let base = norm.rsplit('/').next().unwrap_or(norm);
-    let mut m = DocumentBuilder::new(t)
-        .title(link.rsplit('/').next().unwrap_or(link))
-        .build();
-    match t.info().output_name_key {
-        Some(OutputNameKey::Extension) => m.extension = node_ext(base).to_owned(),
-        Some(OutputNameKey::Target) => m.target = base.to_owned(),
-        None => {}
-    }
-    m.blocks = vec![ModelBlock::default()];
-    m
-}
-
-/// The index: `index: true`, one numbered `[[link]]` per sibling.
-fn index_model(t: ArtifactType, links: &[String], name: &str) -> ArtifactModel {
-    let mut m = DocumentBuilder::new(t).title(name).build();
-    m.index = true;
-    let code = links
-        .iter()
-        .enumerate()
-        .map(|(i, l)| format!("{}. [[{l}]]", i + 1))
-        .collect::<Vec<_>>()
-        .join("\n");
-    if !links.is_empty() {
-        m.layout.payload = PayloadKind::Index;
-    }
-    m.blocks = vec![ModelBlock {
-        code,
-        ..ModelBlock::default()
-    }];
-    m
-}
-
-/// `index`, else `index-2`, `index-3`… while a link has exactly that name.
-fn index_name(links: &[String]) -> String {
-    let mut name = "index".to_owned();
-    let mut n = 1;
-    while links.contains(&name) {
-        n += 1;
-        name = format!("index-{n}");
-    }
-    name
 }
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};

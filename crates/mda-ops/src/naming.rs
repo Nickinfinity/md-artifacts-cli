@@ -9,7 +9,8 @@ use mda_core::naming::policy::output_name;
 
 use crate::OpError;
 use crate::artifact::{load_at, locate_generic};
-use crate::write_file::check_whole_file;
+use crate::services::delivery::delivery_error;
+use mda_core::delivery::WHOLE_FILE_DELIVERY;
 
 /// `naming.check` params: `fileName` (a stem, without `.md`) is checked as given; absent, the default
 /// stem is derived from `title`. `type` is validated and does not change the rule today.
@@ -148,7 +149,7 @@ pub struct OutputResponse {
 /// ```
 pub fn output(cx: &ExecutionContext<'_>, req: OutputRequest) -> Result<OutputResponse, OpError> {
     let p = load_at(cx, &locate_generic(cx, &req.path)?)?.artifact;
-    check_whole_file(&p)?;
+    WHOLE_FILE_DELIVERY.check(&p).map_err(delivery_error)?;
     let file_name = output_name(&p, req.file_name.as_deref())?;
     Ok(OutputResponse { file_name })
 }

@@ -36,7 +36,7 @@ client (CLI, VS Code extension, TUI, MCP) sees vault content only through the en
 | Artifact types, directories, per-type properties | `mda-core/src/registry.rs` |
 | Language names, fence aliases, file extensions | `mda-core/src/language.rs` |
 | Output file names (whole-file types), vault file-name stems, the default slug (§14) | `mda-core/src/naming.rs` |
-| Index links and vault-authored relative paths | `mda-core/src/multi_index.rs` (`safe_rel_path`) |
+| Index links and vault-authored relative paths | `mda-core/src/index/` (`LinkResolver::safe_rel_path`, `WikiLink`) |
 
 Parse and validation failures are reported as **error codes with parameters** (e.g.
 `vks.duplicate_key { key, line }`), never as prose. Every code is listed in `mda-ops/src/error.rs` (`ALL_CODES`); the `vks.*` constants
