@@ -143,6 +143,8 @@ def to_model(parsed):
         m["index"] = True
     if fm.get("paths"):
         m["paths"] = fm["paths"]
+    if fm.get("sugDir"):
+        m["sugDir"] = fm["sugDir"]  # MDArtifact_SugDir, kept by every rewrite
     if parsed.get("layout"):
         m["layout"] = parsed["layout"]  # flags / bare body, with notes and chrome (protocol 1.1)
     return m

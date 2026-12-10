@@ -11,7 +11,10 @@ fn rows(s: &dyn PropertySchema) -> Vec<Row> {
     s.keys().iter().map(|k| (k.disk, k.wire, k.shape)).collect()
 }
 
-const HEAD: [Row; 1] = [("MDArtifact_Type", "artifactType", Scalar)];
+const HEAD: [Row; 2] = [
+    ("MDArtifact_Type", "artifactType", Scalar),
+    ("MDArtifact_SugDir", "sugDir", List),
+];
 const TAIL: [Row; 3] = [
     ("MDArtifact_Index", "index", Flag),
     ("paths", "paths", List),

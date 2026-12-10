@@ -154,6 +154,17 @@ pub const KEY_TAGS: &str = "tags";
 /// ```
 pub const KEY_MD_INDEX: &str = "MDArtifact_Index";
 
+/// The frontmatter key `MDArtifact_SugDir`: suggested destination folders, kept on every rewrite.
+///
+/// Pattern: Value Object (name catalogue).
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(mda_core::names::KEY_SUG_DIR, "MDArtifact_SugDir");
+/// ```
+pub const KEY_SUG_DIR: &str = "MDArtifact_SugDir";
+
 /// Today's frontmatter key `paths`.
 ///
 /// Pattern: Value Object (name catalogue).

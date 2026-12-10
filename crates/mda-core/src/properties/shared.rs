@@ -78,6 +78,23 @@ pub static PATHS: PropertyKey = PropertyKey {
     write: |m| PropValue::List(&m.paths),
 };
 
+/// The `MDArtifact_SugDir` list (wire `sugDir`): suggested destination folders. Read and written
+/// back unchanged on every kind, so a rewrite never drops it (its meaning arrives with delivery, W10).
+/// Pattern: Value Object.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(mda_core::properties::shared::SUG_DIR.disk, mda_core::names::KEY_SUG_DIR);
+/// ```
+pub static SUG_DIR: PropertyKey = PropertyKey {
+    disk: names::KEY_SUG_DIR,
+    wire: "sugDir",
+    shape: ValueShape::List,
+    read: |fm, v| set_list(&mut fm.sug_dir, v),
+    write: |m| PropValue::List(&m.sug_dir),
+};
+
 /// The `tags` list (wire `tags`). Pattern: Value Object.
 ///
 /// # Examples
@@ -93,15 +110,15 @@ pub static TAGS: PropertyKey = PropertyKey {
     write: |m| PropValue::List(&m.tags),
 };
 
-/// The keys every kind shares: head `MDArtifact_Type`, tail
+/// The keys every kind shares: head `MDArtifact_Type, MDArtifact_SugDir`, tail
 /// `MDArtifact_Index, paths, tags`. Pattern: Flyweight.
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::properties::shared::SHARED.head.len(), 1);
+/// assert_eq!(mda_core::properties::shared::SHARED.head.len(), 2);
 /// ```
 pub static SHARED: SharedProperties = SharedProperties {
-    head: &[&TYPE],
+    head: &[&TYPE, &SUG_DIR],
     tail: &[&INDEX, &PATHS, &TAGS],
 };

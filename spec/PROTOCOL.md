@@ -375,7 +375,9 @@ are strings (lists `", "`-joined) and carry no `line` (`LEETCODE_FILE_FORMAT.md`
   `artifact.block.delete {path, expectedHash, index} → {path, hash}`; deleting down to one block promotes it (the note is
   renamed to its heading's stem and rewritten as a one-block note; a failed rewrite undoes the rename). **Reasons:**
   `op.bad_request` `block_index`, `last_block`; a block edit on a one-block type is
-  `artifact.unrepresentable{field: blocks, reason: multi_block}`.
+  `artifact.unrepresentable{field: blocks, reason: multi_block}`. **Field:** `sugDir` (`MDArtifact_SugDir`, every type) on
+  the read frontmatter and the model, kept by every rewrite; `propertyKeys` rows list `MDArtifact_SugDir` after `MDArtifact_Type`
+  (LeetCode's do not).
 - A 2.x client is refused at `initialize` (`protocol.version_mismatch`).
 
 ## 8. Notifications

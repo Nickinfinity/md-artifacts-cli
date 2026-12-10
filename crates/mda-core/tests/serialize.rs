@@ -220,6 +220,7 @@ fn key_order_is_pinned() {
         keys,
         [
             "MDArtifact_Type",
+            "MDArtifact_SugDir",
             "Template_Extension",
             "Template_FileName",
             "MDArtifact_Index",

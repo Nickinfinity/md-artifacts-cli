@@ -103,6 +103,7 @@ pub fn prefill(cx: &ExecutionContext<'_>, req: PrefillRequest) -> Result<Artifac
         target: String::new(),
         index: false,
         paths: vec![],
+        sug_dir: vec![],
         blocks: vec![],
         layout: Default::default(),
     };

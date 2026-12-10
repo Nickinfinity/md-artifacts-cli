@@ -49,6 +49,9 @@ pub struct Frontmatter {
     pub index: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paths: Option<Vec<String>>,
+    /// `MDArtifact_SugDir`: suggested destination folders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sug_dir: Option<Vec<String>>,
 }
 
 impl Frontmatter {
@@ -69,6 +72,7 @@ impl Frontmatter {
             version: None,
             index: None,
             paths: None,
+            sug_dir: None,
         }
     }
 }
@@ -212,6 +216,9 @@ pub struct ArtifactModel {
     /// An index's extra destination folders (spec §8.1), emitted after `index` (W7c).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub paths: Vec<String>,
+    /// `MDArtifact_SugDir`: suggested destination folders, written back unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sug_dir: Vec<String>,
     #[serde(default)]
     pub blocks: Vec<ModelBlock>,
     /// How the payload is written: fenced (default), bare body or flags (W7c, spec §7.6).

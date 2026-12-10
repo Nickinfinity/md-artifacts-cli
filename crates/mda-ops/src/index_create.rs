@@ -233,6 +233,7 @@ pub(crate) fn model(t: ArtifactType, title: &str) -> ArtifactModel {
         target: String::new(),
         index: false,
         paths: vec![],
+        sug_dir: vec![],
         blocks: vec![],
         layout: Default::default(),
     }

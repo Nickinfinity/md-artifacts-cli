@@ -84,6 +84,7 @@ its own keys, `LEETCODE_FILE_FORMAT.md`).
 | `Command_Env` | string | `Command` only; single line |
 | `tags`, `paths` | inline array or block list | `[a, b]`; brackets optional; split on `,`, trimmed, empties dropped. Or, with an empty value, the following `- item` lines (any indent; one pair of matching quotes stripped; empties dropped) — the form Obsidian's property editor writes (engine only; the extension reads inline arrays). **Emitted as a block list** (W7c). `paths` is index-only (§8) |
 | `MDArtifact_Index` | boolean | **only the exact value `true`** is true (§8) |
+| `MDArtifact_SugDir` | block list | Suggested destination folders, every type; read like `tags` and written back unchanged by every rewrite (wire `sugDir`). Its meaning (tokens, forms) arrives with delivery (W10) |
 
 There is **no `language` key**: the payload carries its language (the fence info string; `markdown`
 for a flags or index payload, or the type's fixed language). A `language:` line is an unknown key.
@@ -127,11 +128,11 @@ defaults section is kept, after the detected ones.
 ### 1.4 Emission rules (single block)
 
 - **Frontmatter key order** (per type; `tags` last, where Obsidian's property editor keeps it):
-  `MDArtifact_Type`, then the type's own keys (`Template_Extension`,
+  `MDArtifact_Type`, `MDArtifact_SugDir`, then the type's own keys (`Template_Extension`,
   `Template_FileName` · `AIAgentsIns_Provider`, `AIAgentsIns_Model`, `AIAgentsIns_Version`,
   `AIAgentsIns_Target` · `Command_Env`), then `MDArtifact_Index`, `paths`, `tags`. Empty values are
   omitted (`MDArtifact_Type` is always emitted); `MDArtifact_Index` only as `MDArtifact_Index: true`
-  (§8.7). `paths` and `tags` are YAML block lists (`tags:` then one `  - item` line each).
+  (§8.7). `MDArtifact_SugDir`, `paths` and `tags` are YAML block lists (`tags:` then one `  - item` line each).
   `initialize.types` reports each type's list as `propertyKeys`.
 - **Single-line values.** Every string key: every `\r\n` / `\r` / `\n` becomes one space, runs of spaces collapse. A newline would
   otherwise inject a sibling key on re-parse. (Title and description are body text, §1.5, and are never

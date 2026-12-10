@@ -87,6 +87,7 @@ impl DocumentMapper {
         props.target = opt(&m.target);
         props.index = m.index.then_some(true);
         props.paths = list(&m.paths);
+        props.sug_dir = list(&m.sug_dir);
         Document {
             artifact_type: m.artifact_type,
             title: opt(&m.title),
@@ -115,6 +116,7 @@ impl DocumentMapper {
             target: s(&p.target),
             index: p.index == Some(true),
             paths: p.paths.clone().unwrap_or_default(),
+            sug_dir: p.sug_dir.clone().unwrap_or_default(),
             blocks: d.blocks.clone(),
             layout: d.layout.clone(),
         }

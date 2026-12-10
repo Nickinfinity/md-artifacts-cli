@@ -98,6 +98,7 @@ fn canonical(m: &ArtifactModel) -> ArtifactModel {
     };
     c.tags = list(&m.tags);
     c.paths = list(&m.paths);
+    c.sug_dir = list(&m.sug_dir);
     if variables && !sections {
         c.blocks = match m.blocks.first() {
             Some(b) if !b.vars.is_empty() => vec![b.clone()],
@@ -309,6 +310,7 @@ mod tests {
             "title=T",
             "description=D",
             "tags=[\"a\", \"b\"]",
+            "sugDir=[]",
             "paths=[\"p\"]",
             "blocks=1",
             "blocks/0/heading=",
