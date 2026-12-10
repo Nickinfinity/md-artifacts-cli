@@ -158,8 +158,9 @@ defaults section is kept, after the detected ones.
   note whose title differs, or that has none, answers with the warning `artifact.title_mismatch{h1, stem}`
   (`h1` is `""` when absent) in `artifact.read`'s `warnings` and in `vault.validate`. Every write whose outgoing
   H1 is not the target stem is refused `artifact.title_mismatch{h1, stem}` before anything is written — also a
-  Variables edit on such a file. `artifact.repair_title {path, expectedHash}` sets the H1 to `# <stem>` (inserted
-  right after the frontmatter when absent; the description is kept). LeetCode exercises are exempt.
+  Variables edit on such a file. `artifact.repair_title {path, expectedHash}` sets the H1 to `# <stem>`: an existing H1 is
+  replaced (the description is kept); a note with no H1 gets one right after the frontmatter, followed by a blank line
+  when the next line would otherwise become its description, so the rest of the note reads as before. LeetCode exercises are exempt.
 - **Description:** the lines right after the H1 up to, not including, the first blank line, flag line,
   fence opener, or line starting `#` (`##` included), `>`, `-` or `---`; joined with `\n`; may be empty or
   multi-line; opaque text. These lines are never payload, flag-region notes or block text.

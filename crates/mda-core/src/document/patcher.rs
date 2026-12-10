@@ -120,11 +120,19 @@ impl Patcher {
                         false => bad,
                     });
                 }
-                let with = if value.is_empty() {
+                let mut with = if value.is_empty() {
                     String::new()
                 } else {
                     format!("# {value}{eol}")
                 };
+                // An inserted H1 would turn the first body lines into its description (§1.5); a blank
+                // line after it keeps them as they were.
+                if h.title.is_none()
+                    && !value.is_empty()
+                    && Head::scan(&format!("{with}{body}")).description.is_some()
+                {
+                    with.push_str(eol);
+                }
                 // The old line keeps its own terminator, so a last line without one stays so.
                 let end = if h.title.is_some() { h.title_end } else { 0 };
                 (at..at + end, with)

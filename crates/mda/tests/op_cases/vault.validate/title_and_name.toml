@@ -2,11 +2,12 @@
 vault = "vault_titles"
 params = {}
 [expect]
-files = 5
+files = 6
 errors = 0
-warnings = 4
+warnings = 5
 truncated = false
 issues = [
+  { path = "Snippets/Bare.md", code = "artifact.title_mismatch", params = { h1 = "", stem = "Bare" }, severity = "warning" },
   { path = "Snippets/Shout.md", code = "artifact.title_mismatch", params = { h1 = "shout", stem = "Shout" }, severity = "warning" },
   { path = "Snippets/two words.md", code = "naming.illegal_char", params = {}, severity = "warning" },
   { path = "Snippets/Untitled.md", code = "artifact.title_mismatch", params = { h1 = "", stem = "Untitled" }, severity = "warning" },
