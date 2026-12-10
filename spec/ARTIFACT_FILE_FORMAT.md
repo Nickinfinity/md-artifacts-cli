@@ -84,7 +84,7 @@ its own keys, `LEETCODE_FILE_FORMAT.md`).
 | `Command_Env` | string | `Command` only; single line |
 | `tags`, `paths` | inline array or block list | `[a, b]`; brackets optional; split on `,`, trimmed, empties dropped. Or, with an empty value, the following `- item` lines (any indent; one pair of matching quotes stripped; empties dropped) — the form Obsidian's property editor writes (engine only; the extension reads inline arrays). **Emitted as a block list** (W7c). `paths` is index-only (§8) |
 | `MDArtifact_Index` | boolean | **only the exact value `true`** is true (§8) |
-| `MDArtifact_SugDir` | block list | Suggested destination folders, every type; read like `tags` and written back unchanged by every rewrite (wire `sugDir`). Its meaning (tokens, forms) arrives with delivery (W10) |
+| `MDArtifact_SugDir` | block list | Suggested destination folders, every type; read like `tags` and written back unchanged by every rewrite (wire `sugDir`). Its meaning (tokens, forms) arrives with delivery (W10); variable tokens are allowed in its entries (rendered by delivery), never in a title or stem (`<` `>` are illegal stem characters, §14.1) |
 
 There is **no `language` key**: the payload carries its language (the fence info string; `markdown`
 for a flags or index payload, or the type's fixed language). A `language:` line is an unknown key.
@@ -134,6 +134,20 @@ else supplies defaults: the pre-W7e `KEY=value` dialect and the unfenced `vars:`
 Keys use the full `VK-` prefix (`VK-host`). Variables are also **auto-detected** from the tokens in the
 code (§4), so a defaults section is only needed to supply values. A var that appears only in the
 defaults section is kept, after the detected ones.
+
+**Scope** *(protocol 3.0, W9)*: a defaults fence binds by the note's kind (`ArtifactKind::var_scope`).
+
+- **Fragment** kinds (`Snippet`, `Command`, `AIPrompt`) bind defaults **per block only**: a block's fence comes
+  **after** its code (after the code fence; for a flag region, in the gap after its `%%MD:end%%`, before the next
+  start flag or the end of the note). A one-block note's top-level `vars` are its block's vars; a multi-block note's
+  top-level `vars` are `[]` (each block carries its own).
+- **WholeFile** kinds (`Template`, `AIAgentsInstructions`) have **one** defaults fence, shared by every region. An index
+  note (§8) also has one fence, bound to the member list.
+- A fence that binds to no block is refused by every op that loads or rewrites the note, **code**
+  `artifact.defaults_unbound{path}`: in a Fragment, a fence before the first `##`, before a single block's code fence, or
+  before the first `%%MD:start%%`, and a `##` block (or a one-block note) whose **first** fence is `yaml VKs` followed by a code fence (with no code fence at all the note is `artifact.no_payload`, checked first). A second fence in one block's gap
+  (Fragment), or anywhere in a WholeFile or index note, is **code** `artifact.defaults_duplicate{path}` (no first-wins).
+  Both are `vault.validate` errors (§11). A `yaml VKs` fence **inside** a flag region is payload (regions are opaque).
 
 ### 1.4 Emission rules (single block)
 
@@ -199,7 +213,9 @@ file**. Each section is a block.
 - A `## ` line inside a fence is code, never a heading.
 - A section may carry its own defaults: a ```` ```yaml VKs ```` fence **anywhere after** its code fence
   (blank lines, a `### VKs:` marker, prose in between are ignored). Per-block vars = tokens detected in
-  that block's code, overlaid with that fence's values (code order kept; vks-only keys appended).
+  that block's code, overlaid with that fence's values (code order kept; vks-only keys appended). In a
+  Fragment this is the **only** place defaults live (§1.3 Scope): the note's top-level `vars` are `[]`; a fence
+  before the first `##` is `artifact.defaults_unbound`, a second fence in one section `artifact.defaults_duplicate`.
 - A section whose **first** fence is ```` ```yaml VKs ```` is a pure **sub-set** (Variables files, §3).
 - **The same token in two blocks is two separate vars** — block-scoped.
 
@@ -422,7 +438,8 @@ AIAgentsIns_Target: CLAUDE.md
 
 ### 5.3 `AIPrompt`
 
-Authored with flags exactly like an agent config's markdown payload; language is always `markdown`.
+Authored with flags exactly like an agent config's markdown payload; language is always `markdown`. A prompt is a
+Fragment: each region's defaults fence follows its own `%%MD:end%%` (§1.3, §7.3).
 A prompt with **no flags and no fence** has no payload and is refused on read (`artifact.no_payload`,
 §7.5). It is the only
 type whose rendered output may be delivered to either an editor or a terminal (clients decide which;
@@ -502,8 +519,17 @@ npm test
 
 ### 7.3 Variables in flagged payloads
 
-Tokens in the payload are auto-detected. A ```` ```yaml VKs ```` defaults fence is **file-level** and goes
-**outside** the flags (anything between the flags is payload). Use a render-safe token spelling (§4.2).
+Tokens in the payload are auto-detected. A ```` ```yaml VKs ```` defaults fence goes **outside** the flags
+(anything between the flags is payload). Where it goes depends on the kind (§1.3 Scope):
+
+- **Fragment** (`AIPrompt`, a flagged `Snippet` / `Command`): each region's fence sits in the gap **after its
+  `%%MD:end%%`** (before the next start flag or the end of the note) and binds to that region only; the writer emits it
+  there. A fence before the first `%%MD:start%%` is `artifact.defaults_unbound`.
+- **WholeFile** (`AIAgentsInstructions`, a Markdown `Template`): one fence, after the last region, shared by every region;
+  the writer merges the blocks' defaults into it (blocks that disagree do not round-trip and are refused on write). A
+  second fence is `artifact.defaults_duplicate`.
+
+Use a render-safe token spelling (§4.2).
 
 ### 7.4 Whole-file types
 
@@ -842,15 +868,15 @@ as no vars. The engine reads no older layout (protocol 3.0).
 | nesting depth (containers) | 6 |
 | nodes (strings + containers) per body | 10 000 |
 | items per list / keys per map (top-level vars included) | 1 000 / 255 |
-| flagged regions × file defaults, per file (`block_defaults`) | 100 000 |
+| flagged regions × file defaults, per WholeFile note (`block_defaults`) | 100 000 |
 
 Counting: **depth** = containers inside one var's value (the top-level map is depth 0, so a var holding a
 record is depth 1); **nodes** = every value (strings, lists, records), not keys and not the top-level map.
 Each limit is checked before the push it bounds.
 On emission, a body over 64 KiB is refused (`vks.limit{limit: body_bytes}`) by every writer (§13.1).
 
-**`block_defaults`** bounds the parser, not the codec: every block of a flagged multi-block file (§7)
-receives every file default, so the output grows with regions × defaults. The product is checked
+**`block_defaults`** bounds the parser, not the codec: every block of a flagged multi-block **WholeFile** note (§7.3)
+receives every file default (a Fragment's regions bind their own fences and are not counted), so the output grows with regions × defaults. The product is checked
 before any per-block overlay; past it, the **file** carries `vks.limit{limit: block_defaults, max,
 line: 0}` and the flagged payload falls back exactly as for a rejected defaults fence (§7.3: detected
 tokens kept with `""`, no error on the blocks).
@@ -954,7 +980,8 @@ checks the current format only.
   only files with issues; at most 10 000 issues are listed (`truncated: true` past that; the counts
   stay exact). A block's `varsError` carries `block` in its params and is not repeated when it equals
   the file-level one.
-- **Errors:** a read failure (`file.too_large`, `file.not_regular`, `io.failed`, `path.outside_root`),
+- **Errors:** a read failure (`file.too_large`, `file.not_regular`, `io.failed`, `path.outside_root`), a note the
+  loaders refuse (`artifact.markdown_fence`, `artifact.defaults_unbound`, `artifact.defaults_duplicate`),
   a file/block `varsError`, and the LeetCode structural rules (`leetcode.rule.key_order`,
   `leetcode.rule.discriminator`). **Warnings:** a mixed Variables file (§13.1), a `LeetCode/` note that
   is not an exercise (`leetcode.not_exercise`), the LeetCode parse warnings, a note whose H1 is not its stem

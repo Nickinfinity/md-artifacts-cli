@@ -67,12 +67,12 @@ mod tests {
 
     #[test]
     fn every_kind_maps_its_var_scope() {
-        // Seam (D-121): wholly-fenced and file kinds bind per file, fragment kinds per block.
+        // D-121 (W9 format): WholeFile kinds bind one fence per file, Fragment kinds per block.
         for k in KindRegistry::all() {
             let d = k.descriptor();
             let want = match d.artifact_type {
-                T::Template | T::AIAgentsInstructions | T::AIPrompt | T::LeetCode => "file",
-                T::Snippet | T::Command | T::Variables => "block",
+                T::Template | T::AIAgentsInstructions | T::LeetCode => "file",
+                T::Snippet | T::Command | T::AIPrompt | T::Variables => "block",
             };
             assert_eq!(k.var_scope().name(), want, "{:?}", d.artifact_type);
         }

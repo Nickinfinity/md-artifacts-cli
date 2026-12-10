@@ -8,12 +8,16 @@ use mda_core::leetcode::{self, Discriminator, discriminator, frontmatter_rules};
 use mda_core::naming::rules::STEM_RULES;
 use mda_core::naming::stem::StemTitle;
 use mda_core::parse::decode;
+use mda_core::payload::scope::DefaultsRefusal;
 use mda_core::registry::{ArtifactType, Format};
 use mda_core::variables::{EditError, model_of};
 
 use crate::OpError;
 use crate::artifact::artifact_path;
-use crate::error::{ARTIFACT_MARKDOWN_FENCE, LEETCODE_NOT_EXERCISE, VARS_MIXED_FILE};
+use crate::error::{
+    ARTIFACT_DEFAULTS_DUPLICATE, ARTIFACT_DEFAULTS_UNBOUND, ARTIFACT_MARKDOWN_FENCE,
+    LEETCODE_NOT_EXERCISE, VARS_MIXED_FILE,
+};
 use crate::services::artifact::TitleCheck;
 
 /// Most issues returned; counts stay exact past it.
@@ -170,6 +174,16 @@ fn leetcode_issues(path: &str, content: &str) -> Vec<Issue> {
     v
 }
 
+/// W9 (D-122, D-130): the unbound / duplicate defaults fence of a note, as an error.
+fn defaults_issue(path: &str, content: &str, p: &mda_core::model::ParsedArtifact) -> Option<Issue> {
+    let code = match DocumentParser::new().defaults_refusal(content, p)? {
+        DefaultsRefusal::Unbound => ARTIFACT_DEFAULTS_UNBOUND,
+        DefaultsRefusal::Duplicate => ARTIFACT_DEFAULTS_DUPLICATE,
+    };
+    let params = BTreeMap::from([("path".to_owned(), path.to_owned())]);
+    Some(issue(path, code, params, Severity::Error))
+}
+
 /// The findings for one file, in the order of spec §11.3: variable errors, then
 /// Variables-file warnings.
 fn issues_of(path: &str, bytes: &[u8]) -> Vec<Issue> {
@@ -184,7 +198,11 @@ fn issues_of(path: &str, bytes: &[u8]) -> Vec<Issue> {
     }
     // The file-level error is block `file_block`'s own; skip that block by position, not by value
     // (two sections can fail identically).
-    let file_block = DocumentParser::new().file_fence_block(&content);
+    // Only a file-level error (one lone block, or a WholeFile fence) shares a block's fence (W9).
+    let file_block = p
+        .vars_error
+        .as_ref()
+        .and_then(|_| DocumentParser::new().file_fence_block(&content));
     for (n, b) in p.blocks.iter().enumerate() {
         if let Some(e) = b.vars_error.as_ref().filter(|_| Some(n) != file_block) {
             let mut params = e.params.clone();
@@ -201,6 +219,7 @@ fn issues_of(path: &str, bytes: &[u8]) -> Vec<Issue> {
             Severity::Error,
         ));
     }
+    v.extend(defaults_issue(path, &content, &p));
     if p.frontmatter.artifact_type == ArtifactType::Variables
         && !DocumentParser::new().is_flagged(&content)
         && model_of(&p) == Err(EditError::Mixed)
@@ -233,5 +252,27 @@ impl OpMeta for ValidateRequest {
 impl OpRun for ValidateRequest {
     fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
         respond(validate(cx, *self))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::issues_of;
+
+    /// A file-level fence error is the artifact's once, not copied to every block (D-121).
+    #[test]
+    fn one_bad_whole_file_fence_is_one_issue() {
+        let blocks: String = ["A", "B", "C"]
+            .iter()
+            .map(|h| format!("## {h}\n\n```bash\necho <VK-a>\n```\n\n"))
+            .collect();
+        let note = format!(
+            "---\nMDArtifact_Type: AIAgentsInstructions\n---\n# a\n\n{blocks}```yaml VKs\nVK-a: [\n```\n"
+        );
+        let n = issues_of("AIAgentsInstructions/a.md", note.as_bytes())
+            .iter()
+            .filter(|i| i.code.starts_with("vks."))
+            .count();
+        assert_eq!(n, 1);
     }
 }

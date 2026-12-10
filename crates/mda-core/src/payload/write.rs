@@ -9,6 +9,7 @@ use super::{
 };
 use crate::document::SerializeError;
 use crate::error::{FieldReason, Limit};
+use crate::kinds::KindRegistry;
 use crate::language;
 use crate::model::{ArtifactModel, ModelBlock, ParsedVar, RegionLayout};
 use crate::parse::text::{js_trim, js_trim_end};
@@ -107,7 +108,7 @@ fn subset(b: &ModelBlock) -> Result<String, SerializeError> {
     Ok(format!("\n## {}\n{desc}{}", b.heading, vks_fence(&b.vars)?))
 }
 
-fn multi_block(b: &ModelBlock, t: ArtifactType) -> Result<String, SerializeError> {
+fn multi_block(b: &ModelBlock, t: ArtifactType, own: bool) -> Result<String, SerializeError> {
     let desc = if b.description.is_empty() {
         "\n".to_owned()
     } else {
@@ -119,7 +120,11 @@ fn multi_block(b: &ModelBlock, t: ArtifactType) -> Result<String, SerializeError
     Ok(format!(
         "\n## {}\n{desc}{f}{lang}\n{code}\n{f}\n{}",
         b.heading,
-        vars_part(&b.vars)?
+        if own {
+            vars_part(&b.vars)?
+        } else {
+            String::new()
+        }
     ))
 }
 
@@ -156,16 +161,29 @@ impl PayloadWriter for MultiFencePayload {
             return FLAGGED.write(m);
         }
         let t = m.artifact_type;
-        m.blocks.iter().map(|b| multi_block(b, t)).collect()
+        // One fence for the whole file under a file scope (D-121), after the last block.
+        let own = KindRegistry::of(t).var_scope().per_block();
+        let blocks: String = m
+            .blocks
+            .iter()
+            .map(|b| multi_block(b, t, own))
+            .collect::<Result<_, _>>()?;
+        if own {
+            return Ok(blocks);
+        }
+        Ok(blocks + &vars_part(&file_defaults(&m.blocks))?)
     }
 }
 
 impl PayloadWriter for FlaggedMarkdownPayload {
     /// `[notes]` + one region per block, then the trailing notes, then the file defaults (§7.3).
+    /// Under a per-block scope (Fragments, D-124) each region's defaults follow its end flag
+    /// instead; the one file fence is the WholeFile kinds'.
     fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
         let one = [ModelBlock::default()];
         let blocks: &[ModelBlock] = if m.blocks.is_empty() { &one } else { &m.blocks };
         let multi = blocks.len() > 1;
+        let per_block = KindRegistry::of(m.artifact_type).var_scope().per_block();
         let mut out = String::new();
         let none = RegionLayout::default();
         for (i, b) in blocks.iter().enumerate() {
@@ -174,14 +192,29 @@ impl PayloadWriter for FlaggedMarkdownPayload {
             push_notes(&mut out, &r.notes, "\n\n");
             let name = if multi { &b.heading } else { &r.name };
             out.push_str(&region(js_trim(name), r.rule, &b.code));
+            if per_block {
+                out.push_str(&block_defaults(&b.vars)?);
+            }
         }
         let trailing = trim_blank_lines(&m.layout.notes);
         if !trailing.is_empty() {
             out.push('\n');
             push_notes(&mut out, &trailing, "\n");
         }
+        if per_block {
+            return Ok(out);
+        }
         Ok(out + &vars_part(&file_defaults(blocks))?)
     }
+}
+
+/// A region's own defaults fence (no `vars:` label); nothing when no var carries a value.
+fn block_defaults(vars: &[ParsedVar]) -> Result<String, SerializeError> {
+    let kept: Vec<ParsedVar> = vars.iter().filter(|v| !is_empty_str(v)).cloned().collect();
+    if kept.is_empty() {
+        return Ok(String::new());
+    }
+    vks_fence(&kept)
 }
 
 fn push_notes(out: &mut String, notes: &str, after: &str) {

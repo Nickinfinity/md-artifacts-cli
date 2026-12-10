@@ -1,0 +1,54 @@
+{
+  "blocks": [
+    {
+      "code": "Review <VK-target> for bugs.",
+      "description": "",
+      "fenceLang": "markdown",
+      "heading": "Review",
+      "vars": [
+        {
+          "defaultValue": "src/",
+          "name": "VK-target"
+        }
+      ]
+    },
+    {
+      "code": "Summarise <VK-topic> in <VK-words> words.",
+      "description": "",
+      "fenceLang": "markdown",
+      "heading": "Summary",
+      "vars": [
+        {
+          "defaultValue": "the change",
+          "name": "VK-topic"
+        },
+        {
+          "defaultValue": "100",
+          "name": "VK-words"
+        }
+      ]
+    }
+  ],
+  "code": "Review <VK-target> for bugs.",
+  "fileName": "Two_Regions",
+  "filePath": "AIPrompts/Two_Regions.md",
+  "frontmatter": {
+    "artifactType": "AIPrompt",
+    "description": "Two prompts, each with its own defaults.",
+    "language": "markdown",
+    "title": "Two_Regions"
+  },
+  "layout": {
+    "payload": "flags",
+    "regions": [
+      {
+        "name": "Review"
+      },
+      {
+        "name": "Summary"
+      }
+    ]
+  },
+  "relativePath": "Two_Regions.md",
+  "vars": []
+}

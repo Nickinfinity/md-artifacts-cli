@@ -54,6 +54,6 @@ impl ArtifactKind for AIPromptKind {
     }
 
     fn var_scope(&self) -> &'static dyn crate::payload::scope::VarScope {
-        &crate::payload::scope::FILE_SCOPE
+        &crate::payload::scope::BLOCK_SCOPE
     }
 }

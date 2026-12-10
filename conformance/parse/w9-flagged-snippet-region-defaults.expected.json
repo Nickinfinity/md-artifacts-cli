@@ -1,0 +1,50 @@
+{
+  "blocks": [
+    {
+      "code": "Hello <VK-name>.",
+      "description": "",
+      "fenceLang": "markdown",
+      "heading": "Greeting",
+      "vars": [
+        {
+          "defaultValue": "World",
+          "name": "VK-name"
+        }
+      ]
+    },
+    {
+      "code": "Bye <VK-who>.",
+      "description": "",
+      "fenceLang": "markdown",
+      "heading": "Farewell",
+      "vars": [
+        {
+          "defaultValue": "friend",
+          "name": "VK-who"
+        }
+      ]
+    }
+  ],
+  "code": "Hello <VK-name>.",
+  "fileName": "Two_Flagged",
+  "filePath": "Snippets/Two_Flagged.md",
+  "frontmatter": {
+    "artifactType": "Snippet",
+    "description": "Two Markdown snippets with their own defaults.",
+    "language": "markdown",
+    "title": "Two_Flagged"
+  },
+  "layout": {
+    "payload": "flags",
+    "regions": [
+      {
+        "name": "Greeting"
+      },
+      {
+        "name": "Farewell"
+      }
+    ]
+  },
+  "relativePath": "Two_Flagged.md",
+  "vars": []
+}

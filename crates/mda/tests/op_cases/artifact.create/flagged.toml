@@ -1,5 +1,5 @@
-# W7c: a flagged payload (named, `***`-wrapped, notes before and after) is written as flags, so its fence survives.
+# W7c + W9 (D-124): a flagged payload (named, `***`-wrapped, notes before and after) is written as flags, so its fence survives.
 vault = "vault"
 params = { "path" = "AIPrompts/new.md", "model" = { "artifactType" = "AIPrompt", "title" = "new", "blocks" = [{ "code" = "Use <VK-tool>.\n\n```bash\nrun\n```", "vars" = [{ "name" = "VK-tool", "value" = "rg" }] }], "layout" = { "payload" = "flags", "regions" = [{ "name" = "Main", "notes" = "Why this exists.", "rule" = true }], "notes" = "After." } } }
-expect = { path = "AIPrompts/new.md", hash = "63f7d2d165cf525ab3e164da87a96e4fb57820ecba3e80e14e8301ba87b5056e" }
-expect_files = { "AIPrompts/new.md" = "---\nMDArtifact_Type: AIPrompt\n---\n# new\n\nWhy this exists.\n\n%%MD:start Main%%\n***\nUse <VK-tool>.\n\n```bash\nrun\n```\n***\n%%MD:end%%\n\nAfter.\n\nvars:\n```yaml VKs\nVK-tool: rg\n```\n" }
+expect = { path = "AIPrompts/new.md", hash = "6dff226863dcee10a0d48740e81d964c57382ef9751f5b5ae7945c36f9b640b9" }
+expect_files = { "AIPrompts/new.md" = "---\nMDArtifact_Type: AIPrompt\n---\n# new\n\nWhy this exists.\n\n%%MD:start Main%%\n***\nUse <VK-tool>.\n\n```bash\nrun\n```\n***\n%%MD:end%%\n\n```yaml VKs\nVK-tool: rg\n```\n\nAfter.\n" }

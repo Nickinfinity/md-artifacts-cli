@@ -58,6 +58,13 @@ fn guard(model: &ArtifactModel, out: &str) -> Result<(), SerializeError> {
     if parsed.blocks.len() != want_blocks {
         return Err(refuse("blocks", FieldReason::RoundTrip));
     }
+    // W9: the writer must never emit a note its own reader refuses (unbound / duplicate fences).
+    if DocumentParser::new()
+        .defaults_refusal(out, &parsed)
+        .is_some()
+    {
+        return Err(refuse("vars", FieldReason::RoundTrip));
+    }
     if let Some(field) = foreign_field(model) {
         return Err(refuse(field, FieldReason::RoundTrip));
     }

@@ -1,0 +1,5 @@
+# W9 F9.4: tokens never in titles (`<` `>` are illegal stem characters, H1 = stem); nothing is written.
+vault = "vault"
+params = { path = "Snippets/<VK-x>.md", model = { artifactType = "Snippet", title = "<VK-x>", blocks = [{ code = "y", language = "bash" }] } }
+expect_error = "naming.illegal_char"
+expect_files = { "Snippets/<VK-x>.md" = false }

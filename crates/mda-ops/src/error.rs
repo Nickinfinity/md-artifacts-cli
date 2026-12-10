@@ -175,6 +175,12 @@ pub const ARTIFACT_NO_PAYLOAD: &str = "artifact.no_payload";
 /// `artifact.markdown_fence{path}`: D-118, the payload is a fence whose info string is Markdown
 /// (`markdown`, `md`); a Markdown payload is `%%MD:` flags, so the note is refused, never read.
 pub const ARTIFACT_MARKDOWN_FENCE: &str = "artifact.markdown_fence";
+/// `artifact.defaults_unbound{path}`: W9 (D-122, D-130), a `yaml VKs` fence that binds to no block of a
+/// Fragment note (before the first `##` or region, before a code fence, or a block with no code of its own).
+pub const ARTIFACT_DEFAULTS_UNBOUND: &str = "artifact.defaults_unbound";
+/// `artifact.defaults_duplicate{path}`: W9 (D-122, D-130), a second `yaml VKs` fence where one is allowed (one
+/// block's gap in a Fragment, anywhere in a WholeFile or index note).
+pub const ARTIFACT_DEFAULTS_DUPLICATE: &str = "artifact.defaults_duplicate";
 /// A note's H1 is not its file stem (spec §1.5, D-90, D-91): a read warning, a write error. Params `h1`
 /// (`""` when absent), `stem`.
 pub const ARTIFACT_TITLE_MISMATCH: &str = "artifact.title_mismatch";
@@ -292,6 +298,8 @@ pub const ALL_CODES: &[&str] = &[
     ARTIFACT_UNSUPPORTED_TYPE,
     ARTIFACT_NO_PAYLOAD,
     ARTIFACT_MARKDOWN_FENCE,
+    ARTIFACT_DEFAULTS_UNBOUND,
+    ARTIFACT_DEFAULTS_DUPLICATE,
     ARTIFACT_TITLE_MISMATCH,
     LEETCODE_NOT_EXERCISE,
     LEETCODE_RULE_KEY_ORDER,

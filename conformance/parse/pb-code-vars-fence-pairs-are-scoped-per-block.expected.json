@@ -33,10 +33,5 @@
     "language": "javascript"
   },
   "relativePath": "pb-code-vars-fence-pairs-are-scoped-per-block.md",
-  "vars": [
-    {
-      "defaultValue": "alpha",
-      "name": "VK-x"
-    }
-  ]
+  "vars": []
 }

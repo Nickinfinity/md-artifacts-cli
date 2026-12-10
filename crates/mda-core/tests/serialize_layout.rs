@@ -29,7 +29,7 @@ fn refused(v: Value) -> (String, FieldReason) {
 }
 
 const FLAGGED: &str = "---
-MDArtifact_Type: AIPrompt
+MDArtifact_Type: AIAgentsInstructions
 tags:
   - review
 ---
@@ -61,12 +61,12 @@ VK-base: main
 #[test]
 fn flagged_file_round_trips_byte_for_byte() {
     // The payload holds a fence and a `## ` line: both refused before W7c, when it was re-fenced.
-    assert_eq!(round_trip(FLAGGED, "AIPrompts/r.md"), FLAGGED);
+    assert_eq!(round_trip(FLAGGED, "AIAgentsInstructions/r.md"), FLAGGED);
 }
 
 #[test]
 fn read_reports_the_layout() {
-    let p = DocumentParser::new().parse(FLAGGED, "AIPrompts/r.md");
+    let p = DocumentParser::new().parse(FLAGGED, "AIAgentsInstructions/r.md");
     assert_eq!(p.layout.payload, PayloadKind::Flags);
     assert_eq!(
         p.layout.regions[0].notes,
@@ -79,7 +79,7 @@ fn read_reports_the_layout() {
 }
 
 const MULTI: &str = "---
-MDArtifact_Type: AIPrompt
+MDArtifact_Type: AIAgentsInstructions
 ---
 # Refactor
 
@@ -105,8 +105,8 @@ VK-area: src
 
 #[test]
 fn named_regions_and_notes_between_them_round_trip() {
-    assert_eq!(round_trip(MULTI, "AIPrompts/m.md"), MULTI);
-    let p = DocumentParser::new().parse(MULTI, "AIPrompts/m.md");
+    assert_eq!(round_trip(MULTI, "AIAgentsInstructions/m.md"), MULTI);
+    let p = DocumentParser::new().parse(MULTI, "AIAgentsInstructions/m.md");
     assert_eq!(p.blocks[1].heading, "Plan");
     assert_eq!(p.layout.regions[1].notes, "Between the regions.");
     assert!(!p.layout.regions[1].rule);
@@ -122,13 +122,13 @@ fn single_region_keeps_its_name_and_an_explicit_language() {
 fn hand_written_layout_converges_in_one_rewrite() {
     // Unterminated region, no blank lines, defaults fence before the region: one canonical rewrite,
     // after which the file is a fixed point and nothing the reader saw is gone.
-    let src = "---\nMDArtifact_Type: AIPrompt\n---\nnote\nvars:\n\n```yaml VKs\nVK-a: 1\n```\n%%MD:start%%\nhi <VK-a>";
-    let once = round_trip(src, "AIPrompts/h.md");
+    let src = "---\nMDArtifact_Type: AIAgentsInstructions\n---\nnote\nvars:\n\n```yaml VKs\nVK-a: 1\n```\n%%MD:start%%\nhi <VK-a>";
+    let once = round_trip(src, "AIAgentsInstructions/h.md");
     assert_eq!(
         once,
-        "---\nMDArtifact_Type: AIPrompt\n---\n\nnote\n\n%%MD:start%%\nhi <VK-a>\n%%MD:end%%\n\nvars:\n```yaml VKs\nVK-a: '1'\n```\n"
+        "---\nMDArtifact_Type: AIAgentsInstructions\n---\n\nnote\n\n%%MD:start%%\nhi <VK-a>\n%%MD:end%%\n\nvars:\n```yaml VKs\nVK-a: '1'\n```\n"
     );
-    assert_eq!(round_trip(&once, "AIPrompts/h.md"), once);
+    assert_eq!(round_trip(&once, "AIAgentsInstructions/h.md"), once);
 }
 
 #[test]
@@ -189,12 +189,19 @@ fn payload_holding_an_end_flag_or_a_rule_line_is_refused() {
 #[test]
 fn blocks_disagreeing_on_a_default_are_refused() {
     // The reader gives every region every default (§7.3), so two values for one name cannot be written.
-    let r = refused(
-        json!({"artifactType":"AIPrompt","layout":{"payload":"flags"},"blocks":[
+    let blocks = json!([
         {"heading":"A","code":"<VK-a>","vars":[{"name":"VK-a","value":"1"}]},
-        {"heading":"B","code":"<VK-a>","vars":[{"name":"VK-a","value":"2"}]}]}),
+        {"heading":"B","code":"<VK-a>","vars":[{"name":"VK-a","value":"2"}]}]);
+    let r = refused(
+        json!({"artifactType":"AIAgentsInstructions","layout":{"payload":"flags"},"blocks":blocks}),
     );
     assert_eq!(r.1, FieldReason::RoundTrip);
+    // A per-block scope (D-124): each region carries its own value, so they are written.
+    let m: ArtifactModel = serde_json::from_value(
+        json!({"artifactType":"AIPrompt","layout":{"payload":"flags"},"blocks":blocks}),
+    )
+    .unwrap();
+    assert!(DocumentWriter::new().write(&m, MAX).is_ok());
 }
 
 #[test]
@@ -207,4 +214,34 @@ fn layout_the_type_cannot_carry_is_refused() {
     ] {
         assert_eq!(refused(v.clone()).1, FieldReason::RoundTrip, "{v}");
     }
+}
+
+const AGENTS_BLOCKS: &str = r#"{"artifactType":"AIAgentsInstructions","blocks":[
+    {"heading":"A","code":"echo <VK-a>","language":"bash","vars":[{"name":"VK-a","value":"1"}]},
+    {"heading":"B","code":"echo <VK-a>","language":"bash","vars":[{"name":"VK-a","value":"1"}]}]}"#;
+
+#[test]
+fn a_file_scope_note_with_blocks_gets_one_fence_after_the_last() {
+    let m: ArtifactModel = serde_json::from_str(AGENTS_BLOCKS).unwrap();
+    let out = DocumentWriter::new().write(&m, MAX).unwrap();
+    assert_eq!(out.matches("yaml VKs").count(), 1, "{out}");
+    assert!(
+        out.trim_end().ends_with("```yaml VKs\nVK-a: '1'\n```"),
+        "{out}"
+    );
+    assert_eq!(round_trip(&out, "AIAgentsInstructions/a.md"), out);
+}
+
+#[test]
+fn the_guard_refuses_bytes_its_own_reader_refuses() {
+    let m: ArtifactModel = serde_json::from_str(AGENTS_BLOCKS).unwrap();
+    let good = DocumentWriter::new().write(&m, MAX).unwrap();
+    let dup = format!("{good}\n```yaml VKs\nVK-a: '1'\n```\n");
+    let e = mda_core::document::RoundTripGuard
+        .check(&m, &dup)
+        .unwrap_err();
+    assert!(
+        matches!(e, SerializeError::Field { ref field, reason: FieldReason::RoundTrip } if field == "vars"),
+        "{e:?}"
+    );
 }

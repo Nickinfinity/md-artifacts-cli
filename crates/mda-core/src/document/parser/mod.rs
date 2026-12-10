@@ -10,7 +10,9 @@ use crate::model::{Frontmatter, ParsedArtifact, PayloadKind};
 use crate::parse::fm_lines::{body_range, split_kv, strip};
 use crate::parse::text::{js_lines, js_trim};
 use crate::payload::PayloadParts;
+use crate::payload::read::defaults_refusal as defaults;
 use crate::payload::read::{fence, flags, sections};
+use crate::payload::scope::DefaultsRefusal;
 use crate::properties::shared::TYPE;
 use crate::properties::{PropValue, PropertyKey, ValueShape};
 use crate::registry::{ArtifactType, type_for_dir};
@@ -132,6 +134,30 @@ impl DocumentParser {
                         .map(str::to_owned),
                 )
                 .any(|l| crate::language::is_markdown(&l))
+    }
+
+    /// W9 (D-122, D-130): the defaults fence of `content` the kind's scope refuses, if any: one
+    /// that binds to no block (`Unbound`) or a second where one is allowed (`Duplicate`).
+    /// Variables and LeetCode have their own defaults rules and are never refused here.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_core::document::DocumentParser;
+    /// use mda_core::payload::scope::DefaultsRefusal;
+    /// let c = "---\nMDArtifact_Type: Snippet\n---\n```yaml VKs\nVK-a: 1\n```\n## A\n```sh\nx\n```\n";
+    /// let p = DocumentParser::new();
+    /// let a = p.parse(c, "Snippets/a.md");
+    /// assert_eq!(p.defaults_refusal(c, &a), Some(DefaultsRefusal::Unbound));
+    /// ```
+    pub fn defaults_refusal(&self, content: &str, a: &ParsedArtifact) -> Option<DefaultsRefusal> {
+        let t = a.frontmatter.artifact_type;
+        if t == ArtifactType::Variables || t.info().format != crate::registry::Format::Artifact {
+            return None;
+        }
+        let src = Head::of(content, t).payload_view(content);
+        let kind = KindRegistry::of(t);
+        defaults(&src, a.layout.payload, kind.var_scope())
     }
 
     /// Index of the parsed block whose `vks` fence is also the file-level fence, if any.

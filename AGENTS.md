@@ -3,6 +3,12 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-10): W9 format of plan `refactoring-reformat` (MAC-41) — breaking**: Fragment kinds (Snippet, Command, AIPrompt) bind
+> defaults **per block only** (a `##` block's fence after its code fence; a flag region's fence in the gap after its `%%MD:end%%`, written
+> there; AIPrompt now `BlockScope`); a multi-block Fragment's top-level `vars` is `[]`; WholeFile kinds and index notes have **one** fence
+> (`FileScope`, the `block_defaults` cap); refusals `artifact.defaults_unbound{path}` / `artifact.defaults_duplicate{path}` in
+> `refuse_no_payload` (detection `VarScope::refusal` → `DocumentParser::defaults_refusal`; `vault.validate` errors); fixture
+> `vault_defaults/`; conformance `w9-*` (+ 5 flipped, D-131); protocol 3.0 (unreleased).
 > **Status (2026-12-10): W9 seam of plan `refactoring-reformat` (MAC-41) — behaviour-neutral**: render runs as `DirectiveNode`s over one
 > `RenderContext` (`render/interp/`, `eval.rs` gone); join is one `JoinStrategy` struct per technique + `JoinRefusalScanner` (`render/join/`;
 > `JoinTechnique::strategy()`); `TerminalSafety` (`render/safety.rs`, `has_terminal_control` gone); `VarScope` (`FileScope`, `BlockScope`;
@@ -482,7 +488,7 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Token substitution, directives, expansion limits | `mda-core/src/render/` (tokenizes only through `TOKEN_PATTERN`) |
 | Joining a Command into one line (techniques, the refusal scanner) | `mda-core/src/render/join/` (`JoinStrategy` per technique, `JoinRefusalScanner`) |
 | The terminal-control rule (`containsEscape`) | `mda-core/src/render/safety.rs` (`TerminalSafety`) |
-| Which defaults fence binds to which block | `mda-core/src/payload/scope.rs` (`VarScope`: `FileScope`, `BlockScope`, via `ArtifactKind::var_scope`) |
+| Which defaults fence binds to which block, and the unbound / duplicate refusals | `mda-core/src/payload/scope.rs` (`VarScope`: `FileScope`, `BlockScope`, via `ArtifactKind::var_scope`; `refusal`) · ops `artifact/load.rs` (`refuse_no_payload`) |
 | An empty artifact model (prefill, new Variables file, index) | `mda-core/src/document/builder.rs` (`DocumentBuilder`) |
 | The vks codec · walks over a value (emit, limits, search text) | `mda-core/src/vks/` · `vks/visit.rs` (`VarValueVisitor`) |
 | `vks.*` codes | `mda-core/src/error.rs` (listed in `mda-ops` `ALL_CODES`) |

@@ -2304,3 +2304,26 @@ input = "parse/w7-fence-lone-cr-is-not-a-line.md"
 expected = "parse/w7-fence-lone-cr-is-not-a-line.expected.json"
 path = "Snippets/w7-fence-lone-cr-is-not-a-line.md"
 origin = "rust"
+
+[[cases]]
+id = "w9-prompt-region-defaults"
+kind = "parse"
+input = "parse/w9-prompt-region-defaults.md"
+expected = "parse/w9-prompt-region-defaults.expected.json"
+path = "AIPrompts/Two_Regions.md"
+origin = "rust"
+
+[[cases]]
+id = "w9-flagged-snippet-region-defaults"
+kind = "parse"
+input = "parse/w9-flagged-snippet-region-defaults.md"
+expected = "parse/w9-flagged-snippet-region-defaults.expected.json"
+path = "Snippets/Two_Flagged.md"
+origin = "rust"
+
+[[cases]]
+id = "w9-idem-prompt-regions"
+kind = "idempotent"
+input = "serialize/w9-idem-prompt-regions.md"
+path = "AIPrompts/Three_Stages.md"
+origin = "rust"

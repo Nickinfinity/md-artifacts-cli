@@ -1,0 +1,5 @@
+# W9 (D-121): a WholeFile note with several blocks is written with one defaults fence after the last block (the engine must read back what it writes).
+vault = "vault"
+params = { path = "AIAgentsInstructions/two_blocks.md", model = { artifactType = "AIAgentsInstructions", title = "two_blocks", blocks = [{ heading = "A", language = "bash", code = "echo <VK-a>", vars = [{ name = "VK-a", value = "1" }] }, { heading = "B", language = "bash", code = "echo <VK-a>", vars = [{ name = "VK-a", value = "1" }] }] } }
+expect = { path = "AIAgentsInstructions/two_blocks.md", hash = "200c485a257d08111e4a565122b522ed79ed4d0c2a6bd9a25b232447dcd98969" }
+expect_files = { "AIAgentsInstructions/two_blocks.md" = "---\nMDArtifact_Type: AIAgentsInstructions\n---\n# two_blocks\n\n## A\n\n```bash\necho <VK-a>\n```\n\n## B\n\n```bash\necho <VK-a>\n```\n\nvars:\n```yaml VKs\nVK-a: '1'\n```\n" }

@@ -1,0 +1,5 @@
+# W9 (D-122, D-130): a WholeFile note has one defaults fence
+vault = "vault_defaults"
+params = { path = "Templates/Two_Fences.md" }
+expect_error = "artifact.defaults_duplicate"
+expect_error_params = { path = "Templates/Two_Fences.md" }

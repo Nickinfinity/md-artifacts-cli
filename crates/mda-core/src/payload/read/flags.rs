@@ -129,6 +129,10 @@ pub struct FlagScan {
     /// Text after the last region, minus the first `vks` fence outside the regions and the
     /// `vars:` label just above it (the defaults section, which the emitter rebuilds).
     pub notes: String,
+    /// The raw text around the regions (W9, D-124): `gaps[0]` before the first one, `gaps[i + 1]`
+    /// after region `i` up to the next start flag or EOF. Their defaults fences are the ones a
+    /// scope binds; the fences are kept out of `layouts[..].notes` / `notes`.
+    pub gaps: Vec<String>,
 }
 
 /// An open region: its name, payload lines, and whether its first / latest non-blank line is chrome.
@@ -164,9 +168,13 @@ pub fn scan_flags(body: &str) -> FlagScan {
     let mut fence: Option<usize> = None;
     let mut open: Option<Open> = None;
     let mut gap: Vec<&str> = Vec::new();
-    // `Some(true)` while skipping the defaults fence; `Some(false)` once it is skipped.
+    let mut raw: Vec<&str> = Vec::new();
+    // `Some(true)` while skipping a gap's first defaults fence; `Some(false)` once it is skipped.
     let mut defaults: Option<bool> = None;
     for line in js_lines(body) {
+        if open.is_none() && !(fence.is_none() && START_FLAG_RE.is_match(line)) {
+            raw.push(line);
+        }
         if let Some(len) = fence {
             if closes(len, line) {
                 fence = None;
@@ -191,6 +199,9 @@ pub fn scan_flags(body: &str) -> FlagScan {
                     rule: false,
                 });
                 gap.clear();
+                out.gaps.push(raw.join("\n"));
+                raw.clear();
+                defaults = None;
                 open = Some(Open {
                     name: name.to_owned(),
                     lines: Vec::new(),
@@ -219,6 +230,7 @@ pub fn scan_flags(body: &str) -> FlagScan {
         }
     }
     close(&mut open, &mut out);
+    out.gaps.push(raw.join("\n"));
     out.notes = region_content(&gap);
     out
 }

@@ -9,29 +9,68 @@ use crate::model::{ParsedBlock, ParsedVar};
 use crate::parse::fm_lines::strip;
 use crate::parse::text::js_trim;
 use crate::parse::tokens;
-use crate::payload::scope::{Binding, ScopeUnit, VarScope};
+use crate::payload::DEFAULTS_INFO;
+use crate::payload::scope::{Binding, ScopeText, ScopeUnit};
 use crate::vks;
 
-/// Every `## ` section of `content` (frontmatter stripped) that has a heading and a code fence,
-/// with the defaults `scope` bound over them (`Binding::file` is the file-level fence).
-pub(crate) fn parse_blocks(content: &str, scope: &dyn VarScope) -> (Vec<ParsedBlock>, Binding) {
-    let secs: Vec<Section<'_>> = sections(strip(content))
-        .filter_map(|(_, s)| Section::of(s))
+/// A note's fenced payload split into its units (W9): the `##` sections, or the single code
+/// fence of a note without sections. Pattern: Value Object.
+pub(crate) struct Split<'a> {
+    secs: Vec<Section<'a>>,
+    lead: &'a str,
+    single: Option<ScopeUnit<'a>>,
+}
+
+/// Split `body` (frontmatter stripped) into the units a scope binds over.
+pub(crate) fn split(body: &str) -> Split<'_> {
+    let secs: Vec<(usize, Section<'_>)> = sections(body)
+        .filter_map(|(off, s)| Some((off, Section::of(s)?)))
         .collect();
-    let units: Vec<ScopeUnit<'_>> = secs
-        .iter()
-        .map(|s| ScopeUnit {
-            code: &s.code,
-            gap: Some(s.gap),
-        })
-        .collect();
-    let binding = scope.bind(content, &units);
-    let blocks = secs
-        .into_iter()
-        .zip(binding.units.iter())
-        .map(|(s, defaults)| s.into_block(defaults.clone()))
-        .collect();
-    (blocks, binding)
+    if let Some(&(off, _)) = secs.first() {
+        let lead = body.get(..off).unwrap_or("");
+        let secs = secs.into_iter().map(|(_, s)| s).collect();
+        return Split {
+            secs,
+            lead,
+            single: None,
+        };
+    }
+    let first = fence::first_fence(body);
+    let single = first.as_ref().map(|f| ScopeUnit {
+        gap: body.get(f.end..).unwrap_or(""),
+        own_defaults: f.info == DEFAULTS_INFO,
+        section: false,
+    });
+    let lead = first.map_or(body, |f| body.get(..f.open).unwrap_or(""));
+    Split {
+        secs: vec![],
+        lead,
+        single,
+    }
+}
+
+impl<'a> Split<'a> {
+    /// The units, for [`VarScope`].
+    pub(crate) fn text(&self) -> ScopeText<'_> {
+        let units = if self.secs.is_empty() {
+            self.single.iter().copied().collect()
+        } else {
+            self.secs.iter().map(Section::unit).collect()
+        };
+        ScopeText {
+            lead: self.lead,
+            units,
+        }
+    }
+
+    /// The `##` blocks, with the defaults `bound` to each section.
+    pub(crate) fn blocks(self, bound: &Binding, own: bool) -> Vec<ParsedBlock> {
+        self.secs
+            .into_iter()
+            .zip(&bound.units)
+            .map(|(s, defaults)| s.into_block(defaults.clone(), own))
+            .collect()
+    }
 }
 
 /// `(heading, absolute byte range of the code)` of every block `parse_blocks` yields, in order:
@@ -135,15 +174,24 @@ impl<'a> Section<'a> {
         })
     }
 
+    fn unit(&self) -> ScopeUnit<'_> {
+        ScopeUnit {
+            gap: self.gap,
+            own_defaults: self.fence_lang.as_deref() == Some(DEFAULTS_INFO),
+            section: true,
+        }
+    }
+
     /// A leading `vks` fence is a pure sub-set (an error empties it, never the scope's business);
-    /// otherwise the bound `defaults` overlay the tokens detected in the code.
-    fn into_block(self, defaults: Result<Vec<ParsedVar>, VarsError>) -> ParsedBlock {
-        let (vars, vars_error) =
-            if self.fence_lang.as_deref() == Some(crate::payload::DEFAULTS_INFO) {
-                vks::read_fence(&self.code).map_or_else(|e| (vec![], Some(e)), |v| (v, None))
-            } else {
-                overlay(tokens::detect_vars(&self.code), defaults)
-            };
+    /// otherwise the bound `defaults` overlay the tokens detected in the code. A file-level fence
+    /// error is the artifact's, not each block's (`own` is false then).
+    fn into_block(self, defaults: Result<Vec<ParsedVar>, VarsError>, own: bool) -> ParsedBlock {
+        let (vars, vars_error) = if self.fence_lang.as_deref() == Some(DEFAULTS_INFO) {
+            vks::read_fence(&self.code).map_or_else(|e| (vec![], Some(e)), |v| (v, None))
+        } else {
+            let (v, e) = overlay(tokens::detect_vars(&self.code), defaults);
+            (v, e.filter(|_| own))
+        };
         ParsedBlock {
             heading: js_trim(self.heading).to_owned(),
             description: self.description,

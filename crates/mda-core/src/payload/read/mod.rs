@@ -15,7 +15,7 @@ use crate::model::{Layout, ParsedBlock, ParsedVar, PayloadKind};
 use crate::parse::fm_lines::strip;
 use crate::parse::text::js_trim;
 use crate::parse::tokens;
-use crate::payload::scope::{ScopeUnit, VarScope};
+use crate::payload::scope::{DefaultsRefusal, ScopeText, ScopeUnit, VarScope};
 use crate::payload::{DEFAULTS_INFO, PAYLOAD_LANG};
 use crate::vks::VksValue;
 use flags::scan_flags;
@@ -56,7 +56,9 @@ pub(crate) fn overlay(
 /// blocks are the `##` sections.
 pub(crate) fn fenced(content: &str, scope: &dyn VarScope) -> PayloadParts {
     let (code, fence_lang) = fence::code_block(strip(content)).unwrap_or_default();
-    let (blocks, bound) = sections::parse_blocks(content, scope);
+    let split = sections::split(strip(content));
+    let bound = scope.bind(content, &split.text());
+    let blocks = split.blocks(&bound, scope.per_block());
     let (vars, vars_error) = bound.file.map_or_else(|e| (vec![], Some(e)), |v| (v, None));
     PayloadParts {
         code,
@@ -107,32 +109,32 @@ pub(crate) fn unflagged(content: &str, index: bool, scope: &dyn VarScope) -> Pay
 pub(crate) fn flagged(content: &str, scope: &dyn VarScope) -> PayloadParts {
     let scan = scan_flags(strip(content));
     let regions = &scan.regions;
-    let units: Vec<ScopeUnit<'_>> = regions
-        .iter()
-        .map(|r| ScopeUnit {
-            code: &r.content,
-            gap: None,
-        })
-        .collect();
-    let bound = scope.bind(content, &units);
+    let text = flag_text(&scan);
+    let bound = scope.bind(content, &text);
+    let multi = regions.len() > 1;
     let (code, vars, vars_error) = match regions.first() {
+        // Several blocks of a per-block scope: the blocks carry their own defaults (D-125).
+        Some(first) if multi && scope.per_block() => (first.content.clone(), vec![], None),
         Some(first) => {
             let (vars, err) = overlay(tokens::detect_vars(&first.content), bound.file.clone());
             (first.content.clone(), vars, err)
         }
         None => (String::new(), vec![], None),
     };
-    let blocks = if regions.len() > 1 {
+    let blocks = if multi {
         regions
             .iter()
             .zip(&bound.units)
-            .map(|(r, defaults)| ParsedBlock {
-                heading: r.name.clone(),
-                description: String::new(),
-                code: r.content.clone(),
-                fence_lang: Some(PAYLOAD_LANG.into()),
-                vars: overlay(tokens::detect_vars(&r.content), defaults.clone()).0,
-                vars_error: None,
+            .map(|(r, defaults)| {
+                let (vars, err) = overlay(tokens::detect_vars(&r.content), defaults.clone());
+                ParsedBlock {
+                    heading: r.name.clone(),
+                    description: String::new(),
+                    code: r.content.clone(),
+                    fence_lang: Some(PAYLOAD_LANG.into()),
+                    vars,
+                    vars_error: err.filter(|_| scope.per_block()),
+                }
             })
             .collect()
     } else {
@@ -149,6 +151,43 @@ pub(crate) fn flagged(content: &str, scope: &dyn VarScope) -> PayloadParts {
             regions: scan.layouts,
             notes: scan.notes,
         },
+    }
+}
+
+/// The units of a flagged note: each region with the gap after it; the text before the first
+/// region is the lead.
+fn flag_text(scan: &flags::FlagScan) -> ScopeText<'_> {
+    let gaps = scan.gaps.iter().skip(1);
+    ScopeText {
+        lead: scan.gaps.first().map_or("", String::as_str),
+        units: gaps
+            .take(scan.regions.len())
+            .map(|g| ScopeUnit {
+                gap: g,
+                own_defaults: false,
+                section: false,
+            })
+            .collect(),
+    }
+}
+
+/// The defaults refusal of a note's payload (W9, D-122, D-130): the scope's verdict over the
+/// units of `layout`, or the index rule (one fence on the member list).
+pub(crate) fn defaults_refusal(
+    content: &str,
+    layout: PayloadKind,
+    scope: &dyn VarScope,
+) -> Option<DefaultsRefusal> {
+    let body = strip(content);
+    match layout {
+        PayloadKind::Flags => scope.refusal(&flag_text(&scan_flags(body))),
+        PayloadKind::Index => {
+            let n = fence::fences(body)
+                .filter(|f| f.info == DEFAULTS_INFO)
+                .count();
+            (n > 1).then_some(DefaultsRefusal::Duplicate)
+        }
+        PayloadKind::Fence => scope.refusal(&sections::split(body).text()),
     }
 }
 

@@ -1,0 +1,5 @@
+# W9 (D-122, D-130): a Fragment ## block whose first fence is yaml VKs binds to no code
+vault = "vault_defaults"
+params = { path = "Snippets/Subset_Block.md" }
+expect_error = "artifact.defaults_unbound"
+expect_error_params = { path = "Snippets/Subset_Block.md" }

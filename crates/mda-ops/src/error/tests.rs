@@ -429,7 +429,7 @@ fn w6_codes_exact_json() {
         assert!(ALL_CODES.contains(&e.code), "{} not in ALL_CODES", e.code);
         assert_eq!(serde_json::to_value(e).unwrap(), want);
     }
-    assert_eq!(ALL_CODES.len(), 91);
+    assert_eq!(ALL_CODES.len(), 93);
     assert_eq!(
         ARTIFACT_UNREPRESENTABLE,
         mda_core::error::ARTIFACT_UNREPRESENTABLE
@@ -471,6 +471,8 @@ fn move_codes_exact_json() {
         (ARTIFACT_UNSUPPORTED_TYPE, "type", "LeetCode"),
         (ARTIFACT_NO_PAYLOAD, "path", "Templates/n.md"),
         (ARTIFACT_MARKDOWN_FENCE, "path", "Snippets/m.md"),
+        (ARTIFACT_DEFAULTS_UNBOUND, "path", "Snippets/u.md"),
+        (ARTIFACT_DEFAULTS_DUPLICATE, "path", "Templates/d.md"),
         (ARTIFACT_TITLE_MISMATCH, "stem", "a"),
         (LEETCODE_NOT_EXERCISE, "path", "LeetCode/note.md"),
         (LEETCODE_RULE_DISCRIMINATOR, "found", "Leetcode"),

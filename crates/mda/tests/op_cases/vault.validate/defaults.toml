@@ -1,0 +1,19 @@
+# W9 (D-122, D-130): unbound and duplicate defaults fences are validate errors per file; a valid per-region note is clean.
+vault = "vault_defaults"
+params = {}
+
+[expect]
+files = 9
+errors = 8
+warnings = 0
+truncated = false
+issues = [
+  { path = "Snippets/Before_Code.md", code = "artifact.defaults_unbound", severity = "error", params = {path = "Snippets/Before_Code.md"} },
+  { path = "Snippets/Before_H2.md", code = "artifact.defaults_unbound", severity = "error", params = {path = "Snippets/Before_H2.md"} },
+  { path = "Snippets/Duplicate_Gap.md", code = "artifact.defaults_duplicate", severity = "error", params = {path = "Snippets/Duplicate_Gap.md"} },
+  { path = "Snippets/Subset_Block.md", code = "artifact.defaults_unbound", severity = "error", params = {path = "Snippets/Subset_Block.md"} },
+  { path = "AIAgentsInstructions/Two_Fences.md", code = "artifact.defaults_duplicate", severity = "error", params = {path = "AIAgentsInstructions/Two_Fences.md"} },
+  { path = "Templates/Index_Two.md", code = "artifact.defaults_duplicate", severity = "error", params = {path = "Templates/Index_Two.md"} },
+  { path = "Templates/Two_Fences.md", code = "artifact.defaults_duplicate", severity = "error", params = {path = "Templates/Two_Fences.md"} },
+  { path = "AIPrompts/Before_Flag.md", code = "artifact.defaults_unbound", severity = "error", params = {path = "AIPrompts/Before_Flag.md"} },
+]

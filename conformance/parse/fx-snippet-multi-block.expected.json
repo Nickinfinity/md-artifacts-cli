@@ -39,10 +39,5 @@
     "title": "API URLs"
   },
   "relativePath": "artifact-form/snippet-multi-block.md",
-  "vars": [
-    {
-      "defaultValue": "3000",
-      "name": "VK-PORT"
-    }
-  ]
+  "vars": []
 }
