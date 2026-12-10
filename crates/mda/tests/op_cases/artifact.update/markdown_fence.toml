@@ -1,0 +1,6 @@
+# Sink: updating a note with a Markdown payload fence is refused, bytes unchanged.
+vault = "vault_mdfence"
+params = { path = "Snippets/mdfence.md", expectedHash = "8dc72a754ba7765ad4d1367372b026659b01e9eea23bb1fe3fbb152f07c1b9f8", model = { artifactType = "Snippet", title = "mdfence", blocks = [{ code = "x" }] } }
+expect_error = "artifact.markdown_fence"
+expect_error_params = { path = "Snippets/mdfence.md" }
+expect_files = { "Snippets/mdfence.md" = "---\nMDArtifact_Type: Snippet\n---\n# mdfence\n\n```markdown\nhello\n```\n" }

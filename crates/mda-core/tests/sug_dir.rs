@@ -18,7 +18,7 @@ fn template_keeps_sug_dir_byte_for_byte() {
 
 #[test]
 fn agent_keeps_sug_dir_byte_for_byte() {
-    let src = "---\nMDArtifact_Type: AIAgentsInstructions\nMDArtifact_SugDir:\n  - .\nAIAgentsIns_Provider: OpenAI\nAIAgentsIns_Target: AGENTS.md\n---\n# AGENTS\nMinimal\n\n```markdown\n# hi\n```\n";
+    let src = "---\nMDArtifact_Type: AIAgentsInstructions\nMDArtifact_SugDir:\n  - .\nAIAgentsIns_Provider: OpenAI\nAIAgentsIns_Target: AGENTS.md\n---\n# AGENTS\nMinimal\n\n%%MD:start%%\n# hi\n%%MD:end%%\n";
     assert_eq!(rewrite(src, "AIAgentsInstructions/AGENTS.md").unwrap(), src);
 }
 

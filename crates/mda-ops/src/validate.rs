@@ -13,7 +13,7 @@ use mda_core::variables::{EditError, model_of};
 
 use crate::OpError;
 use crate::artifact::artifact_path;
-use crate::error::{LEETCODE_NOT_EXERCISE, VARS_MIXED_FILE};
+use crate::error::{ARTIFACT_MARKDOWN_FENCE, LEETCODE_NOT_EXERCISE, VARS_MIXED_FILE};
 use crate::services::artifact::TitleCheck;
 
 /// Most issues returned; counts stay exact past it.
@@ -191,6 +191,15 @@ fn issues_of(path: &str, bytes: &[u8]) -> Vec<Issue> {
             params.insert("block".to_owned(), n.to_string());
             v.push(issue(path, e.code, params, Severity::Error));
         }
+    }
+    if DocumentParser::new().markdown_fence(&p) {
+        let params = BTreeMap::from([("path".to_owned(), path.to_owned())]);
+        v.push(issue(
+            path,
+            ARTIFACT_MARKDOWN_FENCE,
+            params,
+            Severity::Error,
+        ));
     }
     if p.frontmatter.artifact_type == ArtifactType::Variables
         && !DocumentParser::new().is_flagged(&content)

@@ -1,0 +1,5 @@
+# The refusal also covers a block's fence (the second block is not Markdown).
+vault = "vault_mdfence"
+params = { path = "AIAgentsInstructions/agent.md" }
+expect_error = "artifact.markdown_fence"
+expect_error_params = { path = "AIAgentsInstructions/agent.md" }

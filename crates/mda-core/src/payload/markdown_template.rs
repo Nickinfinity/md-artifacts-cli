@@ -7,9 +7,11 @@ use std::ops::Range;
 use super::{FLAGGED, PayloadParts, PayloadPatcher, PayloadReader, PayloadWriter, SINGLE_FENCE};
 use crate::document::{CodeTarget, PatchError, SerializeError};
 use crate::error::FieldReason;
+use crate::language::is_markdown;
 use crate::model::{ArtifactModel, Layout, PayloadKind};
 use crate::parse::fm_lines::strip;
 use crate::payload::read::flags::extract_flagged_regions;
+use crate::payload::write::markdown_payload;
 
 /// The payload format of a Template note: flags for Markdown output, one fence otherwise.
 /// Pattern: Strategy (concrete format that picks between two others; Flyweight unit struct handed
@@ -32,7 +34,7 @@ pub struct MarkdownTemplatePayload;
 /// ```
 pub static MARKDOWN_TEMPLATE: MarkdownTemplatePayload = MarkdownTemplatePayload;
 
-/// Whether the Template's output is Markdown: `Template_Extension` is `md` or `Template_FileName`
+/// Whether the Template's output is Markdown: `Template_Extension` names Markdown (`md`, `markdown`) or `Template_FileName`
 /// ends with `.md`.
 ///
 /// # Examples
@@ -42,7 +44,7 @@ pub static MARKDOWN_TEMPLATE: MarkdownTemplatePayload = MarkdownTemplatePayload;
 /// assert!(outputs_markdown("md", "") && outputs_markdown("", "a.md") && !outputs_markdown("ts", "a.ts"));
 /// ```
 pub fn outputs_markdown(extension: &str, output_file_name: &str) -> bool {
-    extension == "md" || output_file_name.ends_with(".md")
+    crate::language::is_markdown(extension) || output_file_name.ends_with(".md")
 }
 
 /// Whether a flags layout carries what one fence cannot hold: notes, region names or `***` rules.
@@ -67,11 +69,29 @@ impl PayloadWriter for MarkdownTemplatePayload {
     /// otherwise, refusing a flagged model whose notes or region names a fence cannot hold.
     fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
         if outputs_markdown(&m.extension, &m.output_file_name) {
+            // D-118 mirror: flags would relabel a code block of another language as markdown.
+            if m.blocks
+                .iter()
+                .any(|b| !b.language.is_empty() && !is_markdown(&b.language))
+            {
+                return Err(SerializeError::Field {
+                    field: crate::names::KEY_LANGUAGE.to_owned(),
+                    reason: FieldReason::RoundTrip,
+                });
+            }
             return FLAGGED.write(m);
         }
-        if m.layout.payload == PayloadKind::Flags && flag_chrome(&m.layout) {
+        // D-118: a flags model of a non-Markdown output has no fence form (it would be a markdown one).
+        if m.layout.payload == PayloadKind::Flags {
             return Err(SerializeError::Field {
                 field: "layout".to_owned(),
+                reason: FieldReason::RoundTrip,
+            });
+        }
+        // Markdown-language code in a non-Markdown output: SINGLE_FENCE would turn it into flags.
+        if markdown_payload(m)? {
+            return Err(SerializeError::Field {
+                field: crate::names::KEY_LANGUAGE.to_owned(),
                 reason: FieldReason::RoundTrip,
             });
         }

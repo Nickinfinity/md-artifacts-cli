@@ -120,6 +120,9 @@ pub fn english(code: &str) -> Option<&'static str> {
             "this artifact type has its own format; this operation does not handle it"
         }
         ARTIFACT_TITLE_MISMATCH => "title mismatch: the H1 is not the file name",
+        ARTIFACT_MARKDOWN_FENCE => {
+            "markdown fence: a Markdown payload is %% flags, never a code fence"
+        }
         ARTIFACT_NO_PAYLOAD => "no payload: the note has neither a code fence nor %% flags",
         LEETCODE_NOT_EXERCISE => "not a LeetCode exercise (no MDArtifact_Type: LeetCode)",
         LEETCODE_RULE_KEY_ORDER => "frontmatter key out of canonical order",

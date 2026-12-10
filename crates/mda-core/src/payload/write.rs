@@ -4,11 +4,12 @@
 use std::collections::HashSet;
 
 use super::{
-    FlaggedMarkdownPayload, IndexListPayload, MULTI_FENCE, MultiFencePayload, PayloadWriter,
-    SINGLE_FENCE, SingleFencePayload, UnsupportedPayload, VariableSetsPayload,
+    FLAGGED, FlaggedMarkdownPayload, IndexListPayload, MULTI_FENCE, MultiFencePayload,
+    PayloadWriter, SINGLE_FENCE, SingleFencePayload, UnsupportedPayload, VariableSetsPayload,
 };
 use crate::document::SerializeError;
 use crate::error::{FieldReason, Limit};
+use crate::language;
 use crate::model::{ArtifactModel, ModelBlock, ParsedVar, RegionLayout};
 use crate::parse::text::{js_trim, js_trim_end};
 use crate::payload::DEFAULTS_INFO;
@@ -43,6 +44,25 @@ fn block_lang(t: ArtifactType, block_lang: &str) -> Result<String, SerializeErro
         });
     }
     Ok(lang)
+}
+
+/// D-118: whether `m`'s payload is Markdown and so is written as flags, never a fence: true when
+/// every block's effective language is Markdown, false when none is, a mix is refused. Kinds with
+/// a fixed language are judged by it (`lang_for`).
+pub(crate) fn markdown_payload(m: &ArtifactModel) -> Result<bool, SerializeError> {
+    let t = m.artifact_type;
+    let n = m
+        .blocks
+        .iter()
+        .filter(|b| language::is_markdown(&lang_for(t, &b.language)))
+        .count();
+    if n == 0 || n == m.blocks.len() {
+        return Ok(n > 0);
+    }
+    Err(SerializeError::Field {
+        field: crate::names::KEY_LANGUAGE.to_owned(),
+        reason: FieldReason::RoundTrip,
+    })
 }
 
 /// True for a detected-but-empty token (not a default).
@@ -105,6 +125,9 @@ fn multi_block(b: &ModelBlock, t: ArtifactType) -> Result<String, SerializeError
 
 impl PayloadWriter for SingleFencePayload {
     fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
+        if markdown_payload(m)? {
+            return FLAGGED.write(m);
+        }
         let t = m.artifact_type;
         let empty = ModelBlock::default();
         let b = m.blocks.first().unwrap_or(&empty);
@@ -128,6 +151,9 @@ impl PayloadWriter for MultiFencePayload {
     fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
         if m.blocks.len() <= 1 {
             return SINGLE_FENCE.write(m);
+        }
+        if markdown_payload(m)? {
+            return FLAGGED.write(m);
         }
         let t = m.artifact_type;
         m.blocks.iter().map(|b| multi_block(b, t)).collect()

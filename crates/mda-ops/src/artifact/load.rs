@@ -31,7 +31,8 @@ pub(crate) fn locate(cx: &ExecutionContext<'_>, virt: &str) -> Result<Resolved, 
 }
 
 /// D-12/D-22, the one owner: a note holds a fence or flags (an index its member list); only a
-/// Variables file may be blank. Every reader and the rewrite path call this before using or editing
+/// Variables file may be blank. D-118, the same owner: a payload fence whose info string is
+/// Markdown is refused `artifact.markdown_fence` (Markdown payloads are flags). Every reader and the rewrite path call this before using or editing
 /// a parsed note, so a payload-less note is never read as empty nor overwritten (its prose lost).
 pub(crate) fn refuse_no_payload(
     a: &ParsedArtifact,
@@ -46,6 +47,9 @@ pub(crate) fn refuse_no_payload(
         && !DocumentParser::new().has_code_fence(content)
     {
         return Err(OpError::new(error::ARTIFACT_NO_PAYLOAD).with("path", path));
+    }
+    if DocumentParser::new().markdown_fence(a) {
+        return Err(OpError::new(error::ARTIFACT_MARKDOWN_FENCE).with("path", path));
     }
     Ok(())
 }

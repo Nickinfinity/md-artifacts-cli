@@ -2,6 +2,6 @@
 MDArtifact_Type: AIAgentsInstructions
 ---
 
-```md
+```text
 You are a reviewer.
 ```

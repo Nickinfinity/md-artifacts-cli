@@ -3,6 +3,11 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-09): W8 follow-ups (MAC-40)**: D-118 — Markdown payloads are always `%%MD:` flags, every other payload a
+> fence in its language; the writer turns all-Markdown models into flags (`payload/write.rs` `markdown_payload`; `language::is_markdown` the one
+> predicate), a note with a Markdown payload fence (or a fenced `AIPrompt`) is refused `artifact.markdown_fence{path}` (`refuse_no_payload`,
+> `vault.validate`), guard `crates/mda-core/tests/no_markdown_fence.rs`; `MDArtifact_SugDir` kept on every rewrite (shared `SUG_DIR`, wire `sugDir`);
+> `repair_title` keeps an untitled note's first line as body text.
 > **Status (2026-12-09): W8 format of plan `refactoring-reformat` (MAC-40) — breaking**: H1 = file stem (`TitleCheck`,
 > `services/artifact/title.rs`, the one owner of `artifact.title_mismatch{h1, stem}`: `artifact.read` / `vault.validate` warn, every write
 > refuses; LeetCode exempt); `artifact.repair_title` (`artifact_write/repair.rs`, `RepairTitle` edit); the stem rule refuses `# ^ [ ]`,
@@ -462,6 +467,7 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Surgical in-place edits · their spans | `mda-core/src/document/patcher.rs` (`Patcher`) · the kind's `PayloadPatcher` (`payload/patch.rs`) |
 | Which payload format a note uses | `ArtifactKind::payload(layout)` (`kinds/`, `payload::standard`) |
 | Title / description in the body (H1, description stops) | `mda-core/src/document/head.rs` |
+| Markdown payload = flags, anything else = a fence (D-118) | `mda-core/src/language.rs` (`is_markdown`) · `payload/write.rs` (`markdown_payload`, `lang_for`) · `document/parser/mod.rs` (`markdown_fence`, the read refusal's test) |
 | The fence rule (open / close / writer length) | `mda-core/src/payload/read/fence.rs` |
 | `<VK-…>` token grammar | `mda-core/src/parse/tokens.rs` (`TOKEN_PATTERN`) |
 | The defaults fence info string (`yaml VKs`) | `mda-core/src/payload/mod.rs` (`DEFAULTS_INFO`) |

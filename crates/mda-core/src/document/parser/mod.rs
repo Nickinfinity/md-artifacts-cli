@@ -104,6 +104,36 @@ impl DocumentParser {
             .is_some_and(|(_, lang)| lang.as_deref() != Some(crate::payload::DEFAULTS_INFO))
     }
 
+    /// D-118: whether `a`'s payload is a fence that is Markdown: its info string names Markdown
+    /// (`markdown`, `md`, any case) or the kind's fixed language is Markdown (an AIPrompt's
+    /// fence is that, whatever it says). The writer turns such a model into flags, so the read
+    /// refuses it instead of converting silently. Flags, index and the `yaml VKs` defaults fence
+    /// are not payload fences; Variables and LeetCode have their own.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_core::document::DocumentParser;
+    /// let p = DocumentParser::new();
+    /// let at = |s: &str| p.parse(s, "Snippets/a.md");
+    /// assert!(p.markdown_fence(&at("---\nMDArtifact_Type: Snippet\n---\n```md\nx\n```\n")));
+    /// assert!(!p.markdown_fence(&at("---\nMDArtifact_Type: Snippet\n---\n%%MD:start%%\n```md\nx\n```\n%%MD:end%%\n")));
+    /// ```
+    pub fn markdown_fence(&self, a: &ParsedArtifact) -> bool {
+        let t = a.frontmatter.artifact_type;
+        a.layout.payload == PayloadKind::Fence
+            && t != ArtifactType::Variables
+            && t.info().format == crate::registry::Format::Artifact
+            && std::iter::once(crate::payload::write::lang_for(t, ""))
+                .chain(
+                    std::iter::once(a.frontmatter.language.as_deref())
+                        .chain(a.blocks.iter().map(|b| b.fence_lang.as_deref()))
+                        .flatten()
+                        .map(str::to_owned),
+                )
+                .any(|l| crate::language::is_markdown(&l))
+    }
+
     /// Index of the parsed block whose `vks` fence is also the file-level fence, if any.
     pub fn file_fence_block(&self, content: &str) -> Option<usize> {
         sections::file_fence_block(content)

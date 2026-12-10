@@ -5,7 +5,7 @@
   "filePath": "AIAgentsInstructions/reviewer.md",
   "frontmatter": {
     "artifactType": "AIAgentsInstructions",
-    "language": "md"
+    "language": "text"
   },
   "relativePath": "reviewer.md",
   "vars": []

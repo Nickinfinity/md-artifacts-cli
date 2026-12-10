@@ -412,7 +412,7 @@ fn one_headed_variables_block_keeps_its_heading_and_flat_stays_flat() {
 
 fn agent(over: Value) -> Value {
     let mut v = json!({"artifactType":"AIAgentsInstructions","title":"Code reviewer","provider":"Claude",
-        "model":"Opus","version":"4.8","blocks":[{"language":"md","code":"review it"}]});
+        "model":"Opus","version":"4.8","blocks":[{"language":"plaintext","code":"review it"}]});
     for (k, x) in over.as_object().unwrap() {
         v[k] = x.clone();
     }

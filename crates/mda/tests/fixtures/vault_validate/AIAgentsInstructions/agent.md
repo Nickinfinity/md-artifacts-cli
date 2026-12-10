@@ -4,6 +4,6 @@ AIAgentsIns_Target: CLAUDE.md
 ---
 # agent
 
-```markdown
+%%MD:start%%
 Body.
-```
+%%MD:end%%

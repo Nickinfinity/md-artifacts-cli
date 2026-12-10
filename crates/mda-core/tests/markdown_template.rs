@@ -24,7 +24,9 @@ fn tpl(extra: Value) -> Value {
 #[test]
 fn markdown_output_writes_one_unnamed_flag_region() {
     for extra in [json!({"extension":"md"}), json!({"outputFileName":"a.md"})] {
-        let out = write(tpl(extra)).unwrap();
+        let mut v = tpl(extra);
+        v["blocks"][0]["language"] = json!("markdown");
+        let out = write(v).unwrap();
         assert!(
             out.ends_with("# T\n\n%%MD:start%%\nx\n%%MD:end%%\n"),
             "{out:?}"
@@ -39,10 +41,13 @@ fn other_output_writes_one_fence() {
 }
 
 #[test]
-fn a_flagged_model_with_notes_or_a_name_is_refused_for_non_markdown_output() {
+fn a_flagged_model_is_refused_for_non_markdown_output() {
+    // D-118: a fence form of a flags note would be a `markdown` fence, so any flags layout is refused.
     for layout in [
         json!({"payload":"flags","notes":"after","regions":[{"name":""}]}),
         json!({"payload":"flags","regions":[{"name":"Dev"}]}),
+        json!({"payload":"flags","regions":[{"name":""}]}),
+        json!({"payload":"flags"}),
     ] {
         let r = write(tpl(json!({"extension":"ts","layout":layout})));
         assert!(
@@ -50,10 +55,32 @@ fn a_flagged_model_with_notes_or_a_name_is_refused_for_non_markdown_output() {
             "{r:?}"
         );
     }
-    // Flags without notes or names are one fence.
-    let out = write(tpl(
-        json!({"extension":"ts","layout":{"payload":"flags","regions":[{"name":""}]}}),
-    ))
-    .unwrap();
-    assert!(out.ends_with("```ts\nx\n```\n"), "{out:?}");
+}
+
+#[test]
+fn a_markdown_block_in_a_non_markdown_output_is_refused() {
+    let v = json!({"artifactType":"Template","title":"T","extension":"ts","blocks":[{"language":"markdown","code":"x"}]});
+    let r = write(v);
+    assert!(
+        matches!(&r, Err(SerializeError::Field{field, reason: FieldReason::RoundTrip}) if field == "language"),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn a_non_markdown_block_in_a_markdown_output_is_refused() {
+    // D-118 mirror: flags would relabel the `ts` block as markdown.
+    for extra in [json!({"extension":"md"}), json!({"outputFileName":"a.md"})] {
+        let r = write(tpl(extra));
+        assert!(
+            matches!(&r, Err(SerializeError::Field{field, reason: FieldReason::RoundTrip}) if field == "language"),
+            "{r:?}"
+        );
+    }
+}
+
+#[test]
+fn the_markdown_extension_may_be_spelled_markdown() {
+    let v = json!({"artifactType":"Template","title":"T","extension":"markdown","blocks":[{"code":"x"}]});
+    assert!(write(v).unwrap().ends_with("%%MD:start%%\nx\n%%MD:end%%\n"));
 }

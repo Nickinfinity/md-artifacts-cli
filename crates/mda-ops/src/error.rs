@@ -172,6 +172,9 @@ pub const ARTIFACT_UNSUPPORTED_TYPE: &str = "artifact.unsupported_type";
 /// A non-index, non-Variables note with neither a code fence nor `%%` flags: it has no payload and every
 /// op that loads it refuses it (spec §7, D-12, D-22). Param `path`.
 pub const ARTIFACT_NO_PAYLOAD: &str = "artifact.no_payload";
+/// `artifact.markdown_fence{path}`: D-118, the payload is a fence whose info string is Markdown
+/// (`markdown`, `md`); a Markdown payload is `%%MD:` flags, so the note is refused, never read.
+pub const ARTIFACT_MARKDOWN_FENCE: &str = "artifact.markdown_fence";
 /// A note's H1 is not its file stem (spec §1.5, D-90, D-91): a read warning, a write error. Params `h1`
 /// (`""` when absent), `stem`.
 pub const ARTIFACT_TITLE_MISMATCH: &str = "artifact.title_mismatch";
@@ -288,6 +291,7 @@ pub const ALL_CODES: &[&str] = &[
     MOVE_SOURCE_KEPT,
     ARTIFACT_UNSUPPORTED_TYPE,
     ARTIFACT_NO_PAYLOAD,
+    ARTIFACT_MARKDOWN_FENCE,
     ARTIFACT_TITLE_MISMATCH,
     LEETCODE_NOT_EXERCISE,
     LEETCODE_RULE_KEY_ORDER,

@@ -3,6 +3,6 @@ MDArtifact_Type: AIAgentsInstructions
 ---
 # Code reviewer
 
-```md
+%%MD:start%%
 review it
-```
+%%MD:end%%

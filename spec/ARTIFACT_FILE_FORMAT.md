@@ -113,6 +113,16 @@ language is `yaml VKs` cannot be written (it would read back as the defaults sec
 `artifact.unrepresentable{field: language, reason: round_trip}`. A line breaks only at `\n` (a CR before it is
 dropped); a lone CR is not a line break.
 
+**Markdown is flags, everything else is a fence** *(D-118)*: a payload whose language is Markdown (`markdown`, `md` and
+their aliases) is always delimited by flags (§7), never by a fence; every other payload is a fenced code block with its
+language. A type whose language is fixed to Markdown (`AIPrompt`) therefore always uses flags, whatever a fence's
+info string says. The writer turns a model whose blocks are all Markdown into flags (one region, or one named region per block);
+a model mixing Markdown and other blocks is refused `artifact.unrepresentable{field: language, reason: round_trip}`. A
+note whose payload fence (the file's code fence or a block's, not the ```` ```yaml VKs ```` defaults and not a fence inside
+flagged Markdown) carries a Markdown info string, or belongs to a type whose language is fixed to Markdown, is refused on every load and rewrite `artifact.markdown_fence{path}`
+and reported as an error by `vault.validate`; it is never read or converted. The parser itself stays pure; the refusal
+lives in the operations that load a note, as for `artifact.no_payload`.
+
 ### 1.3 Variable defaults
 
 Optional. One form:
@@ -366,11 +376,12 @@ supplies.
 ### 5.1 `Template`
 
 - **Single block only.** A 2+ block template is a validation error at write time; nothing is written.
-- **Payload form** *(protocol 3.0, W7)*: a Template whose output is Markdown (`Template_Extension: md`, or
-  `Template_FileName` ending in `.md`; case-sensitive, so `MD` is not Markdown) is written with **flags** (§7, one unnamed region); every other
-  Template with **one code fence**. Either form is read. A non-Markdown Template model carrying flag notes
-  or a region name a fence cannot hold is refused (`artifact.unrepresentable{field: layout, reason:
-  round_trip}`), never dropped. A flagged Template refuses `artifact.patch` code edits
+- **Payload form** *(protocol 3.0, W7)*: a Template whose output is Markdown (`Template_Extension` a Markdown language id —
+  `md`, `markdown`, any case — or `Template_FileName` ending in `.md`) is written with **flags** (§7, one unnamed region), and its block
+  language must be empty or Markdown (`artifact.unrepresentable{field: language}` otherwise); every other
+  Template with **one code fence** in its own language (D-118). A non-Markdown Template model in the flags
+  layout is refused (`artifact.unrepresentable{field: layout, reason: round_trip}`), and one whose block language is
+  Markdown is refused (`{field: language}`): a `markdown` fence is never written. A flagged Template refuses `artifact.patch` code edits
   (`artifact.not_serializable{reason: flagged}`), as every flagged note does.
 - **Output file name — precedence:** the name the user typed (if it carries an extension it wins whole)
   → `Template_Extension:` (leading dot optional) → the extension of the **payload language**
@@ -430,7 +441,7 @@ behaviour, specified in §13.
 
 ## 7. Flags — plain-markdown payloads
 
-When the payload is itself markdown (agent configs, prompts), a fence is wrong (the payload may contain
+When the payload is itself markdown (agent configs, prompts) it **must** use flags (§1.2, D-118); a fence is wrong (the payload may contain
 fences) and a `##` heading would swallow the author's notes. **Flags** delimit it, using Obsidian's
 comment syntax so they are invisible in reading view:
 

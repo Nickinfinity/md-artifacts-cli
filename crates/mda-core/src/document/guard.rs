@@ -8,6 +8,7 @@ use crate::document::DocumentParser;
 use crate::document::SerializeError;
 use crate::error::FieldReason;
 use crate::kinds::KindRegistry;
+use crate::language::is_markdown;
 use crate::model::{ArtifactModel, Layout, ModelBlock, PayloadKind};
 use crate::names;
 use crate::parse::text::{js_trim, js_trim_end};
@@ -140,6 +141,14 @@ fn canonical_layout(c: &mut ArtifactModel, sections: bool) {
             c.layout.regions.clear();
             c.layout.notes.clear();
         }
+    }
+    // D-118: a Markdown payload is written as flags, so a fenced model of one compares as flags.
+    if c.layout.payload == PayloadKind::Fence
+        && t != ArtifactType::Variables
+        && !c.blocks.is_empty()
+        && c.blocks.iter().all(|b| is_markdown(&b.language))
+    {
+        c.layout.payload = PayloadKind::Flags;
     }
     let kind = c.layout.payload;
     let one_code = c.blocks.first().map_or("", |b| b.code.as_str());

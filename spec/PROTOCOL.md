@@ -235,6 +235,7 @@ when the op holds a vault, else as the client sent them. A `vks.*` `line` is the
 | `artifact.unsupported_type` | `type` |
 | `artifact.no_payload` | `path` |
 | `artifact.title_mismatch` | `h1`, `stem` |
+| `artifact.markdown_fence` | `path` |
 | `leetcode.not_exercise` | `path` |
 | `leetcode.rule.key_order` | `key`, `before` |
 | `leetcode.rule.discriminator` | `found` |
@@ -378,6 +379,11 @@ are strings (lists `", "`-joined) and carry no `line` (`LEETCODE_FILE_FORMAT.md`
   `artifact.unrepresentable{field: blocks, reason: multi_block}`. **Field:** `sugDir` (`MDArtifact_SugDir`, every type) on
   the read frontmatter and the model, kept by every rewrite; `propertyKeys` rows list `MDArtifact_SugDir` after `MDArtifact_Type`
   (LeetCode's do not).
+- **Markdown is flags (D-118, format spec §1.2, §5.1):** a model whose blocks are Markdown is written with `%%MD:` flags
+  (one named region per block when several); a Markdown / non-Markdown mix, a Markdown block on a non-Markdown Template, or
+  a flags layout on a non-Markdown Template is `artifact.unrepresentable{field: language | layout, reason: round_trip}`. A
+  note whose payload fence is Markdown is refused on load and rewrite **code** `artifact.markdown_fence{path}` (also a
+  `vault.validate` error).
 - A 2.x client is refused at `initialize` (`protocol.version_mismatch`).
 
 ## 8. Notifications

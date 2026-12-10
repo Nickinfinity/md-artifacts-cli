@@ -1129,7 +1129,7 @@ kind = "serialize"
 input = "serialize/agent-keys-order.model.json"
 expected = "serialize/agent-keys-order.md"
 origin = "ts@b368c20"
-deviates_from_ts = "W7c: tags as a YAML block list (Obsidian style)"
+deviates_from_ts = "W7c: tags as a YAML block list (Obsidian style); D-118: Markdown payload written as %%MD: flags"
 
 [[cases]]
 id = "agent-empty-keys"
@@ -1137,6 +1137,7 @@ kind = "serialize"
 input = "serialize/agent-empty-keys.model.json"
 expected = "serialize/agent-empty-keys.md"
 origin = "ts@b368c20"
+deviates_from_ts = "D-118: Markdown payload written as %%MD: flags"
 
 [[cases]]
 id = "agent-injection"
@@ -1144,6 +1145,7 @@ kind = "serialize"
 input = "serialize/agent-injection.model.json"
 expected = "serialize/agent-injection.md"
 origin = "ts@b368c20"
+deviates_from_ts = "D-118: Markdown payload written as %%MD: flags"
 
 [[cases]]
 id = "rs-ser-structured"

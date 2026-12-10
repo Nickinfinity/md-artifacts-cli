@@ -1,0 +1,6 @@
+# 🔒 D-118 mirror: a Template with Markdown output and a `ts` block would be relabelled markdown as flags: refused, nothing written.
+vault = "vault"
+params = { path = "Templates/mdout.md", model = { artifactType = "Template", title = "mdout", extension = "md", blocks = [{ language = "ts", code = "x" }] } }
+expect_error = "artifact.unrepresentable"
+expect_error_params = { field = "language", reason = "round_trip" }
+expect_files = { "Templates/mdout.md" = false }
