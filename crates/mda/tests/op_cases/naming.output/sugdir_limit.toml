@@ -1,0 +1,4 @@
+vault = "vault_delivery"
+params = { path = "Templates/many.md" }
+expect_error = "index.limit"
+expect_error_params = { limit = "sug_dir", max = "64" }

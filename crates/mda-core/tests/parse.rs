@@ -247,10 +247,9 @@ fn leaves_the_keys_none_when_the_file_omits_them() {
 
 #[test]
 fn frontmatter_value_kinds() {
-    let md = "---\ntags: [a, b,, c ]\npaths: x\nMDArtifact_Index: true\nCommand_Env: Dev\nTemplate_Extension:\nbogus: 1\n---\n";
+    let md = "---\ntags: [a, b,, c ]\nMDArtifact_Index: true\nCommand_Env: Dev\nTemplate_Extension:\nbogus: 1\n---\n";
     let f = p(md, "Templates/t.md").frontmatter;
     assert_eq!(f.tags, Some(vec!["a".into(), "b".into(), "c".into()]));
-    assert_eq!(f.paths, Some(vec!["x".into()]));
     assert_eq!(f.index, Some(true));
     // `Command_Env` belongs to another kind: ignored in a Template (W6).
     assert_eq!(f.env, None);

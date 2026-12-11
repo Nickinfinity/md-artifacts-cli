@@ -1,0 +1,15 @@
+# `Template_Extension` against the fence language, compared normalised: `ts` / `typescript` and
+# `.js` / `javascript` agree; `py` / `ts` warns. The title mismatch is the fixture's `mismatch.md`.
+vault = "vault_output"
+params = {}
+
+[expect]
+files = 10
+errors = 0
+warnings = 3
+truncated = false
+issues = [
+  { path = "AIAgentsInstructions/helper.md", code = "artifact.title_mismatch", severity = "warning", params = {h1 = "Something else", stem = "helper"} },
+  { path = "Templates/extmis.md", code = "template.extension_mismatch", severity = "warning", params = {extension = "py", language = "ts"} },
+  { path = "Templates/mismatch.md", code = "artifact.title_mismatch", severity = "warning", params = {h1 = "Other title", stem = "mismatch"} },
+]

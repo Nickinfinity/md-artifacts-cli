@@ -32,6 +32,7 @@ pub(crate) static FACTORY: CommandFactory = CommandFactory::new(&[
     entry::<index_create::CreateIndexRequest>(
         "Scaffold sibling artifacts and an index linking them",
     ),
+    entry::<index::HealRequest>("Point broken index member links at where the files went"),
     entry::<index::PlanRequest>("Resolve a template index into steps"),
     entry::<index::RunRequest>("Write every step of a template index into a workspace"),
     entry::<leetcode_create::CreateRequest>(

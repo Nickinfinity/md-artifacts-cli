@@ -75,6 +75,7 @@ pub const LANG_EXT: &[(&str, &str)] = &[
     ("objective-cpp", "mm"),
     ("dockerfile", "dockerfile"),
     ("plaintext", "txt"),
+    ("text", "txt"),
 ];
 
 fn lookup(t: &'static [(&'static str, &'static str)], k: &str) -> Option<&'static str> {

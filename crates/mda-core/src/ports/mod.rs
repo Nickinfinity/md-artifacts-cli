@@ -165,8 +165,6 @@ impl<T: ArtifactMover + ?Sized> ArtifactMover for std::rc::Rc<T> {
 /// fn _takes(_: &dyn mda_core::ports::PathProvisioner) {}
 /// ```
 pub trait PathProvisioner {
-    /// Create `rel` and its missing ancestors; `Ok(true)` when something was created.
-    fn ensure_dir(&self, rel: &Path) -> Result<bool, StoreError>;
     /// Create one level `rel`; `Ok(false)` when it already was a directory, `NotDir` for a file.
     fn create_dir(&self, rel: &Path) -> Result<bool, StoreError>;
     /// Create `rel` and its missing ancestors, one contained level at a time; the newly created
@@ -175,9 +173,6 @@ pub trait PathProvisioner {
 }
 
 impl<T: PathProvisioner + ?Sized> PathProvisioner for std::rc::Rc<T> {
-    fn ensure_dir(&self, rel: &Path) -> Result<bool, StoreError> {
-        (**self).ensure_dir(rel)
-    }
     fn create_dir(&self, rel: &Path) -> Result<bool, StoreError> {
         (**self).create_dir(rel)
     }

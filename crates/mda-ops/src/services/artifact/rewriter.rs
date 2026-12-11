@@ -76,7 +76,6 @@ impl ArtifactRewriter {
         refuse_no_payload(&cur, &content, src)?;
         let flagged = cur.layout.payload == PayloadKind::Flags;
         let fm = &cur.frontmatter;
-        let paths = fm.index == Some(true) && fm.paths.as_ref().is_some_and(|p| !p.is_empty());
         if edit.mode() == EditMode::Model {
             // A Variables file's content is its vks fence (spec §3): flags cannot be written back.
             if flagged && fm.artifact_type == ArtifactType::Variables {
@@ -106,13 +105,10 @@ impl ArtifactRewriter {
                 Ok(text)
             }
             Edited::Model(model) => {
-                // Data-loss protection: a model that says `fence` for a flagged file (or has no
-                // `paths` for an index) would silently drop notes, flags or `paths` (W-7).
+                // Data-loss protection: a model that says `fence` for a flagged file would
+                // silently drop its notes and flags (W-7).
                 if flagged && model.layout.payload != PayloadKind::Flags {
                     return Err(not_serializable(Refusal::Flagged));
-                }
-                if paths && model.paths.is_empty() {
-                    return Err(not_serializable(Refusal::Index));
                 }
                 let text = DocumentWriter::new()
                     .write(&model, max_bytes())

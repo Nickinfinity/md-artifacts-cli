@@ -4,7 +4,8 @@ MDArtifact_Index: true
 ---
 # Index_Two
 
-[[Two_Fences]]
+> [!example] Index:
+> - [[Two_Fences]]
 
 ```yaml VKs
 VK-a: x

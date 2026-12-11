@@ -1,0 +1,5 @@
+# A repeated SugDir entry (compared after normalisation: `a` and `a/`) warns once for the repeat; an index
+# with a second `> [!example] Index:` callout warns `index.second_callout` (F10.4).
+vault = "vault_delivery"
+params = {}
+expect = { files = 26, errors = 0, warnings = 2, truncated = false, issues = [{ path = "Templates/dup.md", code = "sugdir.duplicate", params = { entry = "a/" }, severity = "warning" }, { path = "Templates/idx_forms.md", code = "index.second_callout", params = { path = "Templates/idx_forms.md" }, severity = "warning" }] }

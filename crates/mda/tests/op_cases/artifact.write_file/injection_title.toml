@@ -1,4 +1,6 @@
+# W10 F10.5: the output name falls back to the file stem, never the H1 (`# ../evil`): the write
+# lands as `hostile.txt` inside the workspace and nothing leaves it.
 vault = "vault"
 params = { path = "Templates/hostile.md", workspaceRoot = "$WORKSPACE", destDir = "" }
-expect_error = "naming.path_injection"
-expect_workspace_files = { "out" = false, "x" = false, "Btn" = false, "CON.txt" = false }
+expect = { path = "hostile.txt", hash = "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881", warnings = [], containsEscape = false }
+expect_workspace_files = { "hostile.txt" = "x", "out" = false, "x" = false, "Btn" = false, "CON.txt" = false, "evil.txt" = false }

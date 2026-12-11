@@ -49,6 +49,7 @@ static TABLE: &[(&str, Printer)] = &[
     ("artifact.delete", deleted),
     ("naming.output", file_name),
     ("naming.check", name_check),
+    ("index.heal", healed),
     ("index.plan", plan),
     ("index.run", batch),
     ("index.create", batch),
@@ -225,8 +226,18 @@ fn deleted(v: &Value) -> String {
     format!("deleted {}", s(v, "path"))
 }
 
+// The name, then the destination candidates (`.` = the anchor).
 fn file_name(v: &Value) -> String {
-    s(v, "fileName")
+    let c: Vec<&str> = v["candidates"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(|d| if d.is_empty() { "." } else { d })
+                .collect()
+        })
+        .unwrap_or_default();
+    format!("{}\ncandidates: {}", s(v, "fileName"), c.join(", "))
 }
 
 // The name is client text: escaped, and a refusal carries its code and English.
@@ -314,6 +325,14 @@ fn plan(v: &Value) -> String {
         if let Some(c) = st.pointer("/skip/code").and_then(Value::as_str) {
             line.push_str(&format!("  skip {}", clean(c, false)));
         }
+        match st.pointer("/heal/status").and_then(Value::as_str) {
+            Some("relocated") => line.push_str(&format!("  moved to {}", s(&st["heal"], "to"))),
+            Some(h) => line.push_str(&format!("  {h}")),
+            None => {}
+        }
+        if st.get("conflict").is_some() {
+            line.push_str("  conflict");
+        }
         out.push(line);
     }
     for r in v["rejected"].as_array().into_iter().flatten() {
@@ -322,6 +341,21 @@ fn plan(v: &Value) -> String {
             r["raw"].as_str().unwrap_or(""),
             s(r, "code")
         ));
+    }
+    out.join("\n")
+}
+
+// `index.heal`: the new hash, then one line per member it moved, left alone or found nowhere.
+fn healed(v: &Value) -> String {
+    let mut out = vec![format!("{}  {}", s(v, "path"), s(v, "hash"))];
+    for r in v["relocated"].as_array().into_iter().flatten() {
+        out.push(format!("moved {} -> {}", s(r, "from"), s(r, "to")));
+    }
+    for a in v["ambiguous"].as_array().into_iter().flatten() {
+        out.push(format!("ambiguous {}", s(a, "relPath")));
+    }
+    for m in v["missing"].as_array().into_iter().flatten() {
+        out.push(format!("missing {}", m.as_str().unwrap_or("")));
     }
     out.join("\n")
 }

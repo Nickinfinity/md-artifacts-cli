@@ -1,11 +1,5 @@
 # No paths: only the index is written, an empty fence.
 vault = "vault"
 params = { type = "Template", dir = "Templates/gen", paths = [] }
-[expect]
-written = 1
-skipped = 0
-results = [
-  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "81773cbe5aa6c314523707b66744ab3381d3b87f867240b4a436fcf877e5b5ac", warnings = [], containsEscape = false },
-]
-[expect_files]
-"Templates/gen/index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# index\n\n```\n```\n"
+expect = { results = [{ status = "written", relPath = "", path = "Templates/gen/MDA_Index.md", hash = "cdc3d3d8760a8c3ab4bbf8cdfbe936f60ca1574699ab48cb58f487efb73ca74b", warnings = [], containsEscape = false }], written = 1, skipped = 0 }
+expect_files = { "Templates/gen/MDA_Index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# MDA_Index\n\n> [!example] Index:\n" }

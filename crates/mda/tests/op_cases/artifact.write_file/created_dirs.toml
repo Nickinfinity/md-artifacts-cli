@@ -1,0 +1,7 @@
+# Missing folders are created (create-only, one contained level each); the response lists exactly the new ones,
+# outermost first, workspace-relative. `out` already exists in the workspace fixture.
+vault = "vault"
+workspace = "workspace"
+params = { path = "Templates/edit.md", workspaceRoot = "$WORKSPACE", destDir = "out/n/m" }
+expect = { path = "out/n/m/edit.ts", hash = "9318304ee24578464c4c627d3ed6c160387817376720c3363120f3f0b1bd6fd9", warnings = [], containsEscape = false, createdDirs = ["out/n", "out/n/m"] }
+expect_workspace_files = { "out/n/m/edit.ts" = "export const widget = 1;", "out/component.tsx" = "old\n" }

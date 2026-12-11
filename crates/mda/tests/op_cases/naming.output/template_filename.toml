@@ -1,0 +1,4 @@
+# `Template_FileName` names the output as written (typed name wins, then this, then stem + extension).
+vault = "vault_output"
+params = { path = "Templates/fname.md" }
+expect = { fileName = "Btn.tsx", candidates = [""] }

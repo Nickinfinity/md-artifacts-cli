@@ -47,16 +47,16 @@ fn name(p: &mda_core::model::ParsedArtifact, typed: Option<&str>) -> Result<Stri
 
 #[test]
 fn template_basics() {
-    let p = tpl("f", "title: Button\nTemplate_Extension: tsx");
+    let p = tpl("Button", "Template_Extension: tsx");
     assert_eq!(name(&p, None).unwrap(), "Button.tsx");
     assert_eq!(name(&p, Some("Card.css")).unwrap(), "Card.css");
     assert_eq!(name(&p, Some("Card")).unwrap(), "Card.tsx");
     assert_eq!(
-        name(&tpl("f", "title: B\nTemplate_Extension: .mjs"), None).unwrap(),
+        name(&tpl("B", "Template_Extension: .mjs"), None).unwrap(),
         "B.mjs"
     );
     assert_eq!(
-        name(&tpl("f", "title: B\nTemplate_Extension: mjs"), None).unwrap(),
+        name(&tpl("B", "Template_Extension: mjs"), None).unwrap(),
         "B.mjs"
     );
     assert_eq!(
@@ -64,7 +64,7 @@ fn template_basics() {
         name(
             &DocumentParser::new().parse(
                 "---\nMDArtifact_Type: Template\n---\n# script\n```python\nx\n```\n",
-                "Templates/f.md"
+                "Templates/script.md"
             ),
             None
         )
@@ -72,26 +72,19 @@ fn template_basics() {
         "script.py"
     );
     assert_eq!(
-        name(
-            &tpl("f", "title: component.test\nTemplate_Extension: tsx"),
-            None
-        )
-        .unwrap(),
+        name(&tpl("component.test", "Template_Extension: tsx"), None).unwrap(),
         "component.test.tsx"
     );
     assert_eq!(
-        name(&tpl("f", "title: my.module\nTemplate_Extension: mjs"), None).unwrap(),
+        name(&tpl("my.module", "Template_Extension: mjs"), None).unwrap(),
         "my.module.mjs"
     );
-    let p = tpl("f", "title: B\nTemplate_Extension: tsx");
+    let p = tpl("B", "Template_Extension: tsx");
     assert_eq!(name(&p, Some("component.test")).unwrap(), "component.test");
-    let mut bare = tpl("f", "title: B");
+    let mut bare = tpl("B", "");
     bare.frontmatter.language = None; // the fence info-string would otherwise supply one
     assert_eq!(name(&bare, None).unwrap(), "B");
-    assert_eq!(
-        name(&tpl("f", "title: B\nTemplate_Extension: ."), None).unwrap(),
-        "B"
-    );
+    assert_eq!(name(&tpl("B", "Template_Extension: ."), None).unwrap(), "B");
 }
 
 #[test]
@@ -100,15 +93,21 @@ fn template_fallbacks() {
         name(&tpl("button", "Template_Extension: tsx"), None).unwrap(),
         "button.tsx"
     );
+    // The stem names the output, never the H1 (W10 F10.5).
     assert_eq!(
         name(&tpl("button", "title: Real\nTemplate_Extension: tsx"), None).unwrap(),
-        "Real.tsx"
+        "button.tsx"
     );
-    let mut p = tpl("button", "Template_Extension: tsx");
-    p.frontmatter.title = Some("   ".into()); // truthy in JS, trims to "": not the file name
-    assert_eq!(name(&p, None).unwrap(), "template.tsx");
+    // `Template_FileName` is used as written; the typed name still wins.
+    let p = tpl("b", "Template_FileName: out.cfg\nTemplate_Extension: tsx");
+    assert_eq!(name(&p, None).unwrap(), "out.cfg");
+    assert_eq!(name(&p, Some("Mine")).unwrap(), "Mine.tsx");
     assert_eq!(
-        name(&tpl("f", "title: B.\nTemplate_Extension: tsx"), None).unwrap(),
+        name(&tpl("b", "Template_FileName: ../x"), None),
+        Err(E::PathInjection(F::FileName))
+    );
+    assert_eq!(
+        name(&tpl("B.", "Template_Extension: tsx"), None).unwrap(),
         "B.tsx"
     );
 }
@@ -116,7 +115,7 @@ fn template_fallbacks() {
 #[test]
 fn template_injection() {
     for bad in ["../x", "a/b", "a\\b", "a\0b", "a..b"] {
-        let p = tpl("f", "title: B\nTemplate_Extension: tsx");
+        let p = tpl("B", "Template_Extension: tsx");
         assert_eq!(
             name(&p, Some(bad)),
             Err(E::PathInjection(F::FileName)),
@@ -131,7 +130,7 @@ fn template_injection() {
         "x\0.js",
         "a..b",
     ] {
-        let mut p = tpl("f", "title: B");
+        let mut p = tpl("B", "");
         p.frontmatter.extension = Some(bad.into());
         assert_eq!(
             name(&p, None),
@@ -145,7 +144,7 @@ fn template_injection() {
         assert_eq!(name(&p, None), Err(E::PathInjection(F::Target)), "{bad:?}");
     }
     assert_eq!(
-        name(&tpl("f", "title: ../evil"), None),
+        name(&tpl("a..b", ""), None),
         Err(E::PathInjection(F::Title))
     );
 }
@@ -168,17 +167,13 @@ fn agent_chain() {
     assert_eq!(c, ".cursorrules");
     assert_eq!(OUTPUT_RULES.judge(&c), Ok(()));
     assert_eq!(
-        name(&agent("r", "title: Claude reviewer"), None).unwrap(),
+        name(&agent("Claude reviewer", "title: Other"), None).unwrap(),
         "Claude reviewer.md"
     );
-    assert_eq!(
-        name(&agent("r", "title: notes.txt"), None).unwrap(),
-        "notes.txt"
-    );
+    assert_eq!(name(&agent("notes.txt", ""), None).unwrap(), "notes.txt");
     assert_eq!(name(&agent("stem", ""), None).unwrap(), "stem.md");
-    let mut a = agent("r", "");
-    a.frontmatter.title = Some("  ".into());
-    assert_eq!(name(&a, None).unwrap(), "agent.md");
+    // The stem, never the H1.
+    assert_eq!(name(&agent("r", "title: Other"), None).unwrap(), "r.md");
     assert_eq!(
         name(&agent("r", "AIAgentsIns_Target: X.md"), Some("Mine")).unwrap(),
         "Mine"
@@ -254,10 +249,9 @@ fn fuzz_ok_names_are_safe() {
         let q = |v: &str| v.replace(['\n', '\r'], " ").replace('\'', "''");
         let q = q(&s);
         let arts = [
-            tpl("f", &format!("title: '{q}'")),
-            tpl("f", &format!("title: B\nTemplate_Extension: '{q}'")),
+            tpl("f", &format!("Template_FileName: '{q}'")),
+            tpl("B", &format!("Template_Extension: '{q}'")),
             agent("f", &format!("AIAgentsIns_Target: '{q}'")),
-            agent("f", &format!("title: '{q}'")),
         ];
         for p in &arts {
             for typed in [None, Some(s.as_str())] {

@@ -61,7 +61,7 @@ impl crate::command::OpRun for WriteFileRequest {
 /// # Examples
 ///
 /// ```
-/// let r = mda_ops::write_file::WriteFileResponse { path: "a.ts".into(), hash: "h".into(), warnings: vec![], contains_escape: false };
+/// let r = mda_ops::write_file::WriteFileResponse { path: "a.ts".into(), hash: "h".into(), warnings: vec![], contains_escape: false, created_dirs: vec![] };
 /// assert!(serde_json::to_string(&r).unwrap().contains(r#""containsEscape":false"#));
 /// ```
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
@@ -71,6 +71,9 @@ pub struct WriteFileResponse {
     pub hash: String,
     pub warnings: Vec<Warning>,
     pub contains_escape: bool,
+    /// The workspace-relative folders this write created, outermost first (absent when none).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub created_dirs: Vec<String>,
 }
 
 /// `artifact.write_file`: render a whole-file artifact into the client's workspace.
@@ -160,7 +163,7 @@ mod tests {
             expected_hash: None,
         };
         let e = fx.with(|cx| write_file(cx, req("../x"))).unwrap_err();
-        assert_eq!(e.code, "path.outside_root");
+        assert_eq!(e.code, "path.parent_segment");
         assert_eq!(e.params["path"], "../x");
         assert!(!parent.join("x").exists() && !parent.join("x/f.txt").exists());
         assert_eq!(std::fs::read_dir(&ws).unwrap().count(), 0);

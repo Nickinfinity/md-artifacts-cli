@@ -4,6 +4,6 @@ Template_Extension: txt
 ---
 # tpl
 
-```text
+```plaintext
 body
 ```

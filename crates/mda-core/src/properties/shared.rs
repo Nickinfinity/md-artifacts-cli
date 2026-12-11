@@ -63,23 +63,8 @@ pub static INDEX: PropertyKey = PropertyKey {
     write: |m| PropValue::Flag(m.index),
 };
 
-/// The `paths` list (wire `paths`). Pattern: Value Object.
-///
-/// # Examples
-///
-/// ```
-/// assert_eq!(mda_core::properties::shared::PATHS.disk, mda_core::names::KEY_PATHS);
-/// ```
-pub static PATHS: PropertyKey = PropertyKey {
-    disk: names::KEY_PATHS,
-    wire: "paths",
-    shape: ValueShape::List,
-    read: |fm, v| set_list(&mut fm.paths, v),
-    write: |m| PropValue::List(&m.paths),
-};
-
-/// The `MDArtifact_SugDir` list (wire `sugDir`): suggested destination folders. Read and written
-/// back unchanged on every kind, so a rewrite never drops it (its meaning arrives with delivery, W10).
+/// The `MDArtifact_SugDir` list (wire `sugDir`): suggested destination folders. Only the kinds
+/// delivered as files carry it (Template, AIAgentsInstructions; D-135), through [`SHARED_SUG`].
 /// Pattern: Value Object.
 ///
 /// # Examples
@@ -110,15 +95,28 @@ pub static TAGS: PropertyKey = PropertyKey {
     write: |m| PropValue::List(&m.tags),
 };
 
-/// The keys every kind shares: head `MDArtifact_Type, MDArtifact_SugDir`, tail
-/// `MDArtifact_Index, paths, tags`. Pattern: Flyweight.
+/// The keys every kind shares: head `MDArtifact_Type`, tail `MDArtifact_Index, tags`. Pattern:
+/// Flyweight.
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::properties::shared::SHARED.head.len(), 2);
+/// assert_eq!(mda_core::properties::shared::SHARED.head.len(), 1);
 /// ```
 pub static SHARED: SharedProperties = SharedProperties {
+    head: &[&TYPE],
+    tail: &[&INDEX, &TAGS],
+};
+
+/// [`SHARED`] plus `MDArtifact_SugDir` right after the type: the shared keys of the file-delivered
+/// kinds (Template, AIAgentsInstructions; D-135). Pattern: Flyweight.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(mda_core::properties::shared::SHARED_SUG.head.len(), 2);
+/// ```
+pub static SHARED_SUG: SharedProperties = SharedProperties {
     head: &[&TYPE, &SUG_DIR],
-    tail: &[&INDEX, &PATHS, &TAGS],
+    tail: &[&INDEX, &TAGS],
 };

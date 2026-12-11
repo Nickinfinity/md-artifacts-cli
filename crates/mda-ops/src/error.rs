@@ -118,8 +118,17 @@ pub const ARTIFACT_IS_INDEX: &str = "artifact.is_index";
 pub const INDEX_NOT_INDEX: &str = "index.not_index";
 /// `index.create`: a path segment with no letters or digits to slug. Param `segment`.
 pub const INDEX_UNSLUGGABLE: &str = "index.unsluggable";
-/// An index size limit (spec §8.2). Params `limit` (`links` | `steps`), `max`.
+/// An index size limit (spec §8.2). Params `limit` (`links` | `steps` | `sug_dir`), `max`.
 pub const INDEX_LIMIT: &str = "index.limit";
+/// A member link inside the index callout is not a plain wikilink (heading, block, embed or
+/// Markdown link): the step is skipped. Params `form`.
+pub const INDEX_LINK_FORM: &str = "index.link_form";
+/// Two steps would write one workspace path: `index.plan` reports it per step, `index.run` refuses
+/// before any write. Params `path`, `members` (relPaths, one per line).
+pub const INDEX_OUTPUT_CONFLICT: &str = "index.output_conflict";
+/// An index note holds a second `> [!example] Index:` callout (validate warning; only the first
+/// counts). Params `path`.
+pub const INDEX_SECOND_CALLOUT: &str = "index.second_callout";
 
 /// Not an Obsidian vault: no `.obsidian/` directory (spec §12.1). Param `path`.
 pub const VAULT_NOT_OBSIDIAN: &str = "vault.not_obsidian";
@@ -184,6 +193,13 @@ pub const ARTIFACT_DEFAULTS_DUPLICATE: &str = "artifact.defaults_duplicate";
 /// A note's H1 is not its file stem (spec §1.5, D-90, D-91): a read warning, a write error. Params `h1`
 /// (`""` when absent), `stem`.
 pub const ARTIFACT_TITLE_MISMATCH: &str = "artifact.title_mismatch";
+/// A Template's `Template_Extension` names a different extension than its fence language does, both
+/// normalised (W10 F10.5; a `vault.validate` warning, the extension wins). Params `extension`,
+/// `language`.
+pub const TEMPLATE_EXTENSION_MISMATCH: &str = "template.extension_mismatch";
+/// A note's `MDArtifact_SugDir` repeats an entry, compared after normalisation (W10 F10.2; a
+/// `vault.validate` warning). Param `entry`, the repeat as written.
+pub const SUGDIR_DUPLICATE: &str = "sugdir.duplicate";
 /// A `.md` under `LeetCode/` without `MDArtifact_Type: LeetCode` (a tree row's `error`, D-25). Param `path`.
 pub const LEETCODE_NOT_EXERCISE: &str = "leetcode.not_exercise";
 /// `types.move.apply`: a target file already exists; nothing is clobbered (spec §15). Param `path`
@@ -270,6 +286,9 @@ pub const ALL_CODES: &[&str] = &[
     INDEX_NOT_INDEX,
     INDEX_UNSLUGGABLE,
     INDEX_LIMIT,
+    INDEX_LINK_FORM,
+    INDEX_OUTPUT_CONFLICT,
+    INDEX_SECOND_CALLOUT,
     VAULT_NOT_OBSIDIAN,
     PATH_NOT_DIR,
     VAULT_UNKNOWN,
@@ -301,6 +320,8 @@ pub const ALL_CODES: &[&str] = &[
     ARTIFACT_DEFAULTS_UNBOUND,
     ARTIFACT_DEFAULTS_DUPLICATE,
     ARTIFACT_TITLE_MISMATCH,
+    TEMPLATE_EXTENSION_MISMATCH,
+    SUGDIR_DUPLICATE,
     LEETCODE_NOT_EXERCISE,
     LEETCODE_RULE_KEY_ORDER,
     LEETCODE_RULE_DISCRIMINATOR,

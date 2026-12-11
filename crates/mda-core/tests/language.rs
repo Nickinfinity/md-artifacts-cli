@@ -38,7 +38,7 @@ fn ext_for_lang_table_then_safe_id_then_txt() {
 fn table_sizes_pinned() {
     assert_eq!(LANG_ALIAS.len(), 26);
     assert_eq!(LANG_FENCE.len(), 6);
-    assert_eq!(LANG_EXT.len(), 29);
+    assert_eq!(LANG_EXT.len(), 30);
 }
 
 #[test]

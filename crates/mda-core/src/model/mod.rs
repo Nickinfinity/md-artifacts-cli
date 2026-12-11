@@ -47,8 +47,6 @@ pub struct Frontmatter {
     pub version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub paths: Option<Vec<String>>,
     /// `MDArtifact_SugDir`: suggested destination folders.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sug_dir: Option<Vec<String>>,
@@ -71,7 +69,6 @@ impl Frontmatter {
             model: None,
             version: None,
             index: None,
-            paths: None,
             sug_dir: None,
         }
     }
@@ -182,7 +179,7 @@ pub struct ParsedArtifact {
 /// assert!(serde_json::from_str::<ArtifactModel>(r#"{"artifactType":"Snippet","x":1}"#).is_err());
 /// assert!(!m.index);
 /// ```
-// Serialize (the `artifact.prefill` response): every field written except `index`, `paths` and
+// Serialize (the `artifact.prefill` response): every field written except `index` and
 // `layout`, which are written only when set (so prefill responses never carry them), and `create(prefill(x))` round-trips. `ParsedVar` keeps its read-shape Serialize; prefill always emits
 // `vars: []`, so the asymmetry never reaches a client.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -213,9 +210,6 @@ pub struct ArtifactModel {
     /// `index: true` (spec §8.7): an ordinary property, emitted last and only when true.
     #[serde(default, skip_serializing_if = "is_false")]
     pub index: bool,
-    /// An index's extra destination folders (spec §8.1), emitted after `index` (W7c).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub paths: Vec<String>,
     /// `MDArtifact_SugDir`: suggested destination folders, written back unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sug_dir: Vec<String>,

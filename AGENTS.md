@@ -3,6 +3,15 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-11): W10 format of plan `refactoring-reformat` (MAC-42) — breaking**: `paths` gone (model, key, limit);
+> `MDArtifact_SugDir` only on Template / AIAgentsInstructions (D-135): candidates = entries (tokens rendered with the request's
+> `values`) then the mirrored folder / anchor, one folder rule for entries and `destDir` (`DestinationResolver::folder`:
+> `safe_rel_path` + `OUTPUT_RULES`, D-149), `naming.output` `candidates`, `sugdir.duplicate`; output name typed →
+> `Template_FileName` → stem + extension (`template.extension_mismatch`); folders via `PathProvisioner::ensure_dirs`
+> (`createdDirs`, `path.not_dir`); index members only in the first `> [!example] Index:` callout (`LinkResolver::members`,
+> `INDEX_CALLOUT` in `names/`; other forms skip `index.link_form{form}`, `index.second_callout` warning), `ArtifactIndex::conflicts`
+> (`index.output_conflict{path, members}`: plan per step, run refuses before any write), `index.create` writes `MDA_Index.md` +
+> members' SugDir; healing `LinkHealer` (`Heal`) + `HealLinks` + op `index.heal` (`index/heal.rs`, `mda index heal`); protocol 3.0 (unreleased).
 > **Status (2026-12-10): W10 seam of plan `refactoring-reformat` (MAC-42) — behaviour-neutral**: delivery is a `Delivery` Strategy per
 > kind (`WholeFileDelivery`, `FragmentDelivery`, `NoDelivery`; `ArtifactKind::delivery()`, `writesFile` derived from it) planned by
 > `DeliveryPlanBuilder` + `DestinationResolver` (`mda-core/src/delivery/`) and written by `DeliveryService` (`Services.delivery`);
@@ -330,7 +339,7 @@ md-artifacts-cli/
 │   │       ├── naming.rs      # NameError, NameField, default stem (§14.1); naming/{slug,reserved}.rs; naming/rules/ (W8: NameRule structs, NameChain statics STEM_RULES / SEGMENT_RULES / OUTPUT_RULES); naming/stem.rs (StemTitle); naming/policy.rs (OutputNamePolicy: TemplateNaming, AgentTargetNaming, `output_name`)
 │   │       ├── edit/          # THE edits (W8): DocumentEdit (mode + apply → Edited), EditContext, EditError; artifact.rs (UpdateDocument, PatchField, SetTags), vars.rs (the 8 Variables edits), title.rs (RepairTitle), blocks.rs (AddBlock, DeleteBlock); heal.rs (HealLinks, W10)
 │   │       ├── delivery/      # THE delivery (W10): Delivery Strategy (whole_file.rs, fragment.rs, none.rs), plan.rs (DeliveryPlan, DeliveryRequest, DeliveryPlanBuilder), destinations.rs (WorkspaceAnchor, DestinationResolver: candidates, destDir rule)
-│   │       ├── index/         # indexes (W10): wiki_link.rs (WikiLink, LinkForm, RelPathError, LinkPlan), link_resolver.rs (LinkResolver: scan, safe_rel_path, plan, rewrite), deliverable.rs (Deliverable, WholeFileArtifact, ArtifactIndex), factory.rs (DeliverableFactory), builder.rs (IndexBuilder), healer.rs (LinkHealer)
+│   │       ├── index/         # indexes (W10): wiki_link.rs (WikiLink, LinkForm, Member, MemberScan, RelPathError, LinkPlan), link_resolver.rs (LinkResolver: scan, members (the callout), plan_members, safe_rel_path, plan, rewrite), deliverable.rs (Deliverable, WholeFileArtifact), artifact_index.rs (ArtifactIndex, OutputConflict), factory.rs (DeliverableFactory), builder.rs (IndexBuilder), healer.rs (LinkHealer, Heal)
 │   │       ├── varset/        # shapes, sub-sets, search text; score.rs: profiles, scores, changes (W5b); scorer.rs SetScorer, applier.rs SetApplier (W9)
 │   │       ├── variables.rs   # Variables-file edits: sub-sets, vars, name rule, shapes (W5)
 │   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7)
@@ -364,7 +373,7 @@ md-artifacts-cli/
 │   │       ├── artifact_rename.rs  # artifact.rename shell over ArtifactRenamer (links via the ArtifactRenamed event)
 │   │       ├── naming.rs      # naming.check, naming.output
 │   │       ├── render.rs · write_file.rs · prefill.rs  # artifact.render / write_file / prefill (W3)
-│   │       ├── index.rs · index_create.rs  # index.plan / run / create (W3b); index/delivery.rs (IndexDelivery PlannedCommand, DeliverStep) (W10)
+│   │       ├── index.rs · index_create.rs  # index.plan / run / create (W3b); index/delivery.rs (IndexDelivery PlannedCommand, DeliverStep) (W10); index/heal.rs (index.heal, W10 format)
 │   │       ├── vars.rs        # vars.file/meta/subset/var edits (W5); vars/{requests,list,scan}.rs (W5b: list, search, the walk collector)
 │   │       ├── varsets.rs     # varsets.match / apply / save (W5b)
 │   │       ├── scope.rs       # THE shared walk over every type dir (`scope`), `FileRef`, `MAX_APPLY_FILES` (W3a)
@@ -512,6 +521,7 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Compensation (undo in reverse) | `mda-ops/src/steps.rs` (`StepRunner`) |
 | Vault-authored relative paths (index links, `paths:`) | `mda-core/src/index/link_resolver.rs` — `LinkResolver::safe_rel_path` |
 | Wikilinks: scan, resolve, rewrite (index members and the rename rewrite) | `mda-core/src/index/` (`WikiLink`, `LinkResolver`) |
+| Index members (the `> [!example] Index:` callout) · output conflicts · link healing | `LinkResolver::members` (header `names::INDEX_CALLOUT`) · `ArtifactIndex::conflicts` · `LinkHealer` + `edit/heal.rs` (`HealLinks`) |
 | Which kind delivers how (file, text, none) · destinations · writing a delivered file | `mda-core/src/delivery/` (`Delivery` via `ArtifactKind::delivery`, `DestinationResolver`) · `mda-ops/src/services/delivery.rs` (`DeliveryService`) |
 | Creating folders (vault, workspace) | `PathProvisioner` (`ensure_dirs`; Fs adapter `adapters/provisioner.rs`) |
 | Plan then apply · running several commands after one policy check | `mda-ops/src/command/planned.rs` (`PlannedCommand`) · `command/batch.rs` (`BatchCommand`) |
@@ -627,7 +637,7 @@ analysis:
   so every client can apply the same rule. The CLI's human `render` refuses it
   (`render.contains_escape`); `--json` returns the response unchanged.
 - **MCP write tools are off unless `--allow-write`** (when MCP exists): at least `artifact.create|update|patch|delete|rename|repair_title`, `artifact.block.add|delete`,
-  `artifact.write_file`, `index.run|create`, `vault.select|use`, `types.set_enabled|set_location`, `types.move.apply`, `vars.file.new`, `vars.meta.tags`,
+  `artifact.write_file`, `index.run|create|heal`, `vault.select|use`, `types.set_enabled|set_location`, `types.move.apply`, `vars.file.new`, `vars.meta.tags`,
   `vars.subset.*`, `vars.var.*`, `varsets.save`, `leetcode.record_outcome`, `leetcode.create`, `leetcode.write`.
 
 A task touching any of these surfaces is marked 🔒 in its plan; its hostile-input test asserts the

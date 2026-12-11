@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use crate::document::DocumentBuilder;
 use crate::model::{ArtifactModel, ModelBlock, PayloadKind};
+use crate::names::INDEX_CALLOUT;
 use crate::naming::{node_ext, node_stem, slugify};
 use crate::registry::{ArtifactType, OutputNameKey};
 
@@ -57,9 +58,10 @@ impl IndexBuilder {
     }
 
     /// An empty whole-file sibling for `norm`, titled by `link`'s last segment; the output name is
-    /// carried by the type's own key (`extension` or `target`).
+    /// carried by the type's own key (`extension` or `target`), and its one `MDArtifact_SugDir` entry
+    /// is `norm`'s folder (`.` at the top: `src/Button.tsx` → `src`, `CLAUDE.md` → `.`; D-140).
     pub fn sibling(&self, link: &str, norm: &str) -> ArtifactModel {
-        let base = norm.rsplit('/').next().unwrap_or(norm);
+        let (dir, base) = norm.rsplit_once('/').unwrap_or((".", norm));
         let mut m = DocumentBuilder::new(self.t)
             .title(link.rsplit('/').next().unwrap_or(link))
             .build();
@@ -68,23 +70,21 @@ impl IndexBuilder {
             Some(OutputNameKey::Target) => m.target = base.to_owned(),
             None => {}
         }
+        m.sug_dir = vec![dir.to_owned()];
         m.blocks = vec![ModelBlock::default()];
         m
     }
 
-    /// The index note: `index: true`, one numbered `[[link]]` per sibling.
+    /// The index note: `index: true`, the members' callout with one `- [[link]]` per sibling (no
+    /// display text; D-140).
     pub fn index(&self, links: &[String], name: &str) -> ArtifactModel {
         let mut m = DocumentBuilder::new(self.t).title(name).build();
         m.index = true;
-        let code = links
-            .iter()
-            .enumerate()
-            .map(|(i, l)| format!("{}. [[{l}]]", i + 1))
+        let code = std::iter::once(INDEX_CALLOUT.to_owned())
+            .chain(links.iter().map(|l| format!("> - [[{l}]]")))
             .collect::<Vec<_>>()
             .join("\n");
-        if !links.is_empty() {
-            m.layout.payload = PayloadKind::Index;
-        }
+        m.layout.payload = PayloadKind::Index;
         m.blocks = vec![ModelBlock {
             code,
             ..ModelBlock::default()
@@ -92,13 +92,14 @@ impl IndexBuilder {
         m
     }
 
-    /// `index`, else `index-2`, `index-3`... while a link has exactly that name.
+    /// `MDA_Index`, else `MDA_Index-2`, `MDA_Index-3`... while a link has that name (ASCII case
+    /// folded: one file on macOS and Windows).
     pub fn name(&self, links: &[String]) -> String {
-        let mut name = "index".to_owned();
+        let mut name = "MDA_Index".to_owned();
         let mut n = 1;
-        while links.contains(&name) {
+        while links.iter().any(|l| l.eq_ignore_ascii_case(&name)) {
             n += 1;
-            name = format!("index-{n}");
+            name = format!("MDA_Index-{n}");
         }
         name
     }
@@ -127,5 +128,20 @@ impl IndexBuilder {
             link = format!("{stem}-{n}");
         }
         Ok(SlugLink { link, slugs })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_index_name_steps_aside_for_a_member_of_that_name_any_case() {
+        let b = IndexBuilder::new(ArtifactType::Template);
+        assert_eq!(b.name(&["a".into()]), "MDA_Index");
+        assert_eq!(
+            b.name(&["mda_index".into(), "MDA_Index-2".into()]),
+            "MDA_Index-3"
+        );
     }
 }

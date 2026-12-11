@@ -4,4 +4,5 @@ MDArtifact_Index: true
 ---
 # index
 
-1. [[nopay]]
+> [!example] Index:
+> - [[nopay]]

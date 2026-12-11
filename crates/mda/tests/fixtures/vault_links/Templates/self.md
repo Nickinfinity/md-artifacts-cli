@@ -4,4 +4,5 @@ MDArtifact_Index: true
 ---
 # self
 
-[[self]]
+> [!example] Index:
+> - [[self]]

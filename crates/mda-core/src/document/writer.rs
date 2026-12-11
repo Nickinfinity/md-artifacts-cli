@@ -117,7 +117,7 @@ fn head(m: &ArtifactModel) -> Result<String, SerializeError> {
     Ok(format!("# {}\n{desc}", m.title))
 }
 
-/// Frontmatter in the kind's schema order (`MDArtifact_Index` and `paths` before `tags`); empty
+/// Frontmatter in the kind's schema order (`MDArtifact_Index` before `tags`); empty
 /// values are omitted, strings go through [`single_line`]. Lists are YAML block lists (Obsidian
 /// style), items emitted raw: the guard refuses any that do not survive the re-parse. The payload
 /// language is not a property (W6, D-60): the fence carries it.

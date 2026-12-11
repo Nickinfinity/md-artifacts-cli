@@ -29,6 +29,7 @@ const CLASSES: &[(&str, OpClass)] = &[
     ("artifact.write_file", WorkspaceWrite),
     ("config.get", Read),
     ("index.create", VaultWrite),
+    ("index.heal", VaultWrite),
     ("index.plan", Read),
     ("index.run", WorkspaceWrite),
     ("leetcode.create", VaultWrite),
@@ -70,7 +71,7 @@ const CLASSES: &[(&str, OpClass)] = &[
 #[test]
 fn catalog_has_one_row_per_op_each_with_its_plan_class() {
     let rows = OpCatalog::new(factory()).list();
-    assert_eq!(rows.len(), 51);
+    assert_eq!(rows.len(), 52);
     let got: Vec<_> = rows.iter().map(|r| (r.name, r.class)).collect();
     assert_eq!(got, CLASSES);
     let names: Vec<_> = mda_ops::ops().iter().map(|r| r.name).collect();

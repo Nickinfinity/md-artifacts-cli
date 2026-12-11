@@ -1,0 +1,5 @@
+# A hostile `Template_FileName` is refused like a typed name.
+vault = "vault_output"
+params = { path = "Templates/evilname.md" }
+expect_error = "naming.path_injection"
+expect_error_params = { field = "fileName" }

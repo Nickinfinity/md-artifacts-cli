@@ -1,0 +1,4 @@
+# An agent with no target and an H1 that is not the stem: named by the stem.
+vault = "vault_output"
+params = { path = "AIAgentsInstructions/helper.md" }
+expect = { fileName = "helper.md", candidates = [""] }

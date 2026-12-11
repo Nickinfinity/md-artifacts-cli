@@ -39,7 +39,6 @@ const LITERALS: &[&str] = &[
     "target",
     "tags",
     "index",
-    "paths",
     // the W6 prefixed keys
     "MDArtifact_Index",
     "Template_Extension",

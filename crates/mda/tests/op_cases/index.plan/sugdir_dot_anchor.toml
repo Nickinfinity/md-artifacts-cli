@@ -1,0 +1,6 @@
+# `.` is the anchor itself (special-cased before safe_rel_path); the mirrored folder it equals is not repeated.
+vault = "vault_delivery"
+params = { path = "Templates/idx_dot.md", mirrorFrom = "base" }
+expect = { steps = [
+  { raw = "sugdot", relPath = "sugdot.md", relDir = "", candidates = ["base", "base/x"] },
+], rejected = [] }

@@ -37,6 +37,8 @@ client (CLI, VS Code extension, TUI, MCP) sees vault content only through the en
 | Language names, fence aliases, file extensions | `mda-core/src/language.rs` |
 | Output file names (whole-file types), vault file-name stems, the default slug (§14) | `mda-core/src/naming.rs` |
 | Index links and vault-authored relative paths | `mda-core/src/index/` (`LinkResolver::safe_rel_path`, `WikiLink`) |
+| Index members (the callout), output conflicts, link healing (§8.2, §8.5, §8.8) | `mda-core/src/index/` (`LinkResolver::members`, `ArtifactIndex::conflicts`, `LinkHealer`), `mda-core/src/edit/heal.rs` (`HealLinks`) |
+| Destinations: SugDir candidates, the folder rule (§8.5) | `mda-core/src/delivery/destinations.rs` (`DestinationResolver`) |
 
 Parse and validation failures are reported as **error codes with parameters** (e.g.
 `vks.duplicate_key { key, line }`), never as prose. Every code is listed in `mda-ops/src/error.rs` (`ALL_CODES`); the `vks.*` constants
@@ -71,8 +73,8 @@ each line is split on its **first** `:`; the key and value are trimmed. The type
 (the last valid `MDArtifact_Type` wins, else the directory, §5); then **only the keys of that type**
 are read (the table below and §5): a key of another type is ignored like any unknown key, and a
 model carrying a value the type has no key for is refused on write (`artifact.unrepresentable{field, reason: round_trip}`,
-never dropped). Own keys are `<Prefix>_<Property>` (prefix per type, §5); `paths` and `tags` are shared
-and unprefixed (`paths` until the index reformat). The title and the description are **not** frontmatter
+never dropped). Own keys are `<Prefix>_<Property>` (prefix per type, §5); `tags` is shared
+and unprefixed. The title and the description are **not** frontmatter
 keys: they live in the body (§1.5); a `title:` / `description:` line is an unknown key (LeetCode keeps
 its own keys, `LEETCODE_FILE_FORMAT.md`).
 
@@ -82,9 +84,9 @@ its own keys, `LEETCODE_FILE_FORMAT.md`).
 | `Template_Extension`, `Template_FileName` | string | `Template` only (§5.1); single line |
 | `AIAgentsIns_Provider`, `AIAgentsIns_Model`, `AIAgentsIns_Version`, `AIAgentsIns_Target` | string | `AIAgentsInstructions` only (§5.2); single line |
 | `Command_Env` | string | `Command` only; single line |
-| `tags`, `paths` | inline array or block list | `[a, b]`; brackets optional; split on `,`, trimmed, empties dropped. Or, with an empty value, the following `- item` lines (any indent; one pair of matching quotes stripped; empties dropped) — the form Obsidian's property editor writes (engine only; the extension reads inline arrays). **Emitted as a block list** (W7c). `paths` is index-only (§8) |
+| `tags` | inline array or block list | `[a, b]`; brackets optional; split on `,`, trimmed, empties dropped. Or, with an empty value, the following `- item` lines (any indent; one pair of matching quotes stripped; empties dropped) — the form Obsidian's property editor writes (engine only; the extension reads inline arrays). **Emitted as a block list** (W7c) |
 | `MDArtifact_Index` | boolean | **only the exact value `true`** is true (§8) |
-| `MDArtifact_SugDir` | block list | Suggested destination folders, every type; read like `tags` and written back unchanged by every rewrite (wire `sugDir`). Its meaning (tokens, forms) arrives with delivery (W10); variable tokens are allowed in its entries (rendered by delivery), never in a title or stem (`<` `>` are illegal stem characters, §14.1) |
+| `MDArtifact_SugDir` | block list | `Template` and `AIAgentsInstructions` only (and LeetCode, W11; protocol 3.0, W10): the folders a delivered file is suggested into, relative to the client's anchor, first entry = the default (§8.5); read like `tags`, written back unchanged by every rewrite (wire `sugDir`). Variable tokens are allowed in its entries (rendered before the rule, §8.5), never in a title or stem (`<` `>` are illegal stem characters, §14.1) |
 
 There is **no `language` key**: the payload carries its language (the fence info string; `markdown`
 for a flags or index payload, or the type's fixed language). A `language:` line is an unknown key.
@@ -92,7 +94,7 @@ for a flags or index payload, or the type's fixed language). A `language:` line 
 - **`MDArtifact_Type` is the only type key.** A legacy `type: <lowercase>` line is **not read** — not as
   a fallback, not as a second key. It is an unrecognised line; the other keys still parse, and the type
   falls back to the directory default.
-- **`MDArtifact_Index` and `paths` are emitted** when the model sets them (§8.7; `paths` since W7c).
+- **`MDArtifact_Index` is emitted** when the model sets it (§8.7). There is no `paths` key (protocol 3.0, W10): destinations come from each member's `MDArtifact_SugDir`.
 - The line right after the closing `---` is the title line (§1.5); without a title, a blank line
   after the closing `---` is optional.
 
@@ -154,13 +156,13 @@ defaults section is kept, after the detected ones.
 - **Frontmatter key order** (per type; `tags` last, where Obsidian's property editor keeps it):
   `MDArtifact_Type`, `MDArtifact_SugDir`, then the type's own keys (`Template_Extension`,
   `Template_FileName` · `AIAgentsIns_Provider`, `AIAgentsIns_Model`, `AIAgentsIns_Version`,
-  `AIAgentsIns_Target` · `Command_Env`), then `MDArtifact_Index`, `paths`, `tags`. Empty values are
+  `AIAgentsIns_Target` · `Command_Env`), then `MDArtifact_Index`, `tags`. Empty values are
   omitted (`MDArtifact_Type` is always emitted); `MDArtifact_Index` only as `MDArtifact_Index: true`
-  (§8.7). `MDArtifact_SugDir`, `paths` and `tags` are YAML block lists (`tags:` then one `  - item` line each).
+  (§8.7). `MDArtifact_SugDir` and `tags` are YAML block lists (`tags:` then one `  - item` line each).
   `initialize.types` reports each type's list as `propertyKeys`.
 - **Single-line values.** Every string key: every `\r\n` / `\r` / `\n` becomes one space, runs of spaces collapse. A newline would
   otherwise inject a sibling key on re-parse. (Title and description are body text, §1.5, and are never
-  collapsed.) A `tags` / `paths` item must not contain `\n` or `\r`
+  collapsed.) A `tags` / `MDArtifact_SugDir` item must not contain `\n` or `\r`
   and must not be wrapped in one pair of matching quotes (the reader strips them); the round-trip guard
   refuses such an item (`artifact.unrepresentable`). A `,` is fine in a block list (W7c).
 - **Language on the fence only:** the block's language is written as the fence info string and read
@@ -399,13 +401,14 @@ supplies.
   layout is refused (`artifact.unrepresentable{field: layout, reason: round_trip}`), and one whose block language is
   Markdown is refused (`{field: language}`): a `markdown` fence is never written. A flagged Template refuses `artifact.patch` code edits
   (`artifact.not_serializable{reason: flagged}`), as every flagged note does.
-- **Output file name — precedence:** the name the user typed (if it carries an extension it wins whole)
-  → `Template_Extension:` (leading dot optional) → the extension of the **payload language**
-  (`language.rs`; the fence info string). `Template_FileName` is read and written (wire
-  `outputFileName`) but does not name the output yet (the delivery reformat). A typed name without an extension gets the extension appended. The stem, when not
-  typed, is the **raw title**, else the vault file's name (without `.md`), else `template` — trailing
-  dots stripped, never slugified (W3 R-25(2), extension parity).
-- **Every input is a path-injection surface** — the typed name, `Template_Extension:` and the title fallback: a
+- **Output file name — precedence (protocol 3.0, W10):** the name the user typed (if it carries an extension it
+  wins whole; without one it gets the extension below appended) → `Template_FileName` (wire `outputFileName`), used
+  as written → the vault file's **stem** + `Template_Extension:` (leading dot optional) → the stem + the extension of
+  the **payload language** (`language.rs`; the fence info string). The H1 is never used (it equals the stem, §1.5);
+  trailing dots stripped, never slugified. `vault.validate` warns `template.extension_mismatch{extension, language}`
+  when `Template_Extension` and the fence language name different extensions (compared normalised: `ts` and
+  `typescript` agree).
+- **Every input is a path-injection surface** — the typed name, `Template_FileName`, `Template_Extension:` and the stem: a
   value containing `/`, `\`, `..` or NUL is **rejected, never sanitised** (`naming.path_injection`).
   The final name is also validated, first failure wins: more than 255 bytes; empty; a leading or trailing
   space; a **trailing** dot (or all dots — a leading dot is allowed: `.env`, `.cursorrules`); any of
@@ -428,10 +431,9 @@ AIAgentsIns_Target: CLAUDE.md
 
 - `AIAgentsIns_Provider` / `AIAgentsIns_Model` / `AIAgentsIns_Version`: optional, free text, single line, metadata only (they change no
   behaviour). Empty values are omitted. They round-trip.
-- **Output file name:** `AIAgentsIns_Target:` **verbatim** (e.g. `CLAUDE.md`, `.cursorrules`), never
-  extension-appended; absent → the **raw title**, else the vault file's name (trailing dots stripped,
-  not slugified) + `.md` unless it already carries an extension, else `agent.md`. A typed name is used
-  verbatim. The typed name, `AIAgentsIns_Target:` and the fallback are path-injection surfaces (same rejection and
+- **Output file name (protocol 3.0, W10):** a typed name, verbatim → `AIAgentsIns_Target:` **verbatim** (e.g.
+  `CLAUDE.md`, `.cursorrules`), never extension-appended → the vault file's **stem** (trailing dots stripped, not
+  slugified) + `.md` unless it already carries an extension. The H1 is never used. The typed name, `AIAgentsIns_Target:` and the fallback are path-injection surfaces (same rejection and
   validation rules as §5.1).
 - Writing requires a single block/region, even though authoring may use several.
 - Usually authored with flags (§7); a fence also works (§7.5).
@@ -618,7 +620,7 @@ vars:
   the wrapping pair is recorded. A fence-less `## ` section of a multi-block file is not a block (§2) and
   is not carried; neither is prose around the fence of a fenced file (§1.2).
 - **Data-loss protection:** `artifact.update` (and every `vars.*` edit) on a flagged file whose model
-  is not `flags`, or on an index whose model drops its `index` layout or `paths`, is refused
+  is not `flags`, or on an index whose model drops its `index` layout, is refused
   `artifact.not_serializable{reason: flagged | index}` with the file unchanged — the engine cannot
   represent the request without erasing notes, regions or members. A flagged **Variables** file is
   always refused (`flagged`). A title / description `artifact.patch` (§1.5) is byte-surgical and allowed on a
@@ -634,13 +636,16 @@ A whole-file artifact carrying `MDArtifact_Index: true` whose body **links** sib
 ---
 MDArtifact_Type: Template
 MDArtifact_Index: true
-paths: [src/components, packages/ui/src]
 ---
 # React component scaffold
+One run scaffolds the component, its test and the barrel.
 
-1. [[dir_2/subdir1/Button]]
-2. [T](dir_2/subdir1/Button.test.md)
-3. [[dir_1/barrel]]
+Prose links such as [[notes]] are not members.
+
+> [!example] Index:
+> - [[dir_2/subdir1/Button]]
+> - [[dir_2/subdir1/Button.test|Button test]]
+> - [[dir_1/barrel]]
 ~~~
 
 ### 8.1 Keys
@@ -648,32 +653,34 @@ paths: [src/components, packages/ui/src]
 | Key | Meaning |
 |---|---|
 | `MDArtifact_Index` | Only the exact value `true` marks an index. Valid only on whole-file types; elsewhere it is ignored |
-| `paths` | Extra destination folders offered for every link: workspace-relative, POSIX, file-level, suggestions only |
 
 An index is **never written verbatim**: running it writes the linked files, not itself.
 
-### 8.2 Links
+### 8.2 Members: the `Index` callout *(protocol 3.0, W10)*
 
-- Both Obsidian forms, matched in **one pass** over the index's body (the parsed payload) so document
-  order is run order: wikilinks `[[target]]` (alias `|text` stripped first, then anchor `#Heading`) and
-  markdown links `[text](target)`. Exact grammar (W3b, extension parity): wikilink target
-  `[^\[\]\n]+`, link text `[^\[\]\n]*`, markdown target `[^()\n]+`; targets are trimmed.
-- **Duplicates are preserved** (a link written twice is two steps).
-- **Images and embeds are not links**: `![alt](url)` and `![[Note]]` are ignored (a match preceded by
-  `!` is skipped and scanning resumes one character later, so `!![[n]]` and `![![…` floods stay linear).
-- **A link is single-line, and its target contains no `[` or `(`** — a hostile body of unclosed
-  `[[[[…` must cost linear time. Such a target is unlinkable, never truncated into a different path.
-- `.md` is appended when absent (checked case-insensitively: `Note.MD` stays as written). Any other
-  text is ignored.
-- **Limits:** at most **1 000 links** per index (`index.plan`), **1 000 steps** per `index.run` and
-  **1 000 paths** per `index.create`, and at most **64 `paths:` entries** per index (normalised once, before
-  planning — candidates are per link, so the response grows with links × entries), checked before any read
-  → `index.limit{limit: links|steps|paths, max}` (W3b, #26).
+- **Members are the links of the first callout whose header line is exactly `> [!example] Index:`** (no fold
+  marker, no title after the colon; trailing white space ignored). The callout runs from that line to the first
+  line not starting with `>`. Links anywhere else (the description, prose, other callouts) are not members.
+  A second `> [!example] Index:` callout is ignored and `vault.validate` warns `index.second_callout{path}`.
+- One member per line is the written form (`> - [[path]]`, a checkbox `> - [ ] [[path]]` is decoration); every
+  link inside the callout is a step, in document order. **Duplicates are preserved** (a link written twice is two steps).
+- **Only `[[path]]` and `[[path|display]]` are members.** Inside the callout a heading link `[[path#Heading]]`, a
+  block link `[[path#^id]]`, an embed `![[path]]` and a Markdown link `[text](path)` are steps that are **skipped**
+  with `index.link_form{form}` (`heading`, `block`, `embed`, `markdown`). The display text after `|` is ignored
+  when resolving.
+- Grammar (one pass, linear): wikilink inner text `[^\[\]\n]+`, Markdown text `[^\[\]\n]*`, Markdown target
+  `[^()\n]+`; targets are trimmed. A hostile line of unclosed `[[[[…` costs linear time; such a target is
+  unlinkable, never truncated into a different path.
+- `.md` is appended when absent (checked case-insensitively: `Note.MD` stays as written).
+- **Limits:** at most **1 000 links** per index (`index.plan`, `index.heal`), **1 000 steps** per `index.run` and
+  **1 000 paths** per `index.create`, checked before any read; at most **64** `MDArtifact_SugDir` entries per member
+  → `index.limit{limit: links|steps|sug_dir, max}` (W3b, #26; W10).
+- **Renames** (§14.3) still rewrite every link to the renamed file anywhere in an index's body, any form.
 
 ### 8.3 Resolution and the rejection list
 
 A link resolves **relative to the index file's own directory only**; there is no vault-wide search.
-Every vault-authored string that becomes a path (link targets and `paths:` entries) goes through
+Every vault-authored string that becomes a path (link targets and `MDArtifact_SugDir` entries) goes through
 **`safe_rel_path`**, which **rejects and never sanitises**:
 
 Checks run **in this order**; the first that matches decides the code (W3 R-20, extension parity):
@@ -695,17 +702,33 @@ read or write.
 
 ### 8.4 What a linked file must be
 
-Read and parsed as an ordinary artifact, then checked: a **whole-file type**, **single-block**, and
-**readable**. A failure **skips that step** with its reason; the rest of the run continues.
+Read and parsed as an ordinary artifact, then checked: a **whole-file type**, **single-block**, **not an index**
+and **readable**. A failure **skips that step** with its reason; the rest of the run continues. An index member is
+never an index, a Fragment or a Variables file, so nesting and cycles cannot happen.
 
-### 8.5 Destinations
+### 8.5 Destinations and output names *(protocol 3.0, W10)*
 
-Per step, offered in order: (1) the **mirrored folder** (the folder the run started from plus the
-link's own directory relative to the index), pre-selected; (2) each accepted `paths:` entry; (3) any
-other folder inside the workspace root. Candidates are deduplicated, first wins. Missing folders are
-created (intermediate levels included) **after** containment against the workspace root. A skipped
-step continues the run; an explicit abort stops it. A run ends with one summary: written / skipped
-counts and the reasons.
+- **Candidates** per step, in order, deduplicated (first wins): the member's `MDArtifact_SugDir` entries, then the
+  **mirrored folder** (the folder the run started from plus the link's own directory relative to the index). A
+  standalone write (`naming.output`) ends with the anchor (`""`) instead. The first candidate is the default.
+- **An entry** has its variable tokens rendered first (the request's `values`, then the member's own defaults);
+  then `.` (or `./`) is the anchor, a trailing `/` is fine, and every other form goes through `safe_rel_path`
+  (§8.3) and the cross-platform output-name rules per segment (§5.1: length, empty, edge space or dot,
+  `< > : " | ? *`, controls, Windows reserved names; spaces, `[ ]`, `#`, `^` and `_` are fine: a workspace folder
+  is not a vault note). A client's `destDir` gets the same rule. One refused entry refuses the member's whole list:
+  its step is skipped with the entry's code and **param** `entry` (the rendered text). `vault.validate` warns
+  `sugdir.duplicate{entry}` for an entry that repeats an earlier one after normalisation (`a` and `a/`).
+- **Output name:** §5.1 / §5.2 (typed → `Template_FileName` / `AIAgentsIns_Target` → stem + extension).
+- **Output conflicts:** two steps whose destinations name one workspace path (compared case-folded) are an
+  `index.output_conflict{path, members}` (`members`: the steps' `relPath`s, one per line): `index.plan` reports it
+  on each such step (`conflict`, using each step's first candidate and its own output name); `index.run`
+  refuses the whole run before any write.
+- **Folders:** missing folders are created one level at a time, each contained against the workspace root right
+  before its creation; a file in the way is `path.not_dir{path}`, a link out of the root `path.outside_root`.
+  Responses list the folders a write created, outermost first (`createdDirs`, absent when none); a step that fails
+  after creating folders keeps them and lists them. An existing target file is `file.exists`, never overwritten
+  (unless the client sends its hash).
+- A skipped step continues the run. A run ends with one summary: written / skipped counts and the reasons.
 
 ### 8.6 Variable carry-over
 
@@ -716,11 +739,28 @@ is in-memory and per run; nothing is written to the vault.
 ### 8.7 Emission
 
 `MDArtifact_Index` is an ordinary frontmatter property (wire field `index`, W3b Q4): a model with
-`index: true` emits `MDArtifact_Index: true` (unquoted) and `false` is never written. `paths` is a model
-field too since W7c, emitted right after `MDArtifact_Index` as a block list; `tags` follows (§1.4). `index.create` and
-`artifact.create` both use them. `artifact.update` rewrites an index file when the model carries its
-`paths` (a model that drops them is refused, §7.6). The index note's title and description are body lines
-(§1.5) written before the member list.
+`index: true` emits `MDArtifact_Index: true` (unquoted) and `false` is never written. `tags` follows
+(§1.4). `index.create` and `artifact.create` both use it. The index note's title and description are body lines
+(§1.5) written before the member callout.
+
+`index.create` (protocol 3.0, W10) names the index **`MDA_Index.md`** (`MDA_Index-2.md`, … when a sibling link has
+that name, ASCII case folded), writes the `> [!example] Index:` callout with one `> - [[link]]` line per sibling (no
+display text), and gives each sibling one `MDArtifact_SugDir` entry: the folder of the path it stands for
+(`src/Button.tsx` → `src`, `CLAUDE.md` → `.`).
+
+### 8.8 Healing broken member links *(protocol 3.0, W10)*
+
+When a member's file is missing (it was moved or renamed outside Obsidian), the engine looks for a `.md` file of
+the **same file name** (ASCII case-insensitive) under the **index's folder and its subfolders** (a bounded walk that
+reads no file; a name a link cannot spell, holding `# | [ ] ( )`, is never a candidate):
+
+- `index.plan` reports, on that step, `heal`: `{status: relocated, to}` (one match), `{status: ambiguous,
+  candidates}` (several: no guess) or `{status: missing}` (none). The walk runs only on a miss.
+- `index.heal {path, expectedHash, removeMissing}` applies it (hash-checked, through the one rewrite path):
+  every relocated member's link target is rewritten (the display text and a written `.md` kept); with
+  `removeMissing: true` the line of each member found nowhere is deleted (a moment of absence, a sync or a
+  branch switch, must not delete a line, so removal needs the client's confirmation). Ambiguous members are left
+  alone. Only callout wikilinks change. Nothing to change writes nothing (the hash is still checked).
 
 ---
 
@@ -985,8 +1025,10 @@ checks the current format only.
   a file/block `varsError`, and the LeetCode structural rules (`leetcode.rule.key_order`,
   `leetcode.rule.discriminator`). **Warnings:** a mixed Variables file (§13.1), a `LeetCode/` note that
   is not an exercise (`leetcode.not_exercise`), the LeetCode parse warnings, a note whose H1 is not its stem
-  (`artifact.title_mismatch{h1, stem}`, §1.5; LeetCode exempt) and a note whose stem breaks the stem rule (the
-  `naming.*` code of §14.1).
+  (`artifact.title_mismatch{h1, stem}`, §1.5; LeetCode exempt), a note whose stem breaks the stem rule (the
+  `naming.*` code of §14.1), a Template whose `Template_Extension` and fence language disagree
+  (`template.extension_mismatch{extension, language}`, §5.1), a repeated SugDir entry (`sugdir.duplicate{entry}`,
+  §8.5) and an index with a second member callout (`index.second_callout{path}`, §8.2).
 - `mda vault validate` exits 1 when `errors > 0`, else 0.
 
 ## 12. Engine configuration files *(ruled — engine-port W4 Role A pass 1, 2026-10-11)*
@@ -1154,7 +1196,8 @@ not a collision with itself, §14.1b). With a model the new H1 must be the new s
 
 ### 14.3 Links on rename
 
-- **Template-index links** (§8.2) to the old path are found in the old path's type directory (a link resolves only below its
+- **Template-index links** to the old path, in every link form and anywhere in an index's body (not only its member
+  callout, §8.2; protocol 3.0, W10), are found in the old path's type directory (a link resolves only below its
   index's own directory, §8.3) with the bounded walk (§13.2 caps); the comparison is ASCII case-insensitive and byte-exact
   otherwise, so an NFD link does not match an NFC name. A walk that stops early adds one `rename.links_unchecked` (`limit`,
   `max` when a cap stopped it); the rename itself has succeeded.
@@ -1198,7 +1241,7 @@ store a physical path; the location is the only place a user names one.
   included): no two types share one canonical vault + directory; a type at `root = true` has its vault to itself.
 - **Session vault** (`--vault`, `vault.use`, the default) applies to types without their own `vault`.
 - **Root locations** hide `.`-prefixed entries from listings and walks, and refuse any path with a `.`-prefixed segment.
-- Index links and `paths:` (§8) are relative inside a type, so they are unaffected by its location.
+- Index links (§8) are relative inside a type, so they are unaffected by its location.
 - The machine file is read per operation: a hand edit takes effect on the next call; a corrupt file makes type-scoped
   operations return `config.invalid`, also under `--vault`.
 

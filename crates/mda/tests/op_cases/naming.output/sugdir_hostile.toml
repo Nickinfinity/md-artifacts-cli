@@ -1,0 +1,5 @@
+# 🔒 A refused SugDir entry refuses the query with the entry's code.
+vault = "vault_delivery"
+params = { path = "Templates/h_tok.md", values = { VK-m = "../../e" } }
+expect_error = "path.parent_segment"
+expect_error_params = { path = "src/../../e" }

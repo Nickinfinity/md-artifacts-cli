@@ -224,7 +224,6 @@ fn key_order_is_pinned() {
             "Template_Extension",
             "Template_FileName",
             "MDArtifact_Index",
-            "paths",
             "tags"
         ]
     );

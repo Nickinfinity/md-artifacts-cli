@@ -1,12 +1,6 @@
+# A member path spelled like the index name slugs to `mda-index`: no clash with `MDA_Index.md`
+# (the `-2` suffix is unit-tested in `IndexBuilder::name`).
 vault = "vault"
-params = { type = "Template", dir = "Templates/x", paths = ["index.ts"] }
-[expect]
-written = 2
-skipped = 0
-results = [
-  { relPath = "index.ts", status = "written", path = "Templates/x/index.md", hash = "4db0f0d9b5b9d5f2120f108b48b6a1108a9a399df2027f4d8a555c994484b3d7", warnings = [], containsEscape = false },
-  { relPath = "", status = "written", path = "Templates/x/index-2.md", hash = "aec8c63daa80a9b1dc436d4faeeec8fbf2954b9f3714c17f6aaaedf4e08b8f56", warnings = [], containsEscape = false },
-]
-[expect_files]
-"Templates/x/index.md" = "---\nMDArtifact_Type: Template\nTemplate_Extension: ts\n---\n# index\n\n```\n```\n"
-"Templates/x/index-2.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# index-2\n\n1. [[index]]\n"
+params = { type = "Template", dir = "Templates/x", paths = ["mda_index.ts"] }
+expect = { results = [{ status = "written", relPath = "mda_index.ts", path = "Templates/x/mda-index.md", hash = "2e37e1a626a8d22b3c39c48baf44630d16743233ffd91957fd570b7deb656490", warnings = [], containsEscape = false }, { status = "written", relPath = "", path = "Templates/x/MDA_Index.md", hash = "dbc9c95ad3c5fe28e21adbeb85b618953fa65fa220c02ce88f4c40ac4ed14f10", warnings = [], containsEscape = false }], written = 2, skipped = 0 }
+expect_files = { "Templates/x/mda-index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - .\nTemplate_Extension: ts\n---\n# mda-index\n\n```\n```\n", "Templates/x/MDA_Index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# MDA_Index\n\n> [!example] Index:\n> - [[mda-index]]\n", "Templates/x/MDA_Index-2.md" = false }

@@ -292,17 +292,17 @@ mod tests {
 
     // Obsidian's property editor writes lists in block form (#56).
     #[test]
-    fn block_list_tags_and_paths() {
-        let f = fm(
-            "tags:\n  - agents\n  - ai-config\npaths:\n- src/a.ts\n- 'b,c.ts'\nAIAgentsIns_Model: X",
-        );
+    fn block_list_tags() {
+        let f = fm("tags:\n  - agents\n  - ai-config\n- 'b,c.ts'\nAIAgentsIns_Model: X");
         assert_eq!(
             f.tags.as_deref(),
-            Some(&["agents".to_owned(), "ai-config".to_owned()][..])
-        );
-        assert_eq!(
-            f.paths.as_deref(),
-            Some(&["src/a.ts".to_owned(), "b,c.ts".to_owned()][..])
+            Some(
+                &[
+                    "agents".to_owned(),
+                    "ai-config".to_owned(),
+                    "b,c.ts".to_owned()
+                ][..]
+            )
         );
         // Another kind's key is ignored like an unknown one (W6: a Snippet has no agent keys).
         assert_eq!(f.model, None);

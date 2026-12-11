@@ -97,3 +97,36 @@ fn bad_arguments() {
     assert_eq!(out.status.code(), Some(2), "create without paths");
     std::fs::remove_dir_all(ws).unwrap();
 }
+
+#[test]
+fn plan_values_render_the_sugdir_tokens() {
+    let vault = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/vault_delivery");
+    let f = std::env::temp_dir().join(format!("mda-pv-{}.json", std::process::id()));
+    std::fs::write(&f, r#"{"VK-m":"app"}"#).unwrap();
+    let args = |extra: &str| {
+        run(
+            &[
+                "--vault",
+                vault,
+                "index",
+                "plan",
+                "Templates/idx_tok.md",
+                "--values",
+                extra,
+                "--json",
+            ],
+            b"",
+        )
+    };
+    let o = args(f.to_str().unwrap());
+    assert_eq!(o.status.code(), Some(0));
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(
+        v["steps"][0]["candidates"],
+        serde_json::json!(["src/app", ""])
+    );
+    std::fs::write(&f, "[1]").unwrap();
+    let o = args(f.to_str().unwrap());
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stdout).contains(r#""code":"op.bad_request""#));
+}

@@ -101,7 +101,7 @@ fn file_symlink_out_is_refused_and_secret_unchanged() {
     let out = outside("filelink");
     fs::write(out.join("secret"), "s3cret").unwrap();
     fs::create_dir_all(e.ws.join("out")).unwrap();
-    link(&out.join("secret"), &e.ws.join("out/Button.tsx"));
+    link(&out.join("secret"), &e.ws.join("out/component.tsx"));
     let hash = content_hash(b"s3cret");
     let err = e.run("out", json!({"expectedHash": hash})).unwrap_err();
     assert_eq!(err.code, "path.outside_root");
@@ -116,9 +116,9 @@ fn workspace_equal_to_vault_root_writes_inside_it() {
         "workspaceRoot": e.vault.display().to_string(), "destDir": "gen"}))
     .unwrap();
     let r = e.ctx.with(|cx| write_file(cx, req)).unwrap();
-    assert_eq!(r.path, "gen/Button.tsx");
+    assert_eq!(r.path, "gen/component.tsx");
     assert_eq!(
-        fs::read_to_string(e.vault.join("gen/Button.tsx")).unwrap(),
+        fs::read_to_string(e.vault.join("gen/component.tsx")).unwrap(),
         "export const Widget = 1;"
     );
 }
@@ -144,32 +144,32 @@ fn render_limit_creates_nothing() {
 fn exists_carries_actual_hash() {
     let e = env("exists");
     fs::create_dir_all(e.ws.join("out")).unwrap();
-    fs::write(e.ws.join("out/Button.tsx"), "old\n").unwrap();
+    fs::write(e.ws.join("out/component.tsx"), "old\n").unwrap();
     let err = e.run("out", json!({})).unwrap_err();
     assert_eq!(err.code, "file.exists");
-    assert_eq!(err.params["path"], "out/Button.tsx");
+    assert_eq!(err.params["path"], "out/component.tsx");
     assert_eq!(err.params["actual"], content_hash(b"old\n"));
     e.assert_no_abs(&err);
     assert_eq!(
-        fs::read_to_string(e.ws.join("out/Button.tsx")).unwrap(),
+        fs::read_to_string(e.ws.join("out/component.tsx")).unwrap(),
         "old\n"
     );
-    assert_eq!(out_names(&e), ["Button.tsx"]);
+    assert_eq!(out_names(&e), ["component.tsx"]);
 }
 
 #[test]
 fn stale_hash_conflicts_and_leaves_no_temp() {
     let e = env("conflict");
     fs::create_dir_all(e.ws.join("out")).unwrap();
-    fs::write(e.ws.join("out/Button.tsx"), "old\n").unwrap();
+    fs::write(e.ws.join("out/component.tsx"), "old\n").unwrap();
     let err = e.run("out", json!({"expectedHash": "stale"})).unwrap_err();
     assert_eq!(err.code, "file.conflict");
     e.assert_no_abs(&err);
     assert_eq!(
-        fs::read_to_string(e.ws.join("out/Button.tsx")).unwrap(),
+        fs::read_to_string(e.ws.join("out/component.tsx")).unwrap(),
         "old\n"
     );
-    assert_eq!(out_names(&e), ["Button.tsx"]);
+    assert_eq!(out_names(&e), ["component.tsx"]);
 }
 
 #[test]
@@ -187,7 +187,7 @@ fn artifact_create_over_existing_carries_actual_too() {
 fn errors_carry_no_machine_path() {
     let e = env("noabs");
     for (dest, extra, code) in [
-        ("../x", json!({}), "path.outside_root"),
+        ("../x", json!({}), "path.parent_segment"),
         ("", json!({"fileName": "CON.txt"}), "naming.reserved"),
         ("", json!({"expectedHash": "h"}), "path.not_found"),
     ] {

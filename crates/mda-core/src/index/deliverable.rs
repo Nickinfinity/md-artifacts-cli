@@ -116,5 +116,14 @@ mod tests {
             })
             .collect();
         assert_eq!(rels, ["one.txt", "two.txt"]);
+        assert!(idx.conflicts().is_empty());
+        let clash = ArtifactIndex {
+            members: vec![leaf(&a, "one"), leaf(&b, "two"), leaf(&b, "ONE")],
+        };
+        let c = clash.conflicts();
+        assert_eq!(
+            (c.len(), c[0].rel.as_str(), c[0].members.clone()),
+            (1, "one.txt", vec![0, 2])
+        );
     }
 }

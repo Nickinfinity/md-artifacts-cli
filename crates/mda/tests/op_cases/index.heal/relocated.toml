@@ -1,0 +1,6 @@
+# F10.6 a missing member found once under the index folder is relinked, its display text kept; an
+# ambiguous and a missing member are reported and left alone (no `removeMissing`).
+vault = "vault_delivery"
+params = { path = "Templates/heal/idx_heal.md", expectedHash = "e391f07df64388269c958f3e313a10bc393629c88826c0113e88f60c0147ad90" }
+expect = { path = "Templates/heal/idx_heal.md", hash = "e0e0cffdfb62a402118e97b9c25828d24cd61c8f1f4ea3c3f742b60204f3e1c7", relocated = [{ from = "moved.md", to = "moved_dir/moved.md" }], ambiguous = [{ relPath = "twin.md", candidates = ["a/twin.md", "b/twin.md"] }], missing = ["gone.md"] }
+expect_files = { "Templates/heal/idx_heal.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# idx_heal\n\n> [!example] Index:\n> - [[moved_dir/moved|Moved one]]\n> - [[gone]]\n> - [[twin]]\n> - [[kept]]\n" }

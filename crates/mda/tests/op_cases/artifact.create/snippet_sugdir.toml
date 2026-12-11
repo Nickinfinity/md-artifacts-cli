@@ -1,0 +1,7 @@
+# `MDArtifact_SugDir` belongs to Template / AIAgentsInstructions (D-135): on a Snippet it is a
+# foreign field, refused like any other (D-67); nothing is written.
+vault = "vault"
+params = { path = "Snippets/sd.md", model = { artifactType = "Snippet", title = "sd", sugDir = ["src"], blocks = [{ code = "x", language = "text" }] } }
+expect_error = "artifact.unrepresentable"
+expect_error_params = { field = "sugDir", reason = "round_trip" }
+expect_files = { "Snippets/sd.md" = false }

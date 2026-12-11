@@ -1,0 +1,6 @@
+# Tokens in an entry render with the request's `values`; without one the note's own default applies.
+vault = "vault_delivery"
+params = { path = "Templates/idx_tok.md", values = { VK-m = "app" } }
+expect = { steps = [
+  { raw = "tok", relPath = "tok.md", relDir = "", candidates = ["src/app", ""] },
+], rejected = [] }

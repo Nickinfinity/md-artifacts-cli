@@ -1,0 +1,4 @@
+# The standalone candidates: the note's SugDir entries (tokens rendered with `values`), then the anchor ("").
+vault = "vault_delivery"
+params = { path = "Templates/tok.md", values = { VK-m = "app" } }
+expect = { fileName = "tok.txt", candidates = ["src/app", ""] }

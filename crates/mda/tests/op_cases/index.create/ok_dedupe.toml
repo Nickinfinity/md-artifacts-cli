@@ -1,16 +1,4 @@
 vault = "vault"
 params = { type = "Template", dir = "Templates/d", paths = ["a.ts", "a.md", "a-2.ts"] }
-[expect]
-written = 4
-skipped = 0
-results = [
-  { relPath = "a.ts", status = "written", path = "Templates/d/a.md", hash = "063b9345e1b18a37ceb49c1651eccb22b0ae2c70827581756f95de1a4aa72ca3", warnings = [], containsEscape = false },
-  { relPath = "a.md", status = "written", path = "Templates/d/a-2.md", hash = "5b5a80c9dac6854182b186ad1e235b938039c9835a2c64c56619eca7834304a6", warnings = [], containsEscape = false },
-  { relPath = "a-2.ts", status = "written", path = "Templates/d/a-2-2.md", hash = "56ee3078941c1f3890a6cd20bdde16823d9db8a3e800584ca3ef86523c0f514b", warnings = [], containsEscape = false },
-  { relPath = "", status = "written", path = "Templates/d/index.md", hash = "08dd00e713d88d9c27a2a77c6f491f3bc7b4c75a19ce220b154146d98164f862", warnings = [], containsEscape = false },
-]
-[expect_files]
-"Templates/d/a.md" = "---\nMDArtifact_Type: Template\nTemplate_Extension: ts\n---\n# a\n\n```\n```\n"
-"Templates/d/a-2.md" = "---\nMDArtifact_Type: Template\nTemplate_Extension: md\n---\n# a-2\n\n%%MD:start%%\n\n%%MD:end%%\n"
-"Templates/d/a-2-2.md" = "---\nMDArtifact_Type: Template\nTemplate_Extension: ts\n---\n# a-2-2\n\n```\n```\n"
-"Templates/d/index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# index\n\n1. [[a]]\n2. [[a-2]]\n3. [[a-2-2]]\n"
+expect = { results = [{ status = "written", relPath = "a.ts", path = "Templates/d/a.md", hash = "ce86ede0da987acfeb867e458ed708fc411bea3d2fae84a11bb412097293de78", warnings = [], containsEscape = false }, { status = "written", relPath = "a.md", path = "Templates/d/a-2.md", hash = "60c9d69ce97a69817b51e24ff3e705143dd5048c6c1eeb36daca70295a6c9a13", warnings = [], containsEscape = false }, { status = "written", relPath = "a-2.ts", path = "Templates/d/a-2-2.md", hash = "8b4c7474c0c2e85bf43469b6f38b6d97a968f9b1cd0810702d9bbc8b278e44b6", warnings = [], containsEscape = false }, { status = "written", relPath = "", path = "Templates/d/MDA_Index.md", hash = "ae409e1c9361168a1910f36e9b63f193680f752c95dbc53fe7c4e7f8734f0871", warnings = [], containsEscape = false }], written = 4, skipped = 0 }
+expect_files = { "Templates/d/a.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - .\nTemplate_Extension: ts\n---\n# a\n\n```\n```\n", "Templates/d/a-2.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - .\nTemplate_Extension: md\n---\n# a-2\n\n%%MD:start%%\n\n%%MD:end%%\n", "Templates/d/a-2-2.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - .\nTemplate_Extension: ts\n---\n# a-2-2\n\n```\n```\n", "Templates/d/MDA_Index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# MDA_Index\n\n> [!example] Index:\n> - [[a]]\n> - [[a-2]]\n> - [[a-2-2]]\n" }

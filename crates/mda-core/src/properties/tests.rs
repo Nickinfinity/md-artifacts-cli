@@ -11,18 +11,17 @@ fn rows(s: &dyn PropertySchema) -> Vec<Row> {
     s.keys().iter().map(|k| (k.disk, k.wire, k.shape)).collect()
 }
 
-const HEAD: [Row; 2] = [
-    ("MDArtifact_Type", "artifactType", Scalar),
-    ("MDArtifact_SugDir", "sugDir", List),
-];
-const TAIL: [Row; 3] = [
-    ("MDArtifact_Index", "index", Flag),
-    ("paths", "paths", List),
-    ("tags", "tags", List),
-];
+const TYPE: Row = ("MDArtifact_Type", "artifactType", Scalar);
+const SUG: Row = ("MDArtifact_SugDir", "sugDir", List);
+const TAIL: [Row; 2] = [("MDArtifact_Index", "index", Flag), ("tags", "tags", List)];
 
 fn kind(own: &[Row]) -> Vec<Row> {
-    [&HEAD[..], own, &TAIL[..]].concat()
+    [&[TYPE][..], own, &TAIL[..]].concat()
+}
+
+/// The file-delivered kinds carry `MDArtifact_SugDir` right after the type (D-135).
+fn kind_sug(own: &[Row]) -> Vec<Row> {
+    [&[TYPE, SUG][..], own, &TAIL[..]].concat()
 }
 
 fn of(t: ArtifactType) -> Vec<Row> {
@@ -44,14 +43,14 @@ fn kinds_without_own_keys() {
 fn template_agents_command() {
     assert_eq!(
         of(ArtifactType::Template),
-        kind(&[
+        kind_sug(&[
             ("Template_Extension", "extension", Scalar),
             ("Template_FileName", "outputFileName", Scalar),
         ])
     );
     assert_eq!(
         of(ArtifactType::AIAgentsInstructions),
-        kind(&[
+        kind_sug(&[
             ("AIAgentsIns_Provider", "provider", Scalar),
             ("AIAgentsIns_Model", "model", Scalar),
             ("AIAgentsIns_Version", "version", Scalar),

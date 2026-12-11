@@ -97,6 +97,15 @@ pub const VARIABLES_PREFIX: &str = "Variables";
 /// ```
 pub const AI_PROMPT_PREFIX: &str = "AIPrompt";
 
+/// The header line of an index's member callout (spec §8.2): exact, no fold marker, no title after it.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(mda_core::names::INDEX_CALLOUT, "> [!example] Index:");
+/// ```
+pub const INDEX_CALLOUT: &str = "> [!example] Index:";
+
 /// Builds a new-format property key `<prefix>_<part>`.
 ///
 /// Pattern: Value Object (name catalogue).

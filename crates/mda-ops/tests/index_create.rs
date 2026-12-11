@@ -117,7 +117,7 @@ fn preexisting_file_skips_only_itself() {
         fs::read_to_string(e.vault.join("Templates/g/b.md")).unwrap(),
         "mine"
     );
-    for f in ["a", "c", "index"] {
+    for f in ["a", "c", "MDA_Index"] {
         assert!(e.vault.join(format!("Templates/g/{f}.md")).is_file());
     }
 }
@@ -130,7 +130,7 @@ fn created_index_plans_back() {
     let out = run(&e, "Templates/gen", &["a.ts".into(), "sub/b.ts".into()]).unwrap();
     assert_eq!((out.written, out.skipped), (3, 0));
     let req: mda_ops::index::PlanRequest =
-        serde_json::from_value(json!({"path": "Templates/gen/index.md"})).unwrap();
+        serde_json::from_value(json!({"path": "Templates/gen/MDA_Index.md"})).unwrap();
     let plan = e.ctx.with(|cx| mda_ops::index::plan(cx, req)).unwrap();
     let rels: Vec<&str> = plan.steps.iter().map(|s| s.rel_path.as_str()).collect();
     assert_eq!(rels, ["a.md", "sub/b.md"]);
@@ -143,5 +143,5 @@ fn created_index_plans_back() {
     let StepResult::Written { path, .. } = &out.results[2] else {
         panic!("index not written: {:?}", out.results[2]);
     };
-    assert_eq!(path, "Templates/gen/index.md");
+    assert_eq!(path, "Templates/gen/MDA_Index.md");
 }

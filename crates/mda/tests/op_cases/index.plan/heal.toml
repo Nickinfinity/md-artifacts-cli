@@ -1,0 +1,5 @@
+# F10.6 a member whose file is missing reports where it went: one file of that name under the
+# index folder (relocated), several (ambiguous), none (missing); a present member has no `heal`.
+vault = "vault_delivery"
+params = { path = "Templates/heal/idx_heal.md" }
+expect = { steps = [{ raw = "moved", relPath = "moved.md", relDir = "", candidates = [""], skip = { code = "path.not_found", params = { path = "Templates/heal/moved.md" } }, heal = { status = "relocated", to = "moved_dir/moved.md" } }, { raw = "gone", relPath = "gone.md", relDir = "", candidates = [""], skip = { code = "path.not_found", params = { path = "Templates/heal/gone.md" } }, heal = { status = "missing" } }, { raw = "twin", relPath = "twin.md", relDir = "", candidates = [""], skip = { code = "path.not_found", params = { path = "Templates/heal/twin.md" } }, heal = { status = "ambiguous", candidates = ["a/twin.md", "b/twin.md"] } }, { raw = "kept", relPath = "kept.md", relDir = "", candidates = [""] }], rejected = [] }

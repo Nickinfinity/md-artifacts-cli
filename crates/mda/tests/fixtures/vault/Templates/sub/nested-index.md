@@ -4,4 +4,5 @@ MDArtifact_Index: true
 ---
 # nested-index
 
-[[widget]]
+> [!example] Index:
+> - [[widget]]

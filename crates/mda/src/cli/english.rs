@@ -119,6 +119,10 @@ pub fn english(code: &str) -> Option<&'static str> {
         ARTIFACT_UNSUPPORTED_TYPE => {
             "this artifact type has its own format; this operation does not handle it"
         }
+        TEMPLATE_EXTENSION_MISMATCH => {
+            "extension mismatch: Template_Extension differs from the fence language"
+        }
+        SUGDIR_DUPLICATE => "duplicate SugDir entry: the same folder is listed twice",
         ARTIFACT_TITLE_MISMATCH => "title mismatch: the H1 is not the file name",
         ARTIFACT_MARKDOWN_FENCE => {
             "markdown fence: a Markdown payload is %% flags, never a code fence"
@@ -193,6 +197,9 @@ pub fn english(code: &str) -> Option<&'static str> {
         }
         INDEX_UNSLUGGABLE => "a path segment has no letters or digits to name a file",
         INDEX_LIMIT => "the index exceeds a size limit",
+        INDEX_LINK_FORM => "only [[path]] and [[path|text]] links in the Index callout are members",
+        INDEX_OUTPUT_CONFLICT => "two steps would write the same file",
+        INDEX_SECOND_CALLOUT => "a second Index callout: only the first lists members",
         _ => return None,
     })
 }

@@ -259,11 +259,6 @@ impl ArtifactMover for MemoryArtifactStore {
 }
 
 impl PathProvisioner for MemoryArtifactStore {
-    fn ensure_dir(&self, rel: &Path) -> Result<bool, StoreError> {
-        let k = key(rel)?;
-        self.tree.borrow_mut().mkdirs(rel, &k, true)
-    }
-
     fn ensure_dirs(&self, rel: &Path) -> Result<Vec<PathBuf>, StoreError> {
         let k = key(rel)?;
         let mut t = self.tree.borrow_mut();

@@ -6,13 +6,15 @@ use crate::error::{
 };
 use std::ops::Range;
 
-/// Which syntax a link was written in (F10.4 adds the heading / block / embed forms). Pattern:
-/// Value Object.
+/// Which syntax a link was written in; only [`LinkForm::Wiki`] names an index member (spec §8.2).
+/// Pattern: Value Object.
 ///
 /// # Examples
 ///
 /// ```
-/// assert_ne!(mda_core::index::LinkForm::Wiki, mda_core::index::LinkForm::Markdown);
+/// use mda_core::index::LinkForm;
+/// assert_ne!(LinkForm::Wiki, LinkForm::Markdown);
+/// assert_eq!(LinkForm::Heading.as_str(), "heading");
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkForm {
@@ -20,6 +22,54 @@ pub enum LinkForm {
     Wiki,
     /// `[display](target)`.
     Markdown,
+    /// `[[target#heading]]`.
+    Heading,
+    /// `[[target#^block]]`.
+    Block,
+    /// `![[target]]` (found only by the member scan; the body scan skips embeds).
+    Embed,
+}
+
+impl LinkForm {
+    /// The form's wire name (`index.link_form{form}`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Wiki => "wiki",
+            Self::Markdown => "markdown",
+            Self::Heading => "heading",
+            Self::Block => "block",
+            Self::Embed => "embed",
+        }
+    }
+}
+
+/// One link inside the index callout and the byte range of its line (`\n` excluded), both
+/// relative to the scanned text. Pattern: Value Object.
+///
+/// # Examples
+///
+/// ```
+/// let m = &mda_core::index::LinkResolver::new().members("> [!example] Index:\n> - [[a]]").members[0];
+/// assert_eq!((m.link.target.as_str(), m.line.clone()), ("a", 20..29));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Member {
+    pub link: WikiLink,
+    pub line: Range<usize>,
+}
+
+/// The links of an index's first `> [!example] Index:` callout, and how many such callouts the text
+/// holds (a second one is a validate warning). Pattern: Value Object.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(mda_core::index::LinkResolver::new().members("[[a]]").callouts, 0);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MemberScan {
+    pub members: Vec<Member>,
+    pub callouts: usize,
 }
 
 /// One link: raw target, display text, form and where its target sits in the body. Pattern: Value Object.
@@ -77,14 +127,14 @@ impl RelPathError {
     }
 }
 
-/// One accepted link of an index: the raw target, its normalised `.md` path and that path's directory.
-/// Pattern: Value Object.
+/// One accepted link of an index: the raw target, its normalised `.md` path, that path's directory
+/// and the form it was written in. Pattern: Value Object.
 ///
 /// # Examples
 ///
 /// ```
-/// use mda_core::index::wiki_link::LinkStep;
-/// let s = LinkStep { raw: "a".into(), rel_path: "a.md".into(), rel_dir: String::new() };
+/// use mda_core::index::{LinkForm, wiki_link::LinkStep};
+/// let s = LinkStep { raw: "a".into(), rel_path: "a.md".into(), rel_dir: String::new(), form: LinkForm::Wiki };
 /// assert!(s.rel_dir.is_empty());
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,6 +142,7 @@ pub struct LinkStep {
     pub raw: String,
     pub rel_path: String,
     pub rel_dir: String,
+    pub form: LinkForm,
 }
 
 /// An index body's links: accepted steps in document order, and rejected raw targets with why.

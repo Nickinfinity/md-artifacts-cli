@@ -67,11 +67,11 @@ fn human_update_links_prints_updated_rows_and_rewrites() {
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(
-        text.contains("updated Templates/index.md  9ef393df"),
+        text.contains("updated Templates/index.md  fe0fc403"),
         "{text}"
     );
     assert!(
-        text.contains("updated Templates/sub/nested-index.md  4d683606"),
+        text.contains("updated Templates/sub/nested-index.md  20155ceb"),
         "{text}"
     );
     assert!(String::from_utf8(out.stderr).unwrap().is_empty());

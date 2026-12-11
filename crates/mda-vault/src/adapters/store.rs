@@ -169,7 +169,8 @@ impl ArtifactMover for FsArtifactStore {
             return Err(StoreError::Exists { path: dst });
         }
         split(&dst, to)?;
-        self.dirs.ensure_dir(to.parent().unwrap_or(Path::new("")))?;
+        self.dirs
+            .ensure_dirs(to.parent().unwrap_or(Path::new("")))?;
         // Re-contain both right before the link/unlink: directories now exist, the canonical form is final.
         let dst = self.at.resolve(to)?;
         let src = self.at.resolve(from)?;

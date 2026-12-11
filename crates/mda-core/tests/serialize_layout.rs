@@ -1,5 +1,5 @@
 //! W7c (spec §7.6): `serialize(DocumentMapper.model_of(parse(f)))` writes `f` back byte for byte when `f` is in
-//! the canonical layout — flags with their names, notes and `***` chrome, bare bodies, `paths` —
+//! the canonical layout — flags with their names, notes and `***` chrome, bare bodies —
 //! and anything the format cannot carry is refused by the guard, never written lossy.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)] // reason: assertion helpers outside #[test] fns; a panic is the failure signal
 
@@ -132,13 +132,10 @@ fn hand_written_layout_converges_in_one_rewrite() {
 }
 
 #[test]
-fn index_body_and_paths_round_trip() {
+fn index_body_round_trip() {
     let src = "---
 MDArtifact_Type: AIAgentsInstructions
 MDArtifact_Index: true
-paths:
-  - agents
-  - docs/agents
 tags:
   - ai-config
 ---
@@ -151,7 +148,6 @@ Run me to scaffold every agent.
 ";
     assert_eq!(round_trip(src, "AIAgentsInstructions/i.md"), src);
     let m = DocumentMapper.model_of(&DocumentParser::new().parse(src, "AIAgentsInstructions/i.md"));
-    assert_eq!(m.paths, ["agents", "docs/agents"]);
     assert_eq!(m.layout.payload, PayloadKind::Index);
 }
 

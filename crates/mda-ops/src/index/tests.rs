@@ -20,6 +20,7 @@ fn step_result_json_shape() {
         hash: "h".into(),
         warnings: vec![],
         contains_escape: false,
+        created_dirs: vec![],
     };
     assert_eq!(
         serde_json::to_value(StepResult::written("a".into(), w)).unwrap(),
@@ -41,4 +42,21 @@ fn batch_counts() {
         StepResult::skipped("b".into(), OpError::new(error::FILE_EXISTS)),
     ]);
     assert_eq!((b.written, b.skipped, b.results.len()), (0, 2, 2));
+}
+
+#[test]
+fn created_dirs_are_listed_on_written_and_skipped_steps_only_when_present() {
+    let w = WriteFileResponse {
+        path: "a/b/p".into(),
+        hash: "h".into(),
+        warnings: vec![],
+        contains_escape: false,
+        created_dirs: vec!["a".into(), "a/b".into()],
+    };
+    let v = serde_json::to_value(StepResult::written("x".into(), w)).unwrap();
+    assert_eq!(v["createdDirs"], serde_json::json!(["a", "a/b"]));
+    let e = OpError::new(error::FILE_EXISTS);
+    let v =
+        serde_json::to_value(StepResult::skipped_after("x".into(), e, vec!["a".into()])).unwrap();
+    assert_eq!(v["createdDirs"], serde_json::json!(["a"]));
 }

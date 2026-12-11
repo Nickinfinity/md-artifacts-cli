@@ -9,10 +9,10 @@ pub mod healer;
 pub mod link_resolver;
 pub mod wiki_link;
 
-pub use artifact_index::ArtifactIndex;
+pub use artifact_index::{ArtifactIndex, OutputConflict};
 pub use builder::{IndexBuilder, SlugLink, Unsluggable};
 pub use deliverable::{Deliverable, WholeFileArtifact};
 pub use factory::DeliverableFactory;
-pub use healer::LinkHealer;
+pub use healer::{Heal, LinkHealer};
 pub use link_resolver::LinkResolver;
-pub use wiki_link::{LinkForm, WikiLink};
+pub use wiki_link::{LinkForm, Member, MemberScan, WikiLink};

@@ -3,8 +3,11 @@
 
 use std::collections::BTreeMap;
 
+use mda_core::delivery::DestinationResolver;
 use mda_core::document::DocumentParser;
+use mda_core::index::{DeliverableFactory, LinkResolver};
 use mda_core::leetcode::{self, Discriminator, discriminator, frontmatter_rules};
+use mda_core::naming::policy::extension_mismatch;
 use mda_core::naming::rules::STEM_RULES;
 use mda_core::naming::stem::StemTitle;
 use mda_core::parse::decode;
@@ -16,7 +19,8 @@ use crate::OpError;
 use crate::artifact::artifact_path;
 use crate::error::{
     ARTIFACT_DEFAULTS_DUPLICATE, ARTIFACT_DEFAULTS_UNBOUND, ARTIFACT_MARKDOWN_FENCE,
-    LEETCODE_NOT_EXERCISE, VARS_MIXED_FILE,
+    INDEX_SECOND_CALLOUT, LEETCODE_NOT_EXERCISE, SUGDIR_DUPLICATE, TEMPLATE_EXTENSION_MISMATCH,
+    VARS_MIXED_FILE,
 };
 use crate::services::artifact::TitleCheck;
 
@@ -225,6 +229,29 @@ fn issues_of(path: &str, bytes: &[u8]) -> Vec<Issue> {
         && model_of(&p) == Err(EditError::Mixed)
     {
         v.push(warn(path, VARS_MIXED_FILE, "", ""));
+    }
+    if let Some((extension, language)) = extension_mismatch(&p) {
+        let params = BTreeMap::from([
+            ("extension".to_owned(), extension),
+            ("language".to_owned(), language),
+        ]);
+        v.push(issue(
+            path,
+            TEMPLATE_EXTENSION_MISMATCH,
+            params,
+            Severity::Warning,
+        ));
+    }
+    // Only the first member callout counts (spec §8.2); a second one is a mistake worth a warning.
+    if DeliverableFactory::new().is_index(&p.frontmatter)
+        && LinkResolver::new().members(&p.code).callouts > 1
+    {
+        v.push(warn(path, INDEX_SECOND_CALLOUT, "path", path));
+    }
+    let entries = p.frontmatter.sug_dir.as_deref().unwrap_or_default();
+    for entry in DestinationResolver::new().duplicate_entries(entries) {
+        let params = BTreeMap::from([("entry".to_owned(), entry.to_owned())]);
+        v.push(issue(path, SUGDIR_DUPLICATE, params, Severity::Warning));
     }
     // D-99: reads never check the stem rule; validate reports it, and the H1 against the stem.
     let stem = StemTitle::parse(path);

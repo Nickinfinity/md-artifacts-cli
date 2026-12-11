@@ -17,24 +17,46 @@ fn strip_trailing_dots(s: &str) -> &str {
     s.trim_end_matches('.')
 }
 
-/// `title || file_name` (JS falsy: only `""` falls through), trimmed.
-fn title_or_stem(p: &ParsedArtifact) -> &str {
-    let t = p.frontmatter.title.as_deref().unwrap_or("");
-    js_trim(if t.is_empty() { &p.file_name } else { t })
+/// The file stem, trimmed: never the H1 (W10 F10.5), and a stem always exists.
+fn stem(p: &ParsedArtifact) -> &str {
+    js_trim(&p.file_name)
+}
+
+/// The `Template_Extension` as written (trimmed, no leading dots) and the payload's language, when the two name different extensions once the language is normalised
+/// (`ts` and `typescript` agree). `None` when either is absent or they agree; an extension of `.`
+/// (no extension) never mismatches.
+///
+/// # Examples
+///
+/// ```
+/// use mda_core::{naming::policy::extension_mismatch, document::DocumentParser};
+/// let md = |ext: &str, lang: &str| DocumentParser::new().parse(
+///     &format!("---\nMDArtifact_Type: Template\nTemplate_Extension: {ext}\n---\n# b\n```{lang}\nx\n```\n"), "Templates/b.md");
+/// assert_eq!(extension_mismatch(&md("py", "ts")), Some(("py".into(), "ts".into())));
+/// assert_eq!(extension_mismatch(&md("ts", "typescript")), None);
+/// ```
+pub fn extension_mismatch(p: &ParsedArtifact) -> Option<(String, String)> {
+    let ext = js_trim(p.frontmatter.extension.as_deref().unwrap_or("")).trim_start_matches('.');
+    let lang = js_trim(p.frontmatter.language.as_deref()?);
+    if lang.is_empty() {
+        return None;
+    }
+    let agrees = ext.is_empty() || ext.eq_ignore_ascii_case(ext_for_lang(&normalize_lang_id(lang)));
+    (!agrees).then(|| (ext.to_owned(), lang.to_owned()))
 }
 
 /// The output file name of a whole-file artifact (`typed` = the name the user typed, if any): the
 /// kind's [`OutputNamePolicy`] (the file's own name when it has none), then [`OUTPUT_RULES`]. The
 /// one owner of the no-policy fallback.
 ///
-/// Deviations from the TS: the title fallback is injection-checked too (R-16), a leading dot is
+/// Deviations from the TS: the stem fallback is injection-checked too (R-16), a leading dot is
 /// allowed (B-3).
 ///
 /// # Examples
 ///
 /// ```
 /// use mda_core::{naming::policy::output_name, document::DocumentParser};
-/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Template\nTemplate_Extension: tsx\n---\n# Button\n```tsx\nx\n```\n", "Templates/b.md");
+/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Template\nTemplate_Extension: tsx\n---\n# Button\n```tsx\nx\n```\n", "Templates/Button.md");
 /// assert_eq!(output_name(&p, None).unwrap(), "Button.tsx");
 /// ```
 pub fn output_name(p: &ParsedArtifact, typed: Option<&str>) -> Result<String, NameError> {
@@ -60,7 +82,7 @@ pub trait OutputNamePolicy: Sync {
     fn name(&self, p: &ParsedArtifact, typed: &str) -> Result<String, NameError>;
 }
 
-/// A Template's output name: typed name or title, plus the `Template_Extension`. Pattern: Strategy
+/// A Template's output name: typed name, `Template_FileName`, or the stem plus the extension. Pattern: Strategy
 /// (concrete policy; Flyweight unit struct).
 ///
 /// # Examples
@@ -83,16 +105,17 @@ impl OutputNamePolicy for TemplateNaming {
         if !typed.is_empty() && carries_extension(typed) {
             return Ok(typed.to_owned());
         }
-        let raw = if typed.is_empty() {
-            title_or_stem(p)
-        } else {
-            typed
-        };
-        let base = strip_trailing_dots(raw);
-        if !base.is_empty() && typed.is_empty() {
+        // `Template_FileName` names the output as written (a full name, extension included).
+        let file_name = js_trim(p.frontmatter.output_file_name.as_deref().unwrap_or(""));
+        if typed.is_empty() && !file_name.is_empty() {
+            check_injection(file_name, NameField::FileName)?;
+            return Ok(file_name.to_owned());
+        }
+        let base = strip_trailing_dots(if typed.is_empty() { stem(p) } else { typed });
+        if typed.is_empty() {
+            // The stem reports as `title`: the wire `field` value predates the stem fallback.
             check_injection(base, NameField::Title)?;
         }
-        let base = if base.is_empty() { "template" } else { base };
         // `extension: .` leaves "" and suppresses the language fallback (TS resolveExtension).
         let ext = if !ext.is_empty() {
             ext.trim_start_matches('.').to_owned()
@@ -112,7 +135,7 @@ impl OutputNamePolicy for TemplateNaming {
     }
 }
 
-/// An agent-instructions output name: the typed name, the `AIAgentsIns_Target`, or the title.
+/// An agent-instructions output name: the typed name, the `AIAgentsIns_Target`, or the stem.
 /// Pattern: Strategy (concrete policy; Flyweight unit struct).
 ///
 /// # Examples
@@ -134,8 +157,8 @@ impl OutputNamePolicy for AgentTargetNaming {
             check_injection(target, NameField::Target)?;
             return Ok(target.to_owned());
         }
-        let base = strip_trailing_dots(title_or_stem(p));
-        let base = if base.is_empty() { "agent" } else { base };
+        let base = strip_trailing_dots(stem(p));
+        // The stem reports as `title`: the wire `field` value predates the stem fallback.
         check_injection(base, NameField::Title)?;
         Ok(if carries_extension(base) {
             base.to_owned()
@@ -155,10 +178,10 @@ mod tests {
     }
 
     #[test]
-    fn template_composes_title_and_extension() {
+    fn template_composes_stem_and_extension() {
         let p = parsed(
             "MDArtifact_Type: Template\nTemplate_Extension: tsx\n",
-            "Templates/b.md",
+            "Templates/Button.md",
         );
         assert_eq!(TemplateNaming.name(&p, "").unwrap(), "Button.tsx");
         assert_eq!(TemplateNaming.name(&p, "x.rs").unwrap(), "x.rs");

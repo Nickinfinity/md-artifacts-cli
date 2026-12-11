@@ -1,0 +1,14 @@
+# Every written step lists the folders it created (outermost first); a step into an existing folder lists none.
+vault = "vault"
+workspace = "workspace"
+params = { path = "Templates/index.md", workspaceRoot = "$WORKSPACE", steps = [
+  { relPath = "edit.md", destDir = "p/q" },
+  { relPath = "sub/widget.md", destDir = "p/q" },
+  { relPath = "component.md", destDir = "out" },
+] }
+expect = { results = [
+  { relPath = "edit.md", status = "written", path = "p/q/edit.ts", hash = "9318304ee24578464c4c627d3ed6c160387817376720c3363120f3f0b1bd6fd9", warnings = [], containsEscape = false, createdDirs = ["p", "p/q"] },
+  { relPath = "sub/widget.md", status = "written", path = "p/q/widget.ts", hash = "14b989859af36f87bb9d1061d4a637df7aca5a35ad8fca5cd38c45d00e66ccef", warnings = [], containsEscape = false },
+  { relPath = "component.md", status = "skipped", code = "file.exists", params = { path = "out/component.tsx", actual = "01d09d19c2139a46aebfb577780d123d7396e97201bc7ead210a2ebff8239dee" } },
+], written = 2, skipped = 1 }
+expect_workspace_files = { "p/q/edit.ts" = "export const widget = 1;", "p/q/widget.ts" = "export const w = 2;", "out/component.tsx" = "old\n" }

@@ -1,0 +1,7 @@
+# 🔒 A destDir segment that is a file is `path.not_dir`; the file is kept and nothing is created beside it.
+vault = "vault"
+workspace = "workspace"
+params = { path = "Templates/edit.md", workspaceRoot = "$WORKSPACE", destDir = "out/component.tsx/sub" }
+expect_error = "path.not_dir"
+expect_error_params = { path = "out/component.tsx" }
+expect_workspace_files = { "out/component.tsx" = "old\n", "out/component.tsx/sub" = false }

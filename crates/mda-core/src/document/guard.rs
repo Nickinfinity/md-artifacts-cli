@@ -1,5 +1,5 @@
 //! [`RoundTripGuard`] (W7, T7.3): every emitted note re-parses to its model (W-11), layout and
-//! `paths` included (W7c), under [`canonical`]'s documented normalisations.
+//! under [`canonical`]'s documented normalisations.
 
 use super::DocumentMapper;
 use super::visitor::{DocumentVisitor, walk};
@@ -105,7 +105,6 @@ fn canonical(m: &ArtifactModel) -> ArtifactModel {
             .collect()
     };
     c.tags = list(&m.tags);
-    c.paths = list(&m.paths);
     c.sug_dir = list(&m.sug_dir);
     if variables && !sections {
         c.blocks = match m.blocks.first() {
@@ -307,11 +306,11 @@ fn flatten(m: &ArtifactModel) -> Vec<(String, String)> {
 mod tests {
     use super::*;
 
-    /// D-66 pin: scalars in `keys()` order, then lists with `tags` before `paths`, then blocks, then layout.
+    /// D-66 pin: scalars in `keys()` order, then lists, then blocks, then layout.
     #[test]
     fn flatten_pairs_are_pinned() {
         let m: ArtifactModel = serde_json::from_str(
-            r#"{"artifactType":"Template","title":"T","description":"D","extension":"rs","outputFileName":"o","index":true,"paths":["p"],"tags":["a","b"],"blocks":[{"code":"c","language":"rust"}]}"#,
+            r#"{"artifactType":"Template","title":"T","description":"D","extension":"rs","outputFileName":"o","index":true,"tags":["a","b"],"blocks":[{"code":"c","language":"rust"}]}"#,
         )
         .unwrap();
         let got: Vec<String> = flatten(&m)
@@ -327,7 +326,6 @@ mod tests {
             "description=D",
             "tags=[\"a\", \"b\"]",
             "sugDir=[]",
-            "paths=[\"p\"]",
             "blocks=1",
             "blocks/0/heading=",
             "blocks/0/description=",

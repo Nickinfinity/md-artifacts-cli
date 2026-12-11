@@ -165,17 +165,6 @@ pub const KEY_MD_INDEX: &str = "MDArtifact_Index";
 /// ```
 pub const KEY_SUG_DIR: &str = "MDArtifact_SugDir";
 
-/// Today's frontmatter key `paths`.
-///
-/// Pattern: Value Object (name catalogue).
-///
-/// # Examples
-///
-/// ```
-/// assert_eq!(mda_core::names::KEY_PATHS, "paths");
-/// ```
-pub const KEY_PATHS: &str = "paths";
-
 /// Today's LeetCode frontmatter key `leetcodeType` (`LeetCode_Type` in W11).
 ///
 /// Pattern: Value Object (name catalogue).

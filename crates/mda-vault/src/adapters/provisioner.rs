@@ -5,7 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use mda_core::ports::{PathProvisioner, StoreError};
+use mda_core::ports::{PathProvisioner, StoreError, normal_only};
 
 use crate::VaultError;
 use crate::adapters::Containment;
@@ -20,7 +20,7 @@ use crate::adapters::containment::io_err;
 /// use mda_core::ports::PathProvisioner;
 /// use mda_vault::{Root, adapters::{Containment, FsPathProvisioner}};
 /// let p = FsPathProvisioner::new(Containment::new(Root::new(&std::env::temp_dir()).unwrap()));
-/// assert!(p.ensure_dir(std::path::Path::new("../x")).is_err());
+/// assert!(p.ensure_dirs(std::path::Path::new("../x")).is_err());
 /// ```
 #[derive(Debug, Clone)]
 pub struct FsPathProvisioner {
@@ -35,20 +35,13 @@ impl FsPathProvisioner {
 }
 
 impl PathProvisioner for FsPathProvisioner {
-    fn ensure_dir(&self, rel: &Path) -> Result<bool, StoreError> {
-        let abs = self.at.resolve(rel)?;
-        if abs.is_dir() {
-            return Ok(false);
-        }
-        std::fs::create_dir_all(&abs).map_err(|e| io_err(&abs, &e))?;
-        // Re-contain once the chain exists: a component swapped for a link is caught now.
-        self.at.resolve(rel)?;
-        Ok(true)
-    }
-
     fn ensure_dirs(&self, rel: &Path) -> Result<Vec<PathBuf>, StoreError> {
+        // Only normal names: `a/../b` is never created under a different spelling, and a `..` is
+        // refused before any prefix is probed.
+        normal_only(rel)?;
         // One contained `create_dir` per segment (never `create_dir_all`): each prefix is resolved
-        // right before its own create, so a `..` or a link out of the root stops the walk there.
+        // right before its own create, so a link out of the root stops the walk there.
+        // shortcut: a failure part-way leaves unreported folders; report them if a client needs to clean up
         let mut prefix = PathBuf::new();
         let mut made = Vec::new();
         for c in rel.components() {
@@ -57,6 +50,8 @@ impl PathProvisioner for FsPathProvisioner {
                 made.push(prefix.clone());
             }
         }
+        // Re-contain once the chain exists: a component swapped for a link after its create is caught now.
+        self.at.resolve(rel)?;
         Ok(made)
     }
 

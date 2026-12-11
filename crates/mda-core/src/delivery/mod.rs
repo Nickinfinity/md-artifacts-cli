@@ -7,7 +7,9 @@ pub mod none;
 pub mod plan;
 pub mod whole_file;
 
-pub use destinations::{DestDirRejected, DestinationResolver, WorkspaceAnchor};
+pub use destinations::{
+    DestDirRejected, DestRuleError, DestinationResolver, MAX_SUG_DIR, WorkspaceAnchor,
+};
 pub use fragment::{FRAGMENT_DELIVERY, FragmentDelivery};
 pub use none::{NO_DELIVERY, NoDelivery};
 pub use plan::{DeliveryPlan, DeliveryPlanBuilder, FilePlan, TextPlan};

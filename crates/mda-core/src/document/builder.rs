@@ -34,7 +34,6 @@ impl DocumentBuilder {
                 env: String::new(),
                 target: String::new(),
                 index: false,
-                paths: vec![],
                 sug_dir: vec![],
                 blocks: vec![],
                 layout: Default::default(),

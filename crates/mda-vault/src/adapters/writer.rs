@@ -105,7 +105,7 @@ impl FileWriter for FsFileWriter {
         let target = self.at.resolve(rel)?;
         split(&target, rel)?;
         self.dirs
-            .ensure_dir(rel.parent().unwrap_or(Path::new("")))?;
+            .ensure_dirs(rel.parent().unwrap_or(Path::new("")))?;
         // Re-contain after creating directories: the canonical parent now exists.
         let target = self.at.resolve(rel)?;
         let (parent, name) = split(&target, rel)?;

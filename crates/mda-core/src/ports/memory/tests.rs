@@ -110,8 +110,8 @@ fn dir_state_and_provisioner() {
     assert_eq!(s.dir_state(p("d")), DirState::Present);
     assert_eq!(s.dir_state(p("d/a.md")), DirState::Blocked);
     assert_eq!(s.dir_state(p("zz")), DirState::Missing);
-    assert!(s.ensure_dir(p("x/y")).unwrap());
-    assert!(!s.ensure_dir(p("x/y")).unwrap());
+    assert_eq!(s.ensure_dirs(p("x/y")).unwrap().len(), 2);
+    assert!(s.ensure_dirs(p("x/y")).unwrap().is_empty());
     assert!(s.create_dir(p("x/z")).unwrap());
     assert!(!s.create_dir(p("x/z")).unwrap());
     assert!(matches!(

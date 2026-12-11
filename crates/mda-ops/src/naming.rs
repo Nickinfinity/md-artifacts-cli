@@ -9,8 +9,10 @@ use mda_core::naming::policy::output_name;
 
 use crate::OpError;
 use crate::artifact::{load_at, locate_generic};
-use crate::services::delivery::delivery_error;
-use mda_core::delivery::WHOLE_FILE_DELIVERY;
+use crate::index::path_error;
+use crate::services::delivery::{delivery_error, dest_error};
+use mda_core::delivery::{DestinationResolver, WHOLE_FILE_DELIVERY, WorkspaceAnchor};
+use mda_core::render::{Values, check_values};
 
 /// `naming.check` params: `fileName` (a stem, without `.md`) is checked as given; absent, the default
 /// stem is derived from `title`. `type` is validated and does not change the rule today.
@@ -107,6 +109,9 @@ pub struct OutputRequest {
     pub path: String,
     #[serde(default)]
     pub file_name: Option<String>,
+    /// Values for the tokens in the note's `MDArtifact_SugDir` entries (D-135).
+    #[serde(default)]
+    pub values: Values,
 }
 
 impl crate::command::OpMeta for OutputRequest {
@@ -123,18 +128,20 @@ impl crate::command::OpRun for OutputRequest {
     }
 }
 
-/// `naming.output` response: the output file name.
+/// `naming.output` response: the output file name and the destination candidates (the note's
+/// SugDir entries, then the anchor `""`; workspace-relative).
 ///
 /// # Examples
 ///
 /// ```
-/// let r = mda_ops::naming::OutputResponse { file_name: "Button.tsx".into() };
-/// assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"fileName":"Button.tsx"}"#);
+/// let r = mda_ops::naming::OutputResponse { file_name: "Button.tsx".into(), candidates: vec![String::new()] };
+/// assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"fileName":"Button.tsx","candidates":[""]}"#);
 /// ```
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OutputResponse {
     pub file_name: String,
+    pub candidates: Vec<String>,
 }
 
 /// `naming.output`: read the artifact, nothing written; refuses exactly what `artifact.write_file` refuses
@@ -151,5 +158,13 @@ pub fn output(cx: &ExecutionContext<'_>, req: OutputRequest) -> Result<OutputRes
     let p = load_at(cx, &locate_generic(cx, &req.path)?)?.artifact;
     WHOLE_FILE_DELIVERY.check(&p).map_err(delivery_error)?;
     let file_name = output_name(&p, req.file_name.as_deref())?;
-    Ok(OutputResponse { file_name })
+    check_values(&req.values)?;
+    let anchor = WorkspaceAnchor::new("", "").map_err(|e| path_error(e, ""))?;
+    let candidates = DestinationResolver::new()
+        .candidates(&anchor, "", &p, &req.values)
+        .map_err(dest_error)?;
+    Ok(OutputResponse {
+        file_name,
+        candidates,
+    })
 }

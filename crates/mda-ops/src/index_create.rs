@@ -123,6 +123,7 @@ pub fn create(
                         path,
                         warnings: vec![],
                         contains_escape: false,
+                        created_dirs: vec![],
                     },
                 ),
                 Err(e) => StepResult::skipped(

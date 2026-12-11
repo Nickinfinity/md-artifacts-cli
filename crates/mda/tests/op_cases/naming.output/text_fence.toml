@@ -1,0 +1,4 @@
+# A `text` fence names `.txt` (D-148), not `.text`.
+vault = "vault_output"
+params = { path = "Templates/textfence.md" }
+expect = { fileName = "textfence.txt", candidates = [""] }

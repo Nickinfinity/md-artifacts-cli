@@ -1,0 +1,4 @@
+vault = "vault_output"
+params = { path = "Templates/reservedname.md", workspaceRoot = "$WORKSPACE", destDir = "out" }
+expect_error = "naming.reserved"
+expect_workspace_files = { "out" = false, "out/CON.txt" = false }

@@ -2,7 +2,7 @@
 
 use crate::names;
 use crate::properties::key::set_text;
-use crate::properties::shared::SHARED;
+use crate::properties::shared::SHARED_SUG;
 use crate::properties::{CompositeSchema, PropValue, PropertyKey, PropertySchema, ValueShape};
 
 /// The `extension` key (wire `extension`). Pattern: Value Object.
@@ -36,7 +36,7 @@ pub static FILE_NAME: PropertyKey = PropertyKey {
     write: |m| PropValue::Text(&m.output_file_name),
 };
 
-static OWN: CompositeSchema = CompositeSchema::new(&SHARED, &[&EXTENSION, &FILE_NAME]);
+static OWN: CompositeSchema = CompositeSchema::new(&SHARED_SUG, &[&EXTENSION, &FILE_NAME]);
 
 /// The `Template` kind's schema. Pattern: Strategy (concrete).
 ///

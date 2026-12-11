@@ -17,7 +17,7 @@ fn ser(v: Value) -> String {
     DocumentWriter::new().write(&model(v), MAX).unwrap()
 }
 
-// W7c: `index` (then `paths`) just before `tags`, which is last; tags as a block list.
+// W7c: `index` just before `tags`, which is last; tags as a block list.
 const INDEX_BYTES: &str = "---\nMDArtifact_Type: AIAgentsInstructions\nAIAgentsIns_Target: CLAUDE.md\nMDArtifact_Index: true\ntags:\n  - a\n---\n# Index\n\n```\n1. [[a]]\n```\n";
 
 fn index_model(index: bool) -> Value {

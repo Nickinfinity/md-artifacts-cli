@@ -2,7 +2,7 @@
 
 use crate::names;
 use crate::properties::key::set_text;
-use crate::properties::shared::SHARED;
+use crate::properties::shared::SHARED_SUG;
 use crate::properties::{CompositeSchema, PropValue, PropertyKey, PropertySchema, ValueShape};
 
 /// The `provider` key (wire `provider`). Pattern: Value Object.
@@ -66,7 +66,7 @@ pub static TARGET: PropertyKey = PropertyKey {
 };
 
 static OWN: CompositeSchema =
-    CompositeSchema::new(&SHARED, &[&PROVIDER, &MODEL, &VERSION, &TARGET]);
+    CompositeSchema::new(&SHARED_SUG, &[&PROVIDER, &MODEL, &VERSION, &TARGET]);
 
 /// The `AIAgentsInstructions` kind's schema. Pattern: Strategy (concrete).
 ///

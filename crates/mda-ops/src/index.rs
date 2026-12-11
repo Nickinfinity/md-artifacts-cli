@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use mda_core::index::Heal;
 use mda_core::index::wiki_link::RelPathError;
 use mda_core::render::Values;
 use serde_json::Value;
@@ -12,12 +13,12 @@ use crate::write_file::WriteFileResponse;
 use crate::{OpError, error};
 
 mod delivery;
+mod heal;
 pub use delivery::IndexDelivery;
+pub use heal::{Ambiguous, HealRequest, HealResponse, Relocated, heal};
 
 /// Most links one index may hold (`index.plan`), checked before any linked read.
 pub const MAX_LINKS: usize = 1_000;
-/// Most `paths:` entries one index may declare (`index.plan`): bounds the per-step candidate copies.
-pub const MAX_PATHS: usize = 64;
 /// Most steps one `index.run` (or paths one `index.create`) may carry, checked before any read.
 pub const MAX_STEPS: usize = 1_000;
 
@@ -35,15 +36,19 @@ pub struct PlanRequest {
     pub path: String,
     #[serde(default)]
     pub mirror_from: String,
+    /// Values for the tokens in members' `MDArtifact_SugDir` entries (D-135).
+    #[serde(default)]
+    pub values: Values,
 }
 
-/// One planned step: the raw link, its normalised path and dir, the offered destinations, and why it
-/// would be skipped (if it would).
+/// One planned step: the raw link, its normalised path and dir, the offered destinations, why it
+/// would be skipped (if it would), where a missing member went (`heal`), and the
+/// `index.output_conflict` its default destination hits (if it does).
 ///
 /// # Examples
 ///
 /// ```
-/// let s = mda_ops::index::PlanStep { raw: "a".into(), rel_path: "a.md".into(), rel_dir: String::new(), candidates: vec![], skip: None };
+/// let s = mda_ops::index::PlanStep { raw: "a".into(), rel_path: "a.md".into(), rel_dir: String::new(), candidates: vec![], skip: None, heal: None, conflict: None };
 /// assert!(serde_json::to_string(&s).unwrap().contains(r#""relPath":"a.md""#));
 /// ```
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
@@ -55,6 +60,10 @@ pub struct PlanStep {
     pub candidates: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skip: Option<OpError>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heal: Option<Heal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflict: Option<OpError>,
 }
 
 /// A link target `safe_rel_path` rejected, with its `path.*` code.
@@ -144,11 +153,17 @@ pub enum StepResult {
         /// The step's warnings as the child command returned them (D-142).
         warnings: Value,
         contains_escape: bool,
+        /// The workspace-relative folders this step created, outermost first (absent when none).
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        created_dirs: Vec<String>,
     },
     Skipped {
         rel_path: String,
         code: &'static str,
         params: BTreeMap<String, String>,
+        /// Folders created before the step failed (absent when none).
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        created_dirs: Vec<String>,
     },
 }
 
@@ -161,15 +176,22 @@ impl StepResult {
             hash: w.hash,
             warnings: serde_json::to_value(&w.warnings).unwrap_or(Value::Null),
             contains_escape: w.contains_escape,
+            created_dirs: w.created_dirs,
         }
     }
 
     /// A skipped step: the error's code and params.
     pub fn skipped(rel_path: String, e: OpError) -> Self {
+        Self::skipped_after(rel_path, e, Vec::new())
+    }
+
+    /// A skipped step that had already created `created_dirs` (they stay; the run never undoes).
+    pub fn skipped_after(rel_path: String, e: OpError, created_dirs: Vec<String>) -> Self {
         Self::Skipped {
             rel_path,
             code: e.code,
             params: e.params,
+            created_dirs,
         }
     }
 }
@@ -233,17 +255,35 @@ pub fn limit_error(limit: &str, max: usize) -> OpError {
         .with("max", max.to_string())
 }
 
+/// `index.output_conflict{path, members}`: `members` are the steps' `relPath`s, one per line (a
+/// link target never holds a line break).
+///
+/// # Examples
+///
+/// ```
+/// let e = mda_ops::index::conflict_error("a.txt", ["a.md", "b.md"]);
+/// assert_eq!(e.params["members"], "a.md\nb.md");
+/// ```
+pub fn conflict_error<'a>(path: &str, members: impl IntoIterator<Item = &'a str>) -> OpError {
+    OpError::new(error::INDEX_OUTPUT_CONFLICT)
+        .with("path", path)
+        .with(
+            "members",
+            members.into_iter().collect::<Vec<_>>().join("\n"),
+        )
+}
+
 /// `index.plan`: an index's steps, destination candidates, skips and rejected links.
 ///
 /// # Examples
 ///
 /// ```
 /// use mda_ops::{testing::Fixture, index};
-/// let req = index::PlanRequest { path: "Templates/i.md".into(), mirror_from: String::new() };
+/// let req = index::PlanRequest { path: "Templates/i.md".into(), mirror_from: String::new(), values: Default::default() };
 /// assert_eq!(Fixture::new(None).with(|cx| index::plan(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
 pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse, OpError> {
-    IndexDelivery::new(req.path, req.mirror_from).plan(cx)
+    IndexDelivery::new(req.path, req.mirror_from, req.values).plan(cx)
 }
 
 /// What `index.run` needs beyond the plan (D-144): the workspace root, the steps and the values.
@@ -277,7 +317,7 @@ pub fn run(cx: &ExecutionContext<'_>, req: RunRequest) -> Result<BatchResponse, 
         steps: req.steps,
         values: req.values,
     };
-    IndexDelivery::new(req.path, String::new()).apply(cx, confirm)
+    IndexDelivery::new(req.path, String::new(), Values::new()).apply(cx, confirm)
 }
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};

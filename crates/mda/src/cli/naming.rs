@@ -3,6 +3,8 @@
 use mda_ops::OpError;
 use serde_json::{Map, Value, json};
 
+use super::input::read_object;
+
 /// `mda naming …`
 #[derive(clap::Subcommand)]
 pub enum NamingCmd {
@@ -25,6 +27,9 @@ pub enum NamingCmd {
         /// The name the user typed.
         #[arg(long = "file-name")]
         file_name: Option<String>,
+        /// Values as a JSON object (file, or `-` for stdin) for the tokens in SugDir entries.
+        #[arg(long)]
+        values: Option<String>,
     },
 }
 
@@ -36,13 +41,26 @@ pub(super) fn naming_request(cmd: NamingCmd) -> (String, Result<Value, OpError>)
             title,
             file_name,
         } => (artifact_type, title, file_name),
-        NamingCmd::Output { path, file_name } => {
+        NamingCmd::Output {
+            path,
+            file_name,
+            values,
+        } => {
             let mut p = Map::new();
             p.insert("path".into(), json!(path));
             if let Some(f) = file_name {
                 p.insert("fileName".into(), json!(f));
             }
-            return ("naming.output".to_owned(), Ok(Value::Object(p)));
+            let read = values.map(|f| read_object(&f)).transpose();
+            return match read {
+                Ok(v) => {
+                    if let Some(v) = v {
+                        p.insert("values".into(), v);
+                    }
+                    ("naming.output".to_owned(), Ok(Value::Object(p)))
+                }
+                Err(e) => ("naming.output".to_owned(), Err(e)),
+            };
         }
     };
     let mut p = Map::new();

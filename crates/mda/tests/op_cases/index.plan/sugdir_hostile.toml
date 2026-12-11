@@ -1,0 +1,13 @@
+# 🔒 A hostile SugDir entry refuses its member's step with the entry's own code; nothing is created.
+vault = "vault_delivery"
+workspace = "workspace"
+params = { path = "Templates/hidx.md", values = { VK-m = "../../e" } }
+expect = { steps = [
+  { raw = "h_dotdot", relPath = "h_dotdot.md", relDir = "", candidates = [], skip = { code = "path.parent_segment", params = { entry = "../x", path = "../x" } } },
+  { raw = "h_abs", relPath = "h_abs.md", relDir = "", candidates = [], skip = { code = "path.absolute", params = { entry = "/abs", path = "/abs" } } },
+  { raw = "h_drive", relPath = "h_drive.md", relDir = "", candidates = [], skip = { code = "path.drive_or_scheme", params = { entry = 'C:\x', path = 'C:\x' } } },
+  { raw = "h_back", relPath = "h_back.md", relDir = "", candidates = [], skip = { code = "path.backslash", params = { entry = 'a\b', path = 'a\b' } } },
+  { raw = "h_con", relPath = "h_con.md", relDir = "", candidates = [], skip = { code = "naming.reserved", params = { entry = "CON/x" } } },
+  { raw = "h_tok", relPath = "h_tok.md", relDir = "", candidates = [], skip = { code = "path.parent_segment", params = { entry = "src/../../e", path = "src/../../e" } } },
+], rejected = [] }
+expect_workspace_files = { "x" = false, "abs" = false, "e" = false, "src" = false, "out/component.tsx" = "old\n" }

@@ -50,7 +50,6 @@ impl FieldReason {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
     Flagged,
-    Index,
     Variables,
     NoFence,
 }
@@ -60,7 +59,6 @@ impl Refusal {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Flagged => "flagged",
-            Self::Index => "index",
             Self::Variables => "variables",
             Self::NoFence => "no_fence",
         }

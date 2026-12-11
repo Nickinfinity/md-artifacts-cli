@@ -11,9 +11,10 @@
 //! (`extension`, `provider`, `model`, `version`, `env`, `target`, `index`, `language`) at a line
 //! start **inside frontmatter blocks** only (`---` to `---`, real or `\n`-escaped newlines), since
 //! `version:` / `index:` are ordinary text in fences and TOML; `title` / `description` (W7),
-//! `paths` (W10) and the LeetCode keys (W11) are not old yet. W7 adds `title:` and `description:`
+//! and the LeetCode keys (W11) are not old yet. W7 adds `title:` and `description:`
 //! (the body holds them now: an H1 and plain lines) the same way; a path containing `leetcode` is
-//! exempt from that one (LeetCode keeps both keys until W11). W7 also bans the old flag spelling
+//! exempt from that one (LeetCode keeps both keys until W11). W10 adds `paths:` the same way (no
+//! exemption: it was never a LeetCode key). W7 also bans the old flag spelling
 //! `%%oa:` everywhere (the flags are `%%MD:` now); `.rs` files are scanned comment-stripped (a
 //! `//` to the end of the line goes, so a doc comment may name the old spelling). `spec/**` and
 //! `AGENTS.md` are scanned for **every** frontmatter block, the fenced examples included (other
@@ -36,6 +37,8 @@ const OLD_W6_KEYS: [&str; 8] = [
 ];
 
 const OLD_W7_KEYS: [&str; 2] = ["title:", "description:"];
+/// W10 (D-55, D-134): `paths:` left the frontmatter; a member's `MDArtifact_SugDir` replaces it.
+const OLD_W10_KEYS: [&str; 1] = ["paths:"];
 const OLD_FLAG: &str = "%%oa:";
 
 /// `text` with every `//` comment (to the end of its line) blanked, newlines kept so line numbers
@@ -197,6 +200,13 @@ fn w7_keys_only_inside_frontmatter_blocks() {
 }
 
 #[test]
+fn w10_paths_only_inside_frontmatter_blocks() {
+    let src = b"x = \"---\\npaths: [a]\\nMDArtifact_Type: Template\\n---\\n```\\npaths: b\\n```\"\n---\npaths:\n  - c\n---\nnot paths: here\n";
+    let hits = old_fm_keys(src, &fm_blocks(src), &OLD_W10_KEYS);
+    assert_eq!(hits.len(), 2, "{hits:?}");
+}
+
+#[test]
 fn no_old_names_anywhere() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut code = Vec::new();
@@ -253,6 +263,7 @@ fn no_old_names_anywhere() {
         if !r.to_lowercase().contains("leetcode") {
             hits.extend(old_fm_keys(&text, &blocks, &OLD_W7_KEYS));
         }
+        hits.extend(old_fm_keys(&text, &blocks, &OLD_W10_KEYS));
         report.extend(
             hits.into_iter()
                 .map(|at| format!("{r}:{}", line_of(&text, at))),

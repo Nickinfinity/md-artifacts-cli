@@ -34,9 +34,9 @@ fn plan_links(body: &str) -> LinkPlan {
     LinkResolver::new().plan(body)
 }
 
-fn dest_candidates(mirror: &str, rel_dir: &str, paths: &[String]) -> Vec<String> {
+fn dest_candidates(mirror: &str, rel_dir: &str) -> Vec<String> {
     let anchor = WorkspaceAnchor::new("", mirror).unwrap();
-    DestinationResolver::new().candidates(&anchor, rel_dir, paths)
+    vec![DestinationResolver::new().mirrored(&anchor, rel_dir)]
 }
 
 fn is_index(fm: &Frontmatter) -> bool {
@@ -198,45 +198,10 @@ fn s(v: &[&str]) -> Vec<String> {
 #[test]
 fn dest_candidates_cases() {
     assert_eq!(
-        dest_candidates("src/app", "dir_2/subdir1", &[]),
+        dest_candidates("src/app", "dir_2/subdir1"),
         s(&["src/app/dir_2/subdir1"])
     );
-    assert_eq!(dest_candidates("", "", &[]), s(&[""]));
-    assert_eq!(
-        dest_candidates(
-            "src/app",
-            "dir_2/subdir1",
-            &s(&["src/components", "packages/ui/src"])
-        ),
-        s(&["src/app/dir_2/subdir1", "src/components", "packages/ui/src"])
-    );
-    assert_eq!(
-        dest_candidates(
-            "src/app",
-            "dir_2/subdir1",
-            &s(&["src/app/dir_2/subdir1", "src/components"])
-        ),
-        s(&["src/app/dir_2/subdir1", "src/components"])
-    );
-    assert_eq!(
-        dest_candidates("", "", &s(&["../escape", "src/components"])),
-        s(&["", "src/components"])
-    );
-    for bad in [
-        "../escape",
-        "/etc/passwd",
-        "C:\\evil",
-        "dir\\sub",
-        "dir/evil\u{0}",
-        "file:///etc/passwd",
-    ] {
-        assert_eq!(dest_candidates("", "", &s(&[bad])), s(&[""]), "{bad:?}");
-    }
-    assert_eq!(
-        dest_candidates("", "", &s(&["..%2f..%2fetc"])),
-        s(&["", "..%2f..%2fetc"])
-    );
-    assert_eq!(dest_candidates("", "", &s(&["./a//b"])), s(&["", "a/b"]));
+    assert_eq!(dest_candidates("", ""), s(&[""]));
 }
 
 #[test]

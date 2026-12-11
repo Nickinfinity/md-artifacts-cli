@@ -1,0 +1,6 @@
+# 🔒 `Template_FileName: ../x.ts`: refused, nothing written inside or beside the workspace.
+vault = "vault_output"
+params = { path = "Templates/evilname.md", workspaceRoot = "$WORKSPACE", destDir = "out" }
+expect_error = "naming.path_injection"
+expect_error_params = { field = "fileName" }
+expect_workspace_files = { "x.ts" = false, "out" = false, "out/x.ts" = false }
