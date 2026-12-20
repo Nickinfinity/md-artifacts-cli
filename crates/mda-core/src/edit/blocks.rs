@@ -153,6 +153,7 @@ mod tests {
         e.apply(&cx).map(|r| match r {
             Edited::Model(m) => DocumentWriter::new().write(&m, 1 << 20).unwrap(),
             Edited::Bytes(b) => b,
+            Edited::Unchanged => unreachable!(),
         })
     }
 

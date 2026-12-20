@@ -2,7 +2,7 @@
 //! replaced by canonical text from the R1 emitters; new content is inserted at an index. A block is
 //! kept iff none of its fields differ between the parse of the layout's text and the request
 //! (Q-69/Q-70). Without a layout the file is built from nothing, so every non-default value is "new".
-//! The caller runs `write_guard` on the result; nothing here trusts a block's kind or raw text.
+//! The caller runs `LeetCodeRoundTripGuard::check_write` on the result; nothing here trusts a block's kind or raw text.
 
 mod cfg;
 #[cfg(test)]
@@ -34,15 +34,15 @@ pub(super) fn at<T>(r: Res<T>, field: &str) -> Res<T> {
 fn fm_field(x: &LeetCodeExercise) -> Option<&'static str> {
     use crate::leetcode::{validate_tag, validate_title};
     if validate_title(&x.title).is_err() {
-        Some("title")
+        Some(crate::names::KEY_TITLE)
     } else if x
         .algorithm
         .as_deref()
         .is_some_and(|a| validate_title(a).is_err())
     {
-        Some("algorithm")
+        Some(crate::names::KEY_ALGORITHM)
     } else if x.tags.iter().any(|t| validate_tag(t).is_err()) {
-        Some("tags")
+        Some(crate::names::KEY_TAGS)
     } else {
         None
     }

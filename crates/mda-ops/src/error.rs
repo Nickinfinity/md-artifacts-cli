@@ -389,7 +389,18 @@ impl From<mda_core::variables::EditError> for OpError {
             EditError::TooLarge { size } => {
                 Self::new(FILE_TOO_LARGE).with("size", size.to_string())
             }
+            EditError::LeetCode(r) => leetcode_refused(r),
         }
+    }
+}
+
+/// `leetcode.not_serializable{reason, field?}` for a refused LeetCode write or outcome; `field`
+/// only when the refusal names one (never an empty string).
+pub(crate) fn leetcode_refused(r: mda_core::error::Refused) -> OpError {
+    let e = OpError::new(LEETCODE_NOT_SERIALIZABLE).with("reason", r.reason.as_str());
+    match r.field {
+        Some(f) if !f.is_empty() => e.with("field", f),
+        _ => e,
     }
 }
 

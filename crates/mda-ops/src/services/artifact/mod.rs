@@ -4,6 +4,7 @@
 mod collision;
 mod creator;
 mod deleter;
+mod policy;
 mod reader;
 mod renamer;
 mod rewriter;
@@ -12,6 +13,9 @@ mod title;
 pub use collision::CaseCollisionRule;
 pub use creator::ArtifactCreator;
 pub use deleter::ArtifactDeleter;
+pub use policy::{
+    GENERIC_REWRITE, GenericRewrite, LEETCODE_REWRITE, LeetCodeRewrite, RewritePolicy,
+};
 pub use reader::ArtifactReaderService;
 pub use renamer::ArtifactRenamer;
 pub use rewriter::ArtifactRewriter;

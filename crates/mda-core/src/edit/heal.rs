@@ -106,7 +106,7 @@ mod tests {
         };
         match h.apply(&cx).unwrap() {
             Edited::Bytes(b) => b,
-            Edited::Model(_) => unreachable!(),
+            Edited::Model(_) | Edited::Unchanged => unreachable!(),
         }
     }
 

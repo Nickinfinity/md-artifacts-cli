@@ -43,7 +43,7 @@ impl ArtifactKind for LeetCodeKind {
         &self,
         _layout: crate::model::PayloadKind,
     ) -> &'static dyn crate::payload::PayloadFormat {
-        &crate::payload::UNSUPPORTED
+        &crate::payload::LEETCODE_SECTIONS
     }
 
     fn output_name(&self) -> Option<&'static dyn crate::naming::policy::OutputNamePolicy> {

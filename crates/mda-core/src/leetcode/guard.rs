@@ -28,154 +28,153 @@ pub struct OutcomeExpect {
     pub attempt: Option<(String, AttemptEntry)>,
 }
 
-/// Compare the parses before and after a write: `status` is the requested one; solutions differ
-/// only by the target's `solvedAt`/`duration` (which must equal the request); attempts are the old
-/// ones plus exactly the new entry, first under its language; everything else, warnings included,
-/// is equal. Checked in that order, so the reason names the first broken promise. A value that the
-/// parser reads back differently (`}` in a meta, U+2028) fails here, before any byte is written.
+/// The re-parse guards as one object (W11, D-155): a write or an outcome is checked against what
+/// the parser reads back. Pattern: Guard (the write and outcome re-parse checks).
 ///
 /// # Examples
 ///
 /// ```
-/// use mda_core::leetcode::{LeetCodeExercise, LeetCodeStatus, OutcomeExpect, outcome_guard};
-/// let e = LeetCodeExercise::default();
-/// let w = OutcomeExpect { status: LeetCodeStatus::Unsolved, solved: None, attempt: None };
-/// assert!(outcome_guard(&e, &e, &w).is_ok());
-/// let w = OutcomeExpect { status: LeetCodeStatus::Solved, ..w };
-/// assert!(outcome_guard(&e, &e, &w).is_err());
+/// let _ = mda_core::leetcode::LeetCodeRoundTripGuard;
 /// ```
-pub fn outcome_guard(
-    before: &LeetCodeExercise,
-    after: &LeetCodeExercise,
-    want: &OutcomeExpect,
-) -> Result<(), NotSerializableReason> {
-    use NotSerializableReason as Why;
-    if after.status != want.status {
-        return Err(Why::Status);
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LeetCodeRoundTripGuard;
+
+impl LeetCodeRoundTripGuard {
+    /// `out` must parse back to `want` (warnings and unimplemented kinds aside).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let _ = mda_core::leetcode::LeetCodeRoundTripGuard::check_write;
+    /// ```
+    pub fn check_write(&self, want: &LeetCodeExercise, out: &str) -> Result<(), Refused> {
+        use serde_json::Value;
+        let fm = [
+            LEETCODE_TYPE.wire,
+            TITLE.wire,
+            DIFFICULTY.wire,
+            STATUS.wire,
+            ALGORITHM.wire,
+            TAGS.wire,
+        ];
+        let strip = |e: &LeetCodeExercise| match serde_json::to_value(e) {
+            Ok(Value::Object(mut m)) => {
+                m.remove("warnings");
+                m.remove("unimplementedKinds");
+                Some(m)
+            }
+            _ => None,
+        };
+        let (Some(got), Some(want)) = (strip(&crate::leetcode::parse(out)), strip(want)) else {
+            return Err(NotSerializableReason::Other.into());
+        };
+        if got == want {
+            return Ok(());
+        }
+        let mut keys: Vec<&String> = want.keys().chain(got.keys()).collect();
+        keys.retain(|k| want.get(*k) != got.get(*k));
+        let reason = if keys.iter().any(|k| k.as_str() == STATUS.wire) {
+            NotSerializableReason::Status
+        } else if keys.iter().any(|k| k.as_str() == "attempts") {
+            NotSerializableReason::Attempts
+        } else if keys.iter().any(|k| fm.contains(&k.as_str())) {
+            NotSerializableReason::Frontmatter
+        } else if keys.iter().any(|k| k.as_str() != DESCRIPTION.wire) {
+            NotSerializableReason::Fence
+        } else {
+            NotSerializableReason::Other
+        };
+        // First differing key in `want`'s wire order (preserve_order); keys only in `got` follow.
+        let field = keys.first().map(|k| (*k).clone());
+        Err(Refused { reason, field })
     }
-    let target = want.solved.as_ref();
-    let is_target =
-        |lang: &str| target.is_some_and(|(l, _, _)| resolve_lang_id(lang) == resolve_lang_id(l));
-    if let Some((l, at, dur)) = target {
-        let landed = after.solutions.iter().any(|s| {
-            resolve_lang_id(&s.language) == resolve_lang_id(l)
-                && s.solved_at.as_deref() == Some(at)
-                && s.duration.as_deref() == Some(dur)
-        });
-        if !landed {
+
+    /// `after` must differ from `before` only by `want`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let _ = mda_core::leetcode::LeetCodeRoundTripGuard::check_outcome;
+    /// ```
+    pub fn check_outcome(
+        &self,
+        before: &LeetCodeExercise,
+        after: &LeetCodeExercise,
+        want: &OutcomeExpect,
+    ) -> Result<(), NotSerializableReason> {
+        use NotSerializableReason as Why;
+        if after.status != want.status {
+            return Err(Why::Status);
+        }
+        let target = want.solved.as_ref();
+        let is_target = |lang: &str| {
+            target.is_some_and(|(l, _, _)| resolve_lang_id(lang) == resolve_lang_id(l))
+        };
+        if let Some((l, at, dur)) = target {
+            let landed = after.solutions.iter().any(|s| {
+                resolve_lang_id(&s.language) == resolve_lang_id(l)
+                    && s.solved_at.as_deref() == Some(at)
+                    && s.duration.as_deref() == Some(dur)
+            });
+            if !landed {
+                return Err(Why::Meta);
+            }
+        }
+        fn meta<'a>(e: &'a LeetCodeExercise, skip: &dyn Fn(&str) -> bool) -> Vec<MetaOf<'a>> {
+            e.solutions
+                .iter()
+                .filter(|s| !skip(&s.language))
+                .map(|s| (&s.language, &s.solved_at, &s.duration))
+                .collect()
+        }
+        if meta(before, &is_target) != meta(after, &is_target) {
             return Err(Why::Meta);
         }
-    }
-    fn meta<'a>(e: &'a LeetCodeExercise, skip: &dyn Fn(&str) -> bool) -> Vec<MetaOf<'a>> {
-        e.solutions
-            .iter()
-            .filter(|s| !skip(&s.language))
-            .map(|s| (&s.language, &s.solved_at, &s.duration))
-            .collect()
-    }
-    if meta(before, &is_target) != meta(after, &is_target) {
-        return Err(Why::Meta);
-    }
-    let mut rest = after.attempts.clone();
-    if let Some((lang, e)) = &want.attempt {
-        let lang = resolve_lang_id(lang);
-        // The entry lands under a heading that resolves to `lang` (`## py` for python, as TS
-        // findLanguageChunk); `language` is that heading's raw lowercase text, so take it from the match.
-        let Some(i) = rest
-            .iter()
-            .position(|a| resolve_lang_id(&a.language) == lang)
-        else {
-            return Err(Why::Attempts);
-        };
-        let got = rest.get(i).ok_or(Why::Attempts)?;
-        let new = Attempt {
-            language: got.language.clone(),
-            code: e.code.trim_end().to_owned(),
-            at: e.at.clone(),
-            duration: e.duration.clone(),
-            passed: e.passed,
-            big_o: e.big_o.clone(),
-            confidence: e.confidence.clone(),
-        };
-        if *got != new {
+        let mut rest = after.attempts.clone();
+        if let Some((lang, e)) = &want.attempt {
+            let lang = resolve_lang_id(lang);
+            // The entry lands under a heading that resolves to `lang` (`## py` for python, as TS
+            // findLanguageChunk); `language` is that heading's raw lowercase text, so take it from the match.
+            let Some(i) = rest
+                .iter()
+                .position(|a| resolve_lang_id(&a.language) == lang)
+            else {
+                return Err(Why::Attempts);
+            };
+            let got = rest.get(i).ok_or(Why::Attempts)?;
+            let new = Attempt {
+                language: got.language.clone(),
+                code: e.code.trim_end().to_owned(),
+                at: e.at.clone(),
+                duration: e.duration.clone(),
+                passed: e.passed,
+                big_o: e.big_o.clone(),
+                confidence: e.confidence.clone(),
+            };
+            if *got != new {
+                return Err(Why::Attempts);
+            }
+            rest.remove(i);
+        }
+        if rest != before.attempts {
             return Err(Why::Attempts);
         }
-        rest.remove(i);
-    }
-    if rest != before.attempts {
-        return Err(Why::Attempts);
-    }
-    // Everything else: solutions' code/labels, config, warnings. The parts compared above are blanked.
-    let blank = |e: &LeetCodeExercise| {
-        let mut e = e.clone();
-        e.status = want.status;
-        e.attempts.clear();
-        for s in &mut e.solutions {
-            s.solved_at = None;
-            s.duration = None;
+        // Everything else: solutions' code/labels, config, warnings. The parts compared above are blanked.
+        let blank = |e: &LeetCodeExercise| {
+            let mut e = e.clone();
+            e.status = want.status;
+            e.attempts.clear();
+            for s in &mut e.solutions {
+                s.solved_at = None;
+                s.duration = None;
+            }
+            serde_json::to_value(e).ok()
+        };
+        if blank(before) != blank(after) {
+            return Err(Why::Other);
         }
-        serde_json::to_value(e).ok()
-    };
-    if blank(before) != blank(after) {
-        return Err(Why::Other);
+        Ok(())
     }
-    Ok(())
-}
-
-/// The re-parse guard of `leetcode.write` (W7 Q-71): `to_value(parse(out))` equals `want` with
-/// `warnings` and `unimplementedKinds` removed on both sides (`to_value`, never `==`: `Float(200.0)`
-/// and `Int(200)` print alike). The refusal reason is the first rule that fits: `status` differs → `Status`; `attempts` → `Attempts`; another frontmatter key
-/// differs → `Frontmatter`; any other field but `description` differs (config and fenced content)
-/// → `Fence`; else `Other`.
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::leetcode::{LeetCodeExercise, write_guard};
-/// let x = LeetCodeExercise { title: "T".into(), ..Default::default() };
-/// assert!(write_guard(&x, "---\ntitle: T\n---\n").is_ok());
-/// assert!(write_guard(&x, "---\ntitle: U\n---\n").is_err());
-/// ```
-pub fn write_guard(want: &LeetCodeExercise, out: &str) -> Result<(), Refused> {
-    use serde_json::Value;
-    let fm = [
-        LEETCODE_TYPE.wire,
-        TITLE.wire,
-        DIFFICULTY.wire,
-        STATUS.wire,
-        ALGORITHM.wire,
-        TAGS.wire,
-    ];
-    let strip = |e: &LeetCodeExercise| match serde_json::to_value(e) {
-        Ok(Value::Object(mut m)) => {
-            m.remove("warnings");
-            m.remove("unimplementedKinds");
-            Some(m)
-        }
-        _ => None,
-    };
-    let (Some(got), Some(want)) = (strip(&crate::leetcode::parse(out)), strip(want)) else {
-        return Err(NotSerializableReason::Other.into());
-    };
-    if got == want {
-        return Ok(());
-    }
-    let mut keys: Vec<&String> = want.keys().chain(got.keys()).collect();
-    keys.retain(|k| want.get(*k) != got.get(*k));
-    let reason = if keys.iter().any(|k| k.as_str() == STATUS.wire) {
-        NotSerializableReason::Status
-    } else if keys.iter().any(|k| k.as_str() == "attempts") {
-        NotSerializableReason::Attempts
-    } else if keys.iter().any(|k| fm.contains(&k.as_str())) {
-        NotSerializableReason::Frontmatter
-    } else if keys.iter().any(|k| k.as_str() != DESCRIPTION.wire) {
-        NotSerializableReason::Fence
-    } else {
-        NotSerializableReason::Other
-    };
-    // First differing key in `want`'s wire order (preserve_order); keys only in `got` follow.
-    let field = keys.first().map(|k| (*k).clone());
-    Err(Refused { reason, field })
 }
 
 #[cfg(test)]
@@ -197,7 +196,7 @@ mod tests {
         Some((l.into(), at.into(), d.into()))
     }
     fn run(after: &str, w: &OutcomeExpect) -> Result<(), NotSerializableReason> {
-        outcome_guard(&parse(BASE), &parse(after), w)
+        LeetCodeRoundTripGuard.check_outcome(&parse(BASE), &parse(after), w)
     }
 
     #[test]
@@ -267,7 +266,10 @@ mod tests {
         let after = base.replace("<!-- attempt: {\"at\":\"o\"", "<!-- attempt: {\"at\":\"a\",\"duration\":\"1s\",\"passed\":true} -->\n```python\ny\n```\n<!-- attempt: {\"at\":\"o\"");
         let mut w = want(LeetCodeStatus::Attempted);
         w.attempt = Some(("python".into(), e));
-        assert_eq!(outcome_guard(&parse(&base), &parse(&after), &w), Ok(()));
+        assert_eq!(
+            LeetCodeRoundTripGuard.check_outcome(&parse(&base), &parse(&after), &w),
+            Ok(())
+        );
     }
 
     #[test]
@@ -289,10 +291,10 @@ mod tests {
         use crate::leetcode::{CaseValue, OrderedMap, TestCase};
         let src = "---\ntitle: T\n---\n\nDesc.\n\n```yaml leetcode\nfunction: f\n```\n";
         let mut want = parse(src);
-        assert_eq!(write_guard(&want, src), Ok(()));
+        assert_eq!(LeetCodeRoundTripGuard.check_write(&want, src), Ok(()));
         // warnings and unimplementedKinds on the request are ignored
         want.unimplemented_kinds.push("x".into());
-        assert_eq!(write_guard(&want, src), Ok(()));
+        assert_eq!(LeetCodeRoundTripGuard.check_write(&want, src), Ok(()));
         // Float(200.0) and Int(200) are the same wire value
         want.tests.push(TestCase::Call {
             input: OrderedMap(vec![]),
@@ -300,7 +302,7 @@ mod tests {
         });
         let got =
             format!("{src}\n## Tests\n\n```json\n[{{\"input\":{{}},\"expected\":200}}]\n```\n");
-        assert_eq!(write_guard(&want, &got), Ok(()));
+        assert_eq!(LeetCodeRoundTripGuard.check_write(&want, &got), Ok(()));
     }
 
     #[test]
@@ -321,8 +323,37 @@ mod tests {
         assert_eq!(why(&want, &d), Err(NotSerializableReason::Other));
     }
 
+    #[test]
+    fn struct_check_outcome_accepts_and_refuses() {
+        let g = LeetCodeRoundTripGuard;
+        let (b, a) = (parse(BASE), parse(BASE));
+        assert_eq!(
+            g.check_outcome(&b, &a, &want(LeetCodeStatus::Attempted)),
+            Ok(())
+        );
+        assert_eq!(
+            g.check_outcome(&b, &a, &want(LeetCodeStatus::Solved)),
+            Err(NotSerializableReason::Status)
+        );
+    }
+
+    #[test]
+    fn struct_check_write_accepts_and_refuses() {
+        let g = LeetCodeRoundTripGuard;
+        let src = "---\ntitle: T\n---\n\nDesc.\n\n```yaml leetcode\nfunction: f\n```\n";
+        let w = parse(src);
+        assert_eq!(g.check_write(&w, src), Ok(()));
+        let e = g
+            .check_write(&w, &src.replace("title: T", "title: U"))
+            .unwrap_err();
+        assert_eq!(e.reason, NotSerializableReason::Frontmatter);
+        assert_eq!(e.field.as_deref(), Some("title"));
+    }
+
     fn why(w: &LeetCodeExercise, o: &str) -> Result<(), NotSerializableReason> {
-        write_guard(w, o).map_err(|e| e.reason)
+        LeetCodeRoundTripGuard
+            .check_write(w, o)
+            .map_err(|e| e.reason)
     }
 
     #[test]
@@ -332,7 +363,11 @@ mod tests {
         let want = parse(src);
         let t = src.replace("title: T", "title: U");
         assert_eq!(
-            write_guard(&want, &t).unwrap_err().field.as_deref(),
+            LeetCodeRoundTripGuard
+                .check_write(&want, &t)
+                .unwrap_err()
+                .field
+                .as_deref(),
             Some("title")
         );
         let mut w2 = parse(src);
@@ -341,7 +376,11 @@ mod tests {
             expected: CaseValue::Int(1),
         });
         assert_eq!(
-            write_guard(&w2, src).unwrap_err().field.as_deref(),
+            LeetCodeRoundTripGuard
+                .check_write(&w2, src)
+                .unwrap_err()
+                .field
+                .as_deref(),
             Some("tests")
         );
     }

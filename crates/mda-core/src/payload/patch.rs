@@ -4,8 +4,8 @@
 use std::ops::Range;
 
 use super::{
-    FlaggedMarkdownPayload, IndexListPayload, MultiFencePayload, PayloadPatcher,
-    SingleFencePayload, UnsupportedPayload, VariableSetsPayload,
+    FlaggedMarkdownPayload, IndexListPayload, LeetCodeSectionsPayload, MultiFencePayload,
+    PayloadPatcher, SingleFencePayload, VariableSetsPayload,
 };
 use crate::document::head::Head;
 use crate::document::{CodeTarget, PatchError};
@@ -124,9 +124,9 @@ impl PayloadPatcher for IndexListPayload {
     }
 }
 
-// LeetCode is the only type with this format until W11 (D-70), so the refusal names it.
-/// Pattern: Null Object (patch role: refuses every patch).
-impl PayloadPatcher for UnsupportedPayload {
+// The generic patch spans do not apply to an exercise (its sections are patched by
+// `LeetCodeSectionsPayload::record`), so every generic patch is refused (D-151).
+impl PayloadPatcher for LeetCodeSectionsPayload {
     fn code_span(&self, _content: &str, _target: &CodeTarget) -> Result<Range<usize>, PatchError> {
         Err(PatchError::Unsupported(
             crate::registry::ArtifactType::LeetCode,

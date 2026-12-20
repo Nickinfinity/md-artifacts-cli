@@ -1,4 +1,4 @@
-//! Canonical frontmatter and prose items (W7 T7.2). Frontmatter is `skeleton()`'s form (Q-73).
+//! Canonical frontmatter and prose items (W7 T7.2). Frontmatter is `SkeletonBuilder`'s form (Q-73).
 //!
 //! Each item is `\n`-terminated with no leading blank line; the assembler separates items. Every
 //! emitter is checked against the engine's own parser (`probe`): text that does not parse back to the
@@ -6,8 +6,8 @@
 
 use crate::error::NotSerializableReason as Why;
 use crate::leetcode::{
-    Example, ExerciseSetup, LeetCodeExercise, LeetCodeSolution, LeetCodeStatus, SkeletonInput,
-    insert_solved_meta, parse, skeleton, validate_tag, validate_title,
+    Example, ExerciseSetup, LeetCodeExercise, LeetCodeSolution, LeetCodeStatus, SkeletonBuilder,
+    SkeletonInput, insert_solved_meta, parse, validate_tag, validate_title,
 };
 
 /// Wrong-reason picker for code-bearing items: a ``` run anywhere closes the fence early.
@@ -33,8 +33,8 @@ fn probe(
     }
 }
 
-/// The canonical frontmatter (`---` ... `---\n`), spec §2 order, `skeleton()`'s form (Q-73): the
-/// block is cut from `skeleton()`'s own output, so there is one order authority; only `status` is
+/// The canonical frontmatter (`---` ... `---\n`), spec §2 order, `SkeletonBuilder`'s form (Q-73): the
+/// block is cut from `SkeletonBuilder`'s own output, so there is one order authority; only `status` is
 /// patched (the skeleton always writes `unsolved`; `title` is single-line, so the marker is unique).
 /// `title`/`algorithm` go raw through `single_line`; a value the parser would read back differently
 /// (double spaces, empty, a control char, a bad tag) is refused.
@@ -58,13 +58,14 @@ pub fn frontmatter(x: &LeetCodeExercise) -> Result<String, Why> {
         .iter()
         .try_for_each(|t| validate_tag(t))
         .map_err(bad)?;
-    let sk = skeleton(&SkeletonInput {
+    let sk = SkeletonBuilder::new(SkeletonInput {
         title: x.title.clone(),
         leetcode_type: x.leetcode_type,
         difficulty: x.difficulty,
         algorithm: x.algorithm.clone(),
         tags: x.tags.clone(),
-    });
+    })
+    .build();
     let end = sk.find("\n---\n").map_or(0, |i| i + "\n---\n".len());
     let status = match x.status {
         LeetCodeStatus::Unsolved => "unsolved",

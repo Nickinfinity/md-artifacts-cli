@@ -1,7 +1,9 @@
 use serde_json::{Value, json};
 
 use super::super::assemble;
-use crate::leetcode::{Block, BlockKind as K, LeetCodeExercise, layout, parse, write_guard};
+use crate::leetcode::{
+    Block, BlockKind as K, LeetCodeExercise, LeetCodeRoundTripGuard, layout, parse,
+};
 
 /// Every block kind of a function exercise: block-list tags, a comment in the frontmatter and in a
 /// fence, two config fences, shared and labelled language headings, solved meta, attempts.
@@ -206,7 +208,11 @@ fn mutate_one_field_and_only_its_blocks_change() {
         let y = edit(&x, |v| set(v, ptr, serde_json::from_str(to).unwrap()));
         let out = assemble(&y, Some(&blocks)).unwrap_or_else(|e| panic!("{key}: refused {e:?}"));
         assert_ne!(out, RICH, "{key}: nothing changed");
-        assert_eq!(write_guard(&y, &out), Ok(()), "{key}\n{out}");
+        assert_eq!(
+            LeetCodeRoundTripGuard.check_write(&y, &out),
+            Ok(()),
+            "{key}\n{out}"
+        );
         assert_unmapped_survive(key, &blocks, &out);
         assert_unique_fm_keys(&out);
     }
@@ -255,7 +261,11 @@ fn growth_appends_and_shrink_drops_the_tail() {
         );
     });
     let out = assemble(&grown, Some(&blocks)).unwrap();
-    assert_eq!(write_guard(&grown, &out), Ok(()), "{out}");
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&grown, &out),
+        Ok(()),
+        "{out}"
+    );
     assert!(
         out.contains("n = 1") && out.contains("package main"),
         "{out}"
@@ -268,7 +278,11 @@ fn growth_appends_and_shrink_drops_the_tail() {
         v["solutions"].as_array_mut().unwrap().pop();
     });
     let out = assemble(&small, Some(&blocks)).unwrap();
-    assert_eq!(write_guard(&small, &out), Ok(()), "{out}");
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&small, &out),
+        Ok(()),
+        "{out}"
+    );
     assert!(
         !out.contains("## java") && !out.contains("## javascript"),
         "{out}"
@@ -285,25 +299,41 @@ fn config_keys_new_and_back_to_default() {
     y.test.timeout_ms = 1000;
     y.libs = None;
     let out = assemble(&y, Some(&blocks)).unwrap();
-    assert_eq!(write_guard(&y, &out), Ok(()), "{out}");
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&y, &out),
+        Ok(()),
+        "{out}"
+    );
     // test + practice fence loses `practice` when it is back to its default, keeps `test`
     let mut z = x.clone();
     z.practice = Default::default();
     let out = assemble(&z, Some(&blocks)).unwrap();
-    assert_eq!(write_guard(&z, &out), Ok(()), "{out}");
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&z, &out),
+        Ok(()),
+        "{out}"
+    );
     assert!(!out.contains("practice:") && out.contains("timeoutMs: 8000"));
     // every key of that fence back to default: the fence goes
     let mut w = z.clone();
     w.test = Default::default();
     let out = assemble(&w, Some(&blocks)).unwrap();
-    assert_eq!(write_guard(&w, &out), Ok(()), "{out}");
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&w, &out),
+        Ok(()),
+        "{out}"
+    );
     assert_eq!(out.matches("```yaml leetcode").count(), 1, "{out}");
     // a key with no fence anywhere: new canonical fence
     let bare = "---\ntitle: T\n---\n\nProse.\n\n## Examples\n";
     let mut v = parse(bare);
     v.function_name = "f".into();
     let out = assemble(&v, Some(&layout(bare).unwrap())).unwrap();
-    assert_eq!(write_guard(&v, &out), Ok(()), "{out}");
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&v, &out),
+        Ok(()),
+        "{out}"
+    );
     assert!(out.contains("```yaml leetcode\nfunction: f\n```"));
 }
 
@@ -315,10 +345,18 @@ fn attempts_are_rebuilt_whole() {
         v["attempts"].as_array_mut().unwrap().insert(0, a);
     });
     let out = assemble(&more, Some(&blocks)).unwrap();
-    assert_eq!(write_guard(&more, &out), Ok(()), "{out}");
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&more, &out),
+        Ok(()),
+        "{out}"
+    );
     let none = edit(&x, |v| v["attempts"] = json!([]));
     let out = assemble(&none, Some(&blocks)).unwrap();
-    assert_eq!(write_guard(&none, &out), Ok(()), "{out}");
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&none, &out),
+        Ok(()),
+        "{out}"
+    );
     assert!(!out.contains("# Attempts"));
 }
 
@@ -417,7 +455,11 @@ fn package_exercise_mapping() {
         let y: LeetCodeExercise = serde_json::from_value(v).unwrap();
         let out = assemble(&y, Some(&blocks)).unwrap_or_else(|e| panic!("{key}: refused {e:?}"));
         assert_ne!(out, PKG, "{key}");
-        assert_eq!(write_guard(&y, &out), Ok(()), "{key}\n{out}");
+        assert_eq!(
+            LeetCodeRoundTripGuard.check_write(&y, &out),
+            Ok(()),
+            "{key}\n{out}"
+        );
         assert_unmapped_survive(key, &blocks, &out);
     }
 }
@@ -429,7 +471,7 @@ fn custom_frontmatter_keys_survive_a_frontmatter_change() {
     let mut y = x.clone();
     y.status = crate::leetcode::LeetCodeStatus::Solved;
     let out = assemble(&y, Some(&layout(src).unwrap())).unwrap();
-    assert_eq!(write_guard(&y, &out), Ok(()));
+    assert_eq!(LeetCodeRoundTripGuard.check_write(&y, &out), Ok(()));
     assert!(out.contains("status: solved\n"), "{out}");
     for k in [
         "aliases: [x]\n",
@@ -448,7 +490,7 @@ fn a_status_change_keeps_one_line_per_canonical_key() {
     let mut y = x.clone();
     y.status = crate::leetcode::LeetCodeStatus::Solved;
     let out = assemble(&y, Some(&layout(src).unwrap())).unwrap();
-    assert_eq!(write_guard(&y, &out), Ok(()));
+    assert_eq!(LeetCodeRoundTripGuard.check_write(&y, &out), Ok(()));
     assert_unique_fm_keys(&out);
     for k in [
         "MDArtifact_Type",

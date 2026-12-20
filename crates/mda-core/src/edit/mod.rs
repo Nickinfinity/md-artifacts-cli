@@ -4,6 +4,7 @@
 mod artifact;
 mod blocks;
 mod heal;
+mod leetcode;
 #[cfg(test)]
 mod tests;
 mod title;
@@ -12,6 +13,7 @@ mod vars;
 pub use artifact::{PatchField, PatchTarget, SetTags, UpdateDocument};
 pub use blocks::{AddBlock, DeleteBlock, holds_blocks};
 pub use heal::HealLinks;
+pub use leetcode::{RecordOutcome, ReplaceExercise};
 pub use title::RepairTitle;
 pub use vars::{
     AddSubset, AddVar, DeleteSubset, DeleteVar, DescribeSubset, RenameSubset, RenameVar, SetVar,
@@ -58,6 +60,8 @@ pub enum EditError {
     BadBlock(&'static str),
     /// The note outgrew the byte bound (`size`) while editing.
     TooLarge { size: usize },
+    /// A LeetCode write the engine cannot serialize faithfully (W11).
+    LeetCode(crate::error::Refused),
 }
 
 /// What an edit yields: a model to serialize (guarded) or the new bytes themselves. Pattern:
@@ -75,6 +79,8 @@ pub enum EditError {
 pub enum Edited {
     Model(ArtifactModel),
     Bytes(String),
+    /// The edit changes nothing: the rewriter writes nothing (W11).
+    Unchanged,
 }
 
 /// Which result an edit produces (D-108): the rewriter runs the model pre-refusals for `Model`

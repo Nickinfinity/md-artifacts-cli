@@ -86,13 +86,12 @@ impl TreeEntrySummarizer for LeetCodeSummary {
             Ok(b) => decode(&b),
             Err(e) => return ErrorRow { code: e.code }.summarize(cx, r, path, name),
         };
-        if !mda_core::leetcode::is_exercise(&src) {
+        let Some(s) = cx.services.leetcode.summary(&src) else {
             let row = ErrorRow {
                 code: error::LEETCODE_NOT_EXERCISE,
             };
             return row.summarize(cx, r, path, name);
-        }
-        let s = mda_core::leetcode::summary(&src);
+        };
         TreeFile {
             path,
             name,

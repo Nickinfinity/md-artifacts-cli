@@ -3,10 +3,10 @@
 
 use std::collections::BTreeMap;
 
+use crate::services::leetcode::LeetCodeService;
 use mda_core::delivery::DestinationResolver;
 use mda_core::document::DocumentParser;
 use mda_core::index::{DeliverableFactory, LinkResolver};
-use mda_core::leetcode::{self, Discriminator, discriminator, frontmatter_rules};
 use mda_core::naming::policy::extension_mismatch;
 use mda_core::naming::rules::STEM_RULES;
 use mda_core::naming::stem::StemTitle;
@@ -19,8 +19,7 @@ use crate::OpError;
 use crate::artifact::artifact_path;
 use crate::error::{
     ARTIFACT_DEFAULTS_DUPLICATE, ARTIFACT_DEFAULTS_UNBOUND, ARTIFACT_MARKDOWN_FENCE,
-    INDEX_SECOND_CALLOUT, LEETCODE_NOT_EXERCISE, SUGDIR_DUPLICATE, TEMPLATE_EXTENSION_MISMATCH,
-    VARS_MIXED_FILE,
+    INDEX_SECOND_CALLOUT, SUGDIR_DUPLICATE, TEMPLATE_EXTENSION_MISMATCH, VARS_MIXED_FILE,
 };
 use crate::services::artifact::TitleCheck;
 
@@ -109,7 +108,7 @@ pub fn validate(
     crate::scope::scope(cx, |path, bytes| {
         out.files += 1;
         let found = match bytes {
-            Ok(b) => issues_of(path, &b),
+            Ok(b) => issues_of(&cx.services.leetcode, path, &b),
             Err(e) => {
                 vec![issue(path, e.code, e.params, Severity::Error)]
             }
@@ -121,7 +120,7 @@ pub fn validate(
     Ok(out)
 }
 
-fn issue(
+pub(crate) fn issue(
     path: &str,
     code: &'static str,
     params: BTreeMap<String, String>,
@@ -157,27 +156,6 @@ fn push(out: &mut ValidateResponse, i: Issue) {
     }
 }
 
-/// A LeetCode file: no generic `vars.*` checks. `Other` is rule 3 from `frontmatter_rules`,
-/// `Absent` is not an exercise.
-fn leetcode_issues(path: &str, content: &str) -> Vec<Issue> {
-    let (mut v, w) = (Vec::new(), |c: &'static str, p| {
-        issue(path, c, p, Severity::Warning)
-    });
-    match discriminator(content) {
-        Discriminator::Absent => v.push(w(LEETCODE_NOT_EXERCISE, BTreeMap::new())),
-        Discriminator::Other(_) | Discriminator::Exact => {
-            for r in frontmatter_rules(content) {
-                v.push(issue(path, r.code, r.params, Severity::Error));
-            }
-            // Q-17: the parser's warnings.
-            for r in leetcode::parse(content).warnings {
-                v.push(w(r.code, r.params));
-            }
-        }
-    }
-    v
-}
-
 /// W9 (D-122, D-130): the unbound / duplicate defaults fence of a note, as an error.
 fn defaults_issue(path: &str, content: &str, p: &mda_core::model::ParsedArtifact) -> Option<Issue> {
     let code = match DocumentParser::new().defaults_refusal(content, p)? {
@@ -190,10 +168,10 @@ fn defaults_issue(path: &str, content: &str, p: &mda_core::model::ParsedArtifact
 
 /// The findings for one file, in the order of spec §11.3: variable errors, then
 /// Variables-file warnings.
-fn issues_of(path: &str, bytes: &[u8]) -> Vec<Issue> {
+fn issues_of(lc: &LeetCodeService, path: &str, bytes: &[u8]) -> Vec<Issue> {
     let content = decode(bytes);
     if artifact_path(path).is_ok_and(|t| t.info().format == Format::LeetCode) {
-        return leetcode_issues(path, &content);
+        return lc.issues(path, &content);
     }
     let p = DocumentParser::new().parse(&content, path);
     let mut v = Vec::new();
@@ -285,6 +263,7 @@ impl OpRun for ValidateRequest {
 #[cfg(test)]
 mod tests {
     use super::issues_of;
+    use crate::services::leetcode::LeetCodeService;
 
     /// A file-level fence error is the artifact's once, not copied to every block (D-121).
     #[test]
@@ -296,10 +275,14 @@ mod tests {
         let note = format!(
             "---\nMDArtifact_Type: AIAgentsInstructions\n---\n# a\n\n{blocks}```yaml VKs\nVK-a: [\n```\n"
         );
-        let n = issues_of("AIAgentsInstructions/a.md", note.as_bytes())
-            .iter()
-            .filter(|i| i.code.starts_with("vks."))
-            .count();
+        let n = issues_of(
+            &LeetCodeService::new(),
+            "AIAgentsInstructions/a.md",
+            note.as_bytes(),
+        )
+        .iter()
+        .filter(|i| i.code.starts_with("vks."))
+        .count();
         assert_eq!(n, 1);
     }
 }

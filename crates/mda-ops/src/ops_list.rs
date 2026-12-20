@@ -4,7 +4,7 @@
 use crate::command::factory::{CommandFactory, entry};
 use crate::{
     artifact, artifact_rename, artifact_write, index, index_create, leetcode, leetcode_create,
-    leetcode_put, leetcode_write, naming, prefill, render, system, types, types_move, validate,
+    leetcode_outcome, leetcode_put, naming, prefill, render, system, types, types_move, validate,
     vars, varsets, vault, write_file,
 };
 
@@ -39,7 +39,7 @@ pub(crate) static FACTORY: CommandFactory = CommandFactory::new(&[
         "Create a LeetCode exercise from the canonical skeleton",
     ),
     entry::<leetcode::ReadRequest>("Parse one LeetCode exercise"),
-    entry::<leetcode_write::RecordOutcomeRequest>(
+    entry::<leetcode_outcome::RecordOutcomeRequest>(
         "Record a run outcome: status, solved meta, attempt",
     ),
     entry::<leetcode_put::WriteRequest>(

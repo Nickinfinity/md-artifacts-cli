@@ -982,7 +982,7 @@ canonical name when in doubt: `JavaScript`, `Python`, `Java`.
 read-patch-write per Submit, so a manual edit made between a run's start and its
 Submit is preserved everywhere except those three writer-owned spots.
 
-**Since protocol 2.6 the engine performs that write** (`leetcode.record_outcome`, `mda-ops/src/leetcode_write.rs`): the
+**Since protocol 2.6 the engine performs that write** (`leetcode.record_outcome`, `mda-ops/src/leetcode_outcome.rs`): the
 extension decides *what* to record and sends it; the engine patches the three spots under the content hash the client last
 read, re-parses the result and refuses (`leetcode.not_serializable{reason}`, nothing written) any write that would not read
 back as asked. Engine deviations from the TS writer (`deviates_from_ts`): the file's EOL kept, the meta replaced not

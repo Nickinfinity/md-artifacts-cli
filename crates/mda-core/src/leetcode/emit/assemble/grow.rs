@@ -304,7 +304,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::super::super::assemble;
-    use crate::leetcode::{LeetCodeExercise, layout, parse, write_guard};
+    use crate::leetcode::{LeetCodeExercise, LeetCodeRoundTripGuard, layout, parse};
 
     const MULTI: &str = "---
 MDArtifact_Type: LeetCode
@@ -403,7 +403,11 @@ test:
         for (edits, want) in table {
             let y = grown(edits);
             let out = assemble(&y, Some(&blocks)).unwrap_or_else(|e| panic!("{edits:?}: {e:?}"));
-            assert_eq!(write_guard(&y, &out), Ok(()), "{edits:?}\n{out}");
+            assert_eq!(
+                LeetCodeRoundTripGuard.check_write(&y, &out),
+                Ok(()),
+                "{edits:?}\n{out}"
+            );
             assert_eq!(counts(&out), want, "{edits:?}\n{out}");
         }
     }
@@ -416,6 +420,8 @@ test:
         let y: LeetCodeExercise = serde_json::from_value(v).unwrap();
         // the old `check=b` fences name nothing now: the guard catches the mismatch
         let r = assemble(&y, Some(&blocks));
-        assert!(r.map_or(true, |out| write_guard(&y, &out).is_err()));
+        assert!(r.map_or(true, |out| {
+            LeetCodeRoundTripGuard.check_write(&y, &out).is_err()
+        }));
     }
 }

@@ -201,7 +201,9 @@ fn run_leetcode(dir: &Path, c: &Case) -> Result<(), String> {
     let io = |e: std::io::Error| format!("{id}: {e}");
     let bytes = std::fs::read(dir.join(&c.input)).map_err(io)?;
     let src = mda_core::parse::decode(&bytes);
-    let exercise = guarded(&id, || mda_core::leetcode::parse(&src))?;
+    let exercise = guarded(&id, || {
+        mda_core::payload::LEETCODE_SECTIONS.read_exercise(&src)
+    })?;
     let got = serde_json::to_value(exercise).map_err(|e| format!("{id}: {e}"))?;
     // Hostile inputs: output bounded by a constant times the input (W4 Q-40).
     let out_len = serde_json::to_string(&got).map_or(0, |s| s.len());

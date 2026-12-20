@@ -29,13 +29,16 @@ mod skeleton;
 pub use frontmatter::{
     Discriminator, OrderViolation, discriminator, is_exercise, order_violation, summary,
 };
-pub use guard::{OutcomeExpect, outcome_guard, write_guard};
+pub use guard::{LeetCodeRoundTripGuard, OutcomeExpect};
 pub use layout::{LayoutRefusal, layout};
 pub use model::*;
 pub use patch::{insert_solved_meta, patch_status, prepend_attempt, validate_language};
 pub use rules::frontmatter_rules;
 pub use shared::{MAX_PARAM_CHARS, resolve_lang_id, truncate_param};
-pub use skeleton::{SkeletonInput, skeleton, validate_tag, validate_title};
+pub use skeleton::{SkeletonBuilder, SkeletonInput, validate_tag, validate_title};
+// T11.1 reads these from `properties/leetcode.rs`; unused until then.
+#[allow(unused_imports)]
+pub(crate) use kind::{parse_difficulty, parse_status};
 
 /// Parse an exercise file (TS `parseLeetCode`). Never fails: malformed input degrades to the spec
 /// default plus a warning (D-24). Takes decoded text; `\r\n` is normalised to `\n` here, once, so

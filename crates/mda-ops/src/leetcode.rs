@@ -1,12 +1,9 @@
 //! `leetcode.read`: parse one LeetCode exercise with its content hash, and on request its layout
 //! (W7 Q-72) — the carrier `leetcode.write` re-emits byte for byte.
 
-use mda_core::hash::ContentHash;
-use mda_core::leetcode::{Block, LayoutRefusal, LeetCodeExercise, is_exercise, layout, parse};
-use mda_core::parse::decode;
+use mda_core::leetcode::{Block, LeetCodeExercise};
 
-use crate::artifact::{leetcode_path, locate, read_at};
-use crate::{OpError, error};
+use crate::OpError;
 
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 
@@ -57,9 +54,7 @@ pub struct ReadResponse {
     pub layout: Option<Vec<Block>>,
 }
 
-/// `leetcode.read`: parse one exercise. The path rule runs before any I/O; the file is read once
-/// (bounded), hashed as bytes, then decoded (BOM) for the discriminator check and the parse, which
-/// normalises CRLF to LF (spec §10).
+/// `leetcode.read`: a shell over `LeetCodeService::read` (the body lives there, W11).
 ///
 /// # Examples
 ///
@@ -69,24 +64,5 @@ pub struct ReadResponse {
 /// assert_eq!(Fixture::new(None).with(|cx| leetcode::read(cx, req)).unwrap_err().code, "artifact.bad_path");
 /// ```
 pub fn read(cx: &ExecutionContext<'_>, req: ReadRequest) -> Result<ReadResponse, OpError> {
-    leetcode_path(&req.path)?;
-    let r = locate(cx, &req.path)?;
-    let bytes = read_at(cx, &r)?;
-    let hash = ContentHash::of(&bytes).as_str().to_owned();
-    let text = decode(&bytes);
-    if !is_exercise(&text) {
-        return Err(OpError::new(error::LEETCODE_NOT_EXERCISE).with("path", r.virt));
-    }
-    let layout = if req.layout {
-        Some(layout(&text).map_err(|LayoutRefusal::TooManyBlocks| {
-            OpError::new(error::OP_BAD_REQUEST).with("reason", "layout_too_large")
-        })?)
-    } else {
-        None
-    };
-    Ok(ReadResponse {
-        exercise: parse(&text),
-        hash,
-        layout,
-    })
+    cx.services.leetcode.read(cx, req)
 }

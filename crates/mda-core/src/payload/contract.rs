@@ -99,12 +99,12 @@ pub fn spans_match_read(f: &dyn PayloadFormat, content: &str) {
     }
 }
 
-/// `f` refuses to write `m` and to patch `content` (the Null Object format).
+/// `f` refuses to write `m` and to patch `content` (the LeetCode format refuses the generic model).
 ///
 /// # Examples
 ///
 /// ```no_run
-/// fn _f(m: &mda_core::model::ArtifactModel) { mda_core::payload::contract::refuses(&mda_core::payload::UNSUPPORTED, m, "") }
+/// fn _f(m: &mda_core::model::ArtifactModel) { mda_core::payload::contract::refuses(&mda_core::payload::LEETCODE_SECTIONS, m, "") }
 /// ```
 pub fn refuses(f: &dyn PayloadFormat, m: &ArtifactModel, content: &str) {
     assert!(f.write(m).is_err(), "write must refuse");
@@ -115,4 +115,32 @@ pub fn refuses(f: &dyn PayloadFormat, m: &ArtifactModel, content: &str) {
             && matches!(b, Err(PatchError::Unsupported(_))),
         "patch must refuse: {c:?} {b:?}"
     );
+}
+
+/// `read_exercise ∘ write_exercise` is a fixed point of the LeetCode format: the exercise written
+/// from `src`'s parse parses back equal (warnings and `unimplementedKinds` stripped, as
+/// `LeetCodeRoundTripGuard::check_write` does) and writes the same bytes again.
+///
+/// # Examples
+///
+/// ```no_run
+/// fn _f(src: &str) { mda_core::payload::contract::leetcode_fixed_point(src) }
+/// ```
+pub fn leetcode_fixed_point(src: &str) {
+    use super::LEETCODE_SECTIONS as F;
+    let strip = |mut e: crate::leetcode::LeetCodeExercise| {
+        e.warnings.clear();
+        e.unimplemented_kinds.clear();
+        e
+    };
+    let first = strip(F.read_exercise(src));
+    let out = F
+        .write_exercise(&first, None)
+        .unwrap_or_else(|e| panic!("contract: write_exercise refused: {e:?}"));
+    let second = strip(F.read_exercise(&out));
+    assert_eq!(first, second, "read(write(x)) differs from read(x)");
+    let again = F
+        .write_exercise(&second, None)
+        .unwrap_or_else(|e| panic!("contract: second write refused: {e:?}"));
+    assert_eq!(out, again, "write is not a fixed point");
 }

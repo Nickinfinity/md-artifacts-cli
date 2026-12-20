@@ -144,7 +144,7 @@ mod tests {
     fn every_kind_and_layout_has_its_payload_format() {
         use crate::model::PayloadKind::{Fence, Flags, Index};
         use crate::payload::{
-            MARKDOWN_TEMPLATE, PayloadFormat, UNSUPPORTED, VARIABLE_SETS, standard,
+            LEETCODE_SECTIONS, MARKDOWN_TEMPLATE, PayloadFormat, VARIABLE_SETS, standard,
         };
         // Compare the data pointers: a `dyn` fat pointer's vtable half is not stable.
         let same = |a: &dyn PayloadFormat, b: &dyn PayloadFormat| {
@@ -155,7 +155,7 @@ mod tests {
             for l in [Fence, Flags, Index] {
                 let want: &dyn PayloadFormat = match d.artifact_type {
                     ArtifactType::Variables => &VARIABLE_SETS,
-                    ArtifactType::LeetCode => &UNSUPPORTED,
+                    ArtifactType::LeetCode => &LEETCODE_SECTIONS,
                     ArtifactType::Template if l != Index => &MARKDOWN_TEMPLATE,
                     _ => standard(d, l),
                 };

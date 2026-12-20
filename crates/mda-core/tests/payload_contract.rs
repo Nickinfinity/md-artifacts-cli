@@ -6,8 +6,8 @@ use mda_core::document::DocumentMapper;
 use mda_core::document::DocumentParser;
 use mda_core::model::ArtifactModel;
 use mda_core::payload::{
-    FLAGGED, INDEX_LIST, MARKDOWN_TEMPLATE, MULTI_FENCE, PayloadFormat, SINGLE_FENCE, UNSUPPORTED,
-    VARIABLE_SETS, contract,
+    FLAGGED, INDEX_LIST, LEETCODE_SECTIONS, MARKDOWN_TEMPLATE, MULTI_FENCE, PayloadFormat,
+    SINGLE_FENCE, VARIABLE_SETS, contract,
 };
 
 fn model(note: &str) -> ArtifactModel {
@@ -75,7 +75,25 @@ fn variable_sets() {
 }
 
 #[test]
-fn unsupported_refuses() {
+fn leetcode_sections_refuses_generic_writes() {
     let m = model("---\nMDArtifact_Type: Snippet\n---\n# t\n\n```js\nx\n```\n");
-    contract::refuses(&UNSUPPORTED, &m, "```js\nx\n```\n");
+    contract::refuses(&LEETCODE_SECTIONS, &m, "```js\nx\n```\n");
+}
+
+#[test]
+fn leetcode_sections_fixed_point_over_the_fixture_exercises() {
+    let dir = format!(
+        "{}/../mda/tests/fixtures/vault_leetcode/LeetCode",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    for n in ["ex", "fn", "pkg", "rules", "stack", "write"] {
+        let src = std::fs::read_to_string(format!("{dir}/{n}.md")).unwrap();
+        contract::leetcode_fixed_point(&src);
+    }
+}
+
+#[test]
+fn leetcode_sections_generic_writer_refuses() {
+    let m = model("---\nMDArtifact_Type: Snippet\n---\n# t\n\n```js\nx\n```\n");
+    contract::refuses(&LEETCODE_SECTIONS, &m, "```js\nx\n```\n");
 }

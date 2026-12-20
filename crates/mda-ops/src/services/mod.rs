@@ -4,6 +4,7 @@
 
 pub mod artifact;
 pub mod delivery;
+pub mod leetcode;
 #[cfg(any(test, feature = "test-fakes"))]
 pub mod memory;
 pub mod prefill;
@@ -23,6 +24,7 @@ use crate::error::ErrorTranslator;
 use crate::events::EventPublisher;
 use crate::services::artifact::ArtifactService;
 use crate::services::delivery::DeliveryService;
+use crate::services::leetcode::LeetCodeService;
 use crate::services::variables::VariablesEditor;
 
 /// Makes the vault-side adapters for a root. Pattern: Abstract Factory.
@@ -127,6 +129,8 @@ pub struct Services {
     pub variables: VariablesEditor,
     /// The file-delivery use-case (W10).
     pub delivery: DeliveryService,
+    /// The LeetCode use-cases (W11).
+    pub leetcode: LeetCodeService,
 }
 
 impl Services {
@@ -146,6 +150,7 @@ impl Services {
             artifacts: ArtifactService::new(),
             variables: VariablesEditor::new(),
             delivery: DeliveryService::new(),
+            leetcode: LeetCodeService::new(),
         }
     }
 

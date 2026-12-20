@@ -4,8 +4,8 @@
 use std::collections::HashSet;
 
 use super::{
-    FLAGGED, FlaggedMarkdownPayload, IndexListPayload, MULTI_FENCE, MultiFencePayload,
-    PayloadWriter, SINGLE_FENCE, SingleFencePayload, UnsupportedPayload, VariableSetsPayload,
+    FLAGGED, FlaggedMarkdownPayload, IndexListPayload, LeetCodeSectionsPayload, MULTI_FENCE,
+    MultiFencePayload, PayloadWriter, SINGLE_FENCE, SingleFencePayload, VariableSetsPayload,
 };
 use crate::document::SerializeError;
 use crate::error::{FieldReason, Limit};
@@ -273,7 +273,7 @@ impl PayloadWriter for IndexListPayload {
     }
 }
 
-impl PayloadWriter for UnsupportedPayload {
+impl PayloadWriter for LeetCodeSectionsPayload {
     fn write(&self, m: &ArtifactModel) -> Result<String, SerializeError> {
         Err(SerializeError::Unsupported(m.artifact_type))
     }

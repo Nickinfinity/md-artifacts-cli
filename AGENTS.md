@@ -3,6 +3,14 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-20): W11 seam of plan `refactoring-reformat` (MAC-43) — behaviour-neutral**: the LeetCode exercise behind
+> classes: `LeetCodeSectionsPayload` (`payload/leetcode_sections.rs`, Adapter over `leetcode/` parse / emit / patch; the LeetCode kind's
+> payload, `UnsupportedPayload` deleted), `LeetCodeProperties::head` → `LeetCodeHead` (the frontmatter scalars; the `fm.rs` config
+> accumulator stays), `LeetCodeRoundTripGuard` + `SkeletonBuilder` (free `write_guard` / `outcome_guard` / `skeleton` gone), edits
+> `RecordOutcome` / `ReplaceExercise` (`edit/leetcode.rs`), `Edited::Unchanged` (no write, no event), `EditError::LeetCode` →
+> `leetcode.not_serializable` (`error.rs` `leetcode_refused`), `RewritePolicy` (`services/artifact/policy.rs`: pre-refusals + title check
+> per kind) in `ArtifactRewriter`, `LeetCodeService` (`Services.leetcode`; the four `leetcode.*` ops, tree summaries and validate rules
+> are shells over it; `record_outcome` and `write` replace through the rewriter); `leetcode_write.rs` → `leetcode_outcome.rs`; protocol 3.0 (unreleased).
 > **Status (2026-12-11): W10 format of plan `refactoring-reformat` (MAC-42) — breaking**: `paths` gone (model, key, limit);
 > `MDArtifact_SugDir` only on Template / AIAgentsInstructions (D-135): candidates = entries (tokens rendered with the request's
 > `values`) then the mirrored folder / anchor, one folder rule for entries and `destDir` (`DestinationResolver::folder`:
@@ -330,19 +338,19 @@ md-artifacts-cli/
 │   │       ├── language.rs    # language alias / fence / extension tables
 │   │       ├── parse/         # shared text helpers only (W7): text.rs · tokens.rs (`TOKEN_PATTERN`) · fm_lines.rs (frontmatter block lines, `strip`, `body_range`, `key_of`)
 │   │       ├── document/      # THE document pipeline (W7): Document, mapper.rs (DocumentMapper), parser/ (DocumentParser, ScanState), head.rs (title / description: the H1 rules, W7 format), writer.rs (DocumentWriter, `single_line`), guard.rs (RoundTripGuard), patcher.rs (Patcher), visitor.rs (DocumentVisitor), error.rs (SerializeError)
-│   │       ├── payload/       # THE payload formats (W7): role traits + PayloadFormat, one unit struct per format (markdown_template.rs: Markdown Templates written with flags), read/ (fence.rs: THE fence rule, sections, flags scanner), write.rs, patch.rs, contract.rs (suite, `test-fakes`)
+│   │       ├── payload/       # THE payload formats (W7): role traits + PayloadFormat, one unit struct per format (markdown_template.rs: Markdown Templates written with flags), read/ (fence.rs: THE fence rule, sections, flags scanner), write.rs, patch.rs, contract.rs (suite, `test-fakes`) ; leetcode_sections.rs (W11: LeetCodeSectionsPayload, the exercise Adapter: read_exercise / write_exercise / record; generic roles refuse)
 │   │       │   └── text.rs    # JS string semantics (trim, line split) + decode
 │   │       ├── vks/           # {mod, control, yaml, value, emit, visit}.rs — the vks codec (YAML only, read and emit; W7e); visit.rs VarValueVisitor (W7)
 │   │       ├── render/        # token substitution + the directive engine (paths, each/end, join, limits); interp/ (W9: DirectiveNode nodes over RenderContext, build.rs), join/ (W9: JoinStrategy, one struct per technique, scanner.rs JoinRefusalScanner), safety.rs (TerminalSafety)
 │   │       ├── names/         # THE name catalogue: types.rs (type / folder names), keys.rs (frontmatter disk keys), mod.rs (prefixes, `prop_key`) (W1; split W6)
 │   │       ├── properties/    # THE frontmatter keys (W6): PropertyKey (disk, wire, shape, read/write binding), PropertySchema, SharedProperties, CompositeSchema, per-kind schemas, UnionProperties (seam-only)
 │   │       ├── naming.rs      # NameError, NameField, default stem (§14.1); naming/{slug,reserved}.rs; naming/rules/ (W8: NameRule structs, NameChain statics STEM_RULES / SEGMENT_RULES / OUTPUT_RULES); naming/stem.rs (StemTitle); naming/policy.rs (OutputNamePolicy: TemplateNaming, AgentTargetNaming, `output_name`)
-│   │       ├── edit/          # THE edits (W8): DocumentEdit (mode + apply → Edited), EditContext, EditError; artifact.rs (UpdateDocument, PatchField, SetTags), vars.rs (the 8 Variables edits), title.rs (RepairTitle), blocks.rs (AddBlock, DeleteBlock); heal.rs (HealLinks, W10)
+│   │       ├── edit/          # THE edits (W8): DocumentEdit (mode + apply → Edited), EditContext, EditError; artifact.rs (UpdateDocument, PatchField, SetTags), vars.rs (the 8 Variables edits), title.rs (RepairTitle), blocks.rs (AddBlock, DeleteBlock); heal.rs (HealLinks, W10) ; leetcode.rs (W11: RecordOutcome, ReplaceExercise)
 │   │       ├── delivery/      # THE delivery (W10): Delivery Strategy (whole_file.rs, fragment.rs, none.rs), plan.rs (DeliveryPlan, DeliveryRequest, DeliveryPlanBuilder), destinations.rs (WorkspaceAnchor, DestinationResolver: candidates, destDir rule)
 │   │       ├── index/         # indexes (W10): wiki_link.rs (WikiLink, LinkForm, Member, MemberScan, RelPathError, LinkPlan), link_resolver.rs (LinkResolver: scan, members (the callout), plan_members, safe_rel_path, plan, rewrite), deliverable.rs (Deliverable, WholeFileArtifact), artifact_index.rs (ArtifactIndex, OutputConflict), factory.rs (DeliverableFactory), builder.rs (IndexBuilder), healer.rs (LinkHealer, Heal)
 │   │       ├── varset/        # shapes, sub-sets, search text; score.rs: profiles, scores, changes (W5b); scorer.rs SetScorer, applier.rs SetApplier (W9)
 │   │       ├── variables.rs   # Variables-file edits: sub-sets, vars, name rule, shapes (W5)
-│   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7)
+│   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7) ; guard.rs LeetCodeRoundTripGuard, skeleton.rs SkeletonBuilder (W11)
 │   │       ├── hash.rs        # ContentHash (SHA-256 hex; W4a)
 │   │       ├── ports/         # storage ports (W4a): mod.rs traits · error.rs StoreError · types.rs · budget.rs WalkBudget · rel.rs normal_only · memory/ fakes · contract/ suites (feature `test-fakes`)
 │   │       └── error.rs       # vks.* code constants + VarsError
@@ -361,7 +369,7 @@ md-artifacts-cli/
 │   │       ├── system.rs · system/catalog.rs  # system.version / system.ops · TypeCatalog (the `initialize.types` rows from KindRegistry; W5)
 │   │       ├── testing.rs     # `Fixture`: a Session + Services by constructor, for tests and doctests (W4c)
 │   │       ├── session/       # Session (State), VaultResolver (FlagStep, DefaultStep), VaultInspector (W4b)
-│   │       ├── services/      # Services (artifacts, events, factories), StoreFactory, FileSinkFactory (Fs + memory impls) (W4b); artifact/ (W8: ArtifactService Facade over ArtifactReaderService, ArtifactCreator, ArtifactRewriter (Template Method), ArtifactRenamer (`rename_with`), ArtifactDeleter; title.rs TitleCheck; collision.rs CaseCollisionRule); type_move/ (MovePlan, TypeMoveCommand); prefill.rs (W9: PrefillInput per source), tree.rs (TreeLister, TreeEntrySummarizer), variables.rs (VariablesEditor Facade); delivery.rs (W10: DeliveryService Facade)
+│   │       ├── services/      # Services (artifacts, events, factories), StoreFactory, FileSinkFactory (Fs + memory impls) (W4b); artifact/ (W8: ArtifactService Facade over ArtifactReaderService, ArtifactCreator, ArtifactRewriter (Template Method), ArtifactRenamer (`rename_with`), ArtifactDeleter; title.rs TitleCheck; collision.rs CaseCollisionRule); type_move/ (MovePlan, TypeMoveCommand); prefill.rs (W9: PrefillInput per source), tree.rs (TreeLister, TreeEntrySummarizer), variables.rs (VariablesEditor Facade); delivery.rs (W10: DeliveryService Facade) ; leetcode/ (W11: LeetCodeService Facade, write.rs: create-or-replace, record_outcome); artifact/policy.rs (W11: RewritePolicy per kind, GENERIC_REWRITE / LEETCODE_REWRITE)
 │   │       ├── events/        # DomainEvent, EventPublisher (`standard()`), EventSubscriber, EventOutcome; link_rewriter.rs (LinkRewriter); links/ (index-link scan and rewrite) (W8)
 │   │       ├── steps.rs       # ReversibleStep, StepRunner (compensation; W8)
 │   │       ├── ops_list.rs    # THE registration list: a `static FACTORY: CommandFactory`, one `entry::<XRequest>(summary)` per op (W2)
@@ -516,7 +524,8 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Case collisions (NFC + lower-case fold) | `mda-ops/src/services/artifact/collision.rs` (`CaseCollisionRule`) |
 | Output file names per kind | `mda-core/src/naming/policy.rs` (`OutputNamePolicy` via `ArtifactKind::output_name`) |
 | Edits to a document (one per change) | `mda-core/src/edit/` (`DocumentEdit`) |
-| read → hash → refuse → edit → serialize → guard → replace | `mda-ops/src/services/artifact/rewriter.rs` (`ArtifactRewriter`) |
+| read → hash → refuse → edit → serialize → guard → replace | `mda-ops/src/services/artifact/rewriter.rs` (`ArtifactRewriter`; per-kind pre-refusals and title check: `policy.rs` `RewritePolicy`) |
+| LeetCode exercise read / emit / patch entry points · re-parse guards · skeleton · the four `leetcode.*` ops | `mda-core/src/payload/leetcode_sections.rs` (`LeetCodeSectionsPayload`) · `leetcode/guard.rs` (`LeetCodeRoundTripGuard`) · `leetcode/skeleton.rs` (`SkeletonBuilder`) · `mda-ops/src/services/leetcode/` (`LeetCodeService`) |
 | Index-link updates on rename | `mda-ops/src/events/` (`LinkRewriter`, subscriber of `ArtifactRenamed`) |
 | Compensation (undo in reverse) | `mda-ops/src/steps.rs` (`StepRunner`) |
 | Vault-authored relative paths (index links, `paths:`) | `mda-core/src/index/link_resolver.rs` — `LinkResolver::safe_rel_path` |

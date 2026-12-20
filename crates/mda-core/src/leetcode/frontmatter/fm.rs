@@ -6,12 +6,14 @@ use crate::leetcode::fm_blocks::{
     parse_functions_block, parse_params_block, parse_practice_block, parse_tags_block,
     parse_test_block,
 };
-use crate::leetcode::kind::{parse_difficulty, parse_status, resolve_leetcode_type};
+use crate::leetcode::kind::resolve_leetcode_type;
 use crate::leetcode::{
     LeetCodeDifficulty, LeetCodeStatus, LeetcodeType, OrderedMap, ParamDef, PracticeConfig,
     TestConfig,
 };
+use crate::names;
 use crate::parse::text::{js_lines, js_trim};
+use crate::properties::LeetCodeProperties;
 use crate::render::Warning;
 
 /// Parsed frontmatter fields; optionals are `None` when undeclared (TS `FM`).
@@ -58,15 +60,11 @@ impl Default for Fm {
     }
 }
 
-/// TS `applyScalar`: invalid `difficulty`/`status` keep the default.
+/// TS `applyScalar` for the keys `head` does not read.
 fn apply_scalar(fm: &mut Fm, key: &str, val: &str) {
     match key {
-        "title" => fm.title = Some(val.to_owned()),
         "function" => fm.function_name = Some(val.to_owned()),
-        "algorithm" => fm.algorithm = Some(val.to_owned()),
         "returns" => fm.returns = Some(val.to_owned()),
-        "difficulty" => fm.difficulty = parse_difficulty(val).unwrap_or(fm.difficulty),
-        "status" => fm.status = parse_status(val).unwrap_or(fm.status),
         _ => {}
     }
 }
@@ -77,6 +75,7 @@ pub(crate) fn parse_frontmatter(raw: &str) -> Fm {
     let mut fm = Fm::default();
     let lines: Vec<&str> = js_lines(raw).collect();
     let mut raw_test_type: Option<String> = None;
+    let mut pairs: Vec<(&str, &str)> = vec![];
     let mut i = 0;
     while let Some(line) = lines.get(i) {
         let Some((key, val)) = kv_line(line).map(|(k, v)| (k, js_trim(v))) else {
@@ -105,21 +104,24 @@ pub(crate) fn parse_frontmatter(raw: &str) -> Fm {
                 raw_test_type = b.raw_type;
                 next
             }
-            "tags" => {
+            names::KEY_TAGS => {
                 let (v, next) = parse_tags_block(&lines, i, val);
                 fm.tags = Some(v);
                 next
             }
-            "leetcodeType" => {
-                fm.declared_type = Some(val.to_owned());
-                i + 1
-            }
             _ => {
+                pairs.push((key, val));
                 apply_scalar(&mut fm, key, val);
                 i + 1
             }
         };
     }
+    let head = LeetCodeProperties.head(&pairs);
+    fm.title = head.title;
+    fm.difficulty = head.difficulty;
+    fm.status = head.status;
+    fm.algorithm = head.algorithm;
+    fm.declared_type = head.declared_type;
     let (t, warning) = resolve_leetcode_type(fm.declared_type.as_deref(), raw_test_type.as_deref());
     fm.leetcode_type = t;
     fm.type_warning = warning;

@@ -18,7 +18,7 @@ pub use agents::AIAgentsInsProperties;
 pub use command::CommandProperties;
 pub use composite::CompositeSchema;
 pub use key::{PropValue, PropertyKey, ValueShape};
-pub use leetcode::LeetCodeProperties;
+pub use leetcode::{LeetCodeHead, LeetCodeProperties};
 pub use none::NoOwnProperties;
 pub use shared::SharedProperties;
 pub use template::TemplateProperties;

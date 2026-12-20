@@ -6,13 +6,13 @@
 pub mod contract;
 pub mod flagged;
 pub mod index_list;
+pub mod leetcode_sections;
 pub mod markdown_template;
 pub mod multi_fence;
 pub mod patch;
 pub mod read;
 pub mod scope;
 pub mod single_fence;
-pub mod unsupported;
 pub mod variable_sets;
 pub mod write;
 
@@ -38,10 +38,10 @@ pub(crate) const PAYLOAD_LANG: &str = "markdown";
 
 pub use flagged::{FLAGGED, FlaggedMarkdownPayload};
 pub use index_list::{INDEX_LIST, IndexListPayload};
+pub use leetcode_sections::{LEETCODE_SECTIONS, LeetCodeSectionsPayload};
 pub use markdown_template::{MARKDOWN_TEMPLATE, MarkdownTemplatePayload};
 pub use multi_fence::{MULTI_FENCE, MultiFencePayload};
 pub use single_fence::{SINGLE_FENCE, SingleFencePayload};
-pub use unsupported::{UNSUPPORTED, UnsupportedPayload};
 pub use variable_sets::{VARIABLE_SETS, VariableSetsPayload};
 
 /// What a payload reader found in a note's body. Pattern: DTO (today's private parse `Payload`).

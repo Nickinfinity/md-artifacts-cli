@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::error::NotSerializableReason as Why;
 use crate::leetcode::{LayoutField, LeetCodeExercise};
 
-/// The keys frontmatter carries (`skeleton()`'s form); one change re-emits the whole block run.
+/// The keys frontmatter carries (`SkeletonBuilder`'s form); one change re-emits the whole block run.
 pub(super) const FM_KEYS: &[&str] = crate::leetcode::config::CANONICAL_ORDER;
 
 /// The old and new model as JSON values.

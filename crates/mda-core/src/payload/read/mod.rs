@@ -7,8 +7,8 @@ pub mod flags;
 pub mod sections;
 
 use super::{
-    FlaggedMarkdownPayload, IndexListPayload, MultiFencePayload, PayloadParts, PayloadReader,
-    SingleFencePayload, UnsupportedPayload, VariableSetsPayload,
+    FlaggedMarkdownPayload, IndexListPayload, LeetCodeSectionsPayload, MultiFencePayload,
+    PayloadParts, PayloadReader, SingleFencePayload, VariableSetsPayload,
 };
 use crate::error::VarsError;
 use crate::model::{Layout, ParsedBlock, ParsedVar, PayloadKind};
@@ -230,7 +230,7 @@ impl PayloadReader for IndexListPayload {
     }
 }
 
-impl PayloadReader for UnsupportedPayload {
+impl PayloadReader for LeetCodeSectionsPayload {
     fn read(&self, content: &str, layout: PayloadKind, scope: &dyn VarScope) -> PayloadParts {
         by_layout(content, layout, scope)
     }

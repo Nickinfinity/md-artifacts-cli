@@ -17,13 +17,13 @@ fn leetcode_create() {
 
 #[test]
 fn leetcode_record_outcome() {
-    type R = mda_ops::leetcode_write::RecordOutcomeRequest;
+    type R = mda_ops::leetcode_outcome::RecordOutcomeRequest;
     assert_eq!(<R as OpMeta>::NAME, "leetcode.record_outcome");
     assert_eq!(<R as OpMeta>::CLASS, OpClass::VaultWrite);
 }
 
 #[test]
-fn leetcode_write() {
+fn leetcode_outcome() {
     type R = mda_ops::leetcode_put::WriteRequest;
     assert_eq!(<R as OpMeta>::NAME, "leetcode.write");
     assert_eq!(<R as OpMeta>::CLASS, OpClass::VaultWrite);
