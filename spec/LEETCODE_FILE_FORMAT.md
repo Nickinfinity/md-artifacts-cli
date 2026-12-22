@@ -799,6 +799,8 @@ layout at all). Unchanged layout blocks are re-emitted byte for byte instead (§
   `functions`, `params`, `returns`), `test` (scalars and `checks`) with `practice`, then `libs` /
   `packages` / `program`. A key is written only when its value differs from the default (the model has
   no "declared" bit). A key newly non-default whose group fence exists goes at the end of that fence;
+  a group with no fence goes into the first fence holding no key (the §3.8 skeleton's empty fence), once,
+  and any other such group opens a new fence after the last one; an empty fence that receives nothing is kept as it is;
   a key back to its default loses its lines; a fence left with no keys is dropped.
 - **Test cases:** a YAML case fence (`input` as a block map, values in flow style); a ```` ```json ```` fence
   instead when a key is `__proto__`, `constructor` or `prototype` (the YAML reader drops those keys), and

@@ -3,6 +3,9 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-22): W13 of plan `refactoring-reformat` (MAC-45) — CLI recreation trials**: 19 real notes (every type, an index, LeetCode)
+> rebuilt through `mda` CLI subcommands only in an empty vault, judged by a local oracle (bytes, else equal read / render / naming); fixes:
+> `leetcode write` over a `leetcode new` skeleton fills the skeleton's empty config fence instead of leaving it (`emit/assemble/cfg.rs`, LEETCODE §3.9).
 > **Status (2026-12-21): engine `0.17.0` — plan `refactoring-reformat` complete (W1–W12, MAC-33…MAC-44)**: the release is engine
 > **0.17.0** with protocol **3.0** (user ruling: not 1.0.0; D-8 amended, D-182); PR `feature/refactoring-reformat` → `develop`, tag
 > `v0.17.0` after the merge; the extension cutovers (D-6) follow in their repos.
