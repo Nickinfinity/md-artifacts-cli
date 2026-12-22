@@ -21,7 +21,7 @@ use crate::services::artifact::CaseCollisionRule;
 use crate::write_file::WriteFileResponse;
 use crate::{OpError, error};
 
-/// `index.create` params: the whole-file type, the vault-relative folder (under the type's dir) and the
+/// `index.create` params: the whole-file type, the vault-relative folder (starting with the type's dir) and the
 /// workspace-style paths each sibling stands for.
 ///
 /// Pattern: DTO (request).

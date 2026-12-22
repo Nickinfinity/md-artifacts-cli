@@ -130,3 +130,12 @@ fn plan_values_render_the_sugdir_tokens() {
     assert_eq!(o.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&o.stdout).contains(r#""code":"op.bad_request""#));
 }
+
+#[test]
+fn create_dir_help_names_the_type_folder() {
+    // `index.create` takes `dir` vault-relative, type folder included (`Templates/gen`).
+    let out = run(&["index", "create", "--help"], b"");
+    let help = String::from_utf8(out.stdout).unwrap();
+    assert!(help.contains("including the type folder"), "{help}");
+    assert!(!help.contains("under the type directory"), "{help}");
+}

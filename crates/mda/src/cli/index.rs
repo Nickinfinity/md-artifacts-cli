@@ -51,7 +51,7 @@ pub enum IndexCmd {
         /// The whole-file type, exact spelling (`Template`, `AIAgentsInstructions`).
         #[arg(long = "type")]
         artifact_type: String,
-        /// The vault folder to create in, under the type directory.
+        /// The vault folder to create in, vault-relative and including the type folder (`Templates/gen`).
         #[arg(long)]
         dir: String,
         /// The paths the siblings stand for (e.g. `src/Button.tsx`).
