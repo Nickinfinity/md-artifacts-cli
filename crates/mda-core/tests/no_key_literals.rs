@@ -12,7 +12,7 @@
 const FILES: [&str; 13] = [
     "src/registry.rs",
     "src/leetcode/config/mod.rs",
-    "src/leetcode/guard.rs",
+    "src/leetcode/guard/mod.rs",
     "src/leetcode/skeleton.rs",
     "src/document/mapper.rs",
     "src/document/writer.rs",

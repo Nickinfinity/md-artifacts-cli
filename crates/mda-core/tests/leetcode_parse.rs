@@ -9,7 +9,7 @@ fn codes(src: &str) -> Vec<&'static str> {
 
 #[test]
 fn clean_function_has_empty_warnings_and_no_project_fields() {
-    let e = parse("---\ntitle: T\n---\n");
+    let e = parse("---\n---\n# T\n");
     assert!(e.warnings.is_empty() && e.unimplemented_kinds.is_empty());
     assert!(e.files.is_none() && e.checks.is_none() && e.libs.is_none() && e.packages.is_none());
 }
@@ -20,7 +20,7 @@ fn project_parse_runs_only_for_multi_file_types() {
     let body = "\n```yaml leetcode\npackges: x\n```\n";
     let f = format!("---\nMDArtifact_Type: LeetCode\n---\n{body}");
     assert!(codes(&f).is_empty());
-    let p = format!("---\nMDArtifact_Type: LeetCode\nleetcodeType: package\n---\n{body}");
+    let p = format!("---\nMDArtifact_Type: LeetCode\nLeetCode_Type: package\n---\n{body}");
     assert_eq!(codes(&p), ["leetcode.config.unknown_key"]);
     let e = parse(&p);
     assert_eq!(e.leetcode_type, LeetcodeType::Package);
@@ -30,7 +30,7 @@ fn project_parse_runs_only_for_multi_file_types() {
 
 #[test]
 fn warning_slots_are_extractor_program_type() {
-    let src = "---\nparams: x\nleetcodeType: bogus\n---\n\n```yaml leetcode\nprogram:\n  entry: a\n```\n```yaml leetcode\nreturns: int\n```\n```yaml leetcode\nreturns: str\n```\n```yaml leetcode\n";
+    let src = "---\nparams: x\nLeetCode_Type: bogus\n---\n\n```yaml leetcode\nprogram:\n  entry: a\n```\n```yaml leetcode\nreturns: int\n```\n```yaml leetcode\nreturns: str\n```\n```yaml leetcode\n";
     assert_eq!(
         codes(src),
         [
@@ -45,7 +45,7 @@ fn warning_slots_are_extractor_program_type() {
 #[test]
 fn hostile_input_returns_bounded_output_and_short_params() {
     let src = format!(
-        "---\nleetcodeType: {}\n---\n{}",
+        "---\nLeetCode_Type: {}\n---\n{}",
         "x".repeat(50_000),
         "```yaml leetcode\n".repeat(20_000)
     );

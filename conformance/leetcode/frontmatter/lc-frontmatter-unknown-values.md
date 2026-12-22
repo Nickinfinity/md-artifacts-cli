@@ -1,10 +1,9 @@
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: function
-title: Case
-difficulty: extreme
-status: done
+LeetCode_Type: function
+LeetCode_Difficulty: extreme
+LeetCode_Status: done
 tags: [leetcode]
 ---
-
+# Case
 Prose.

@@ -3,10 +3,11 @@
 use crate::leetcode::{LeetCodeDifficulty, LeetCodeStatus};
 use crate::names;
 use crate::properties::key::set_text;
-use crate::properties::shared::{TAGS, TYPE};
+use crate::properties::shared::{SUG_DIR, TAGS, TYPE};
 use crate::properties::{PropValue, PropertyKey, PropertySchema, ValueShape};
 
-/// The `title` key (wire `title`). Pattern: Value Object.
+/// The exercise title's wire name; on disk it is the H1, so it is not one of [`LeetCodeProperties::KEYS`].
+/// Pattern: Value Object.
 ///
 /// # Examples
 ///
@@ -21,7 +22,8 @@ pub static TITLE: PropertyKey = PropertyKey {
     write: |m| PropValue::Text(&m.title),
 };
 
-/// The `description` key (wire `description`). Pattern: Value Object.
+/// The statement's wire name (`description`); on disk it is the body under the H1, not a key.
+/// Pattern: Value Object.
 ///
 /// # Examples
 ///
@@ -36,7 +38,7 @@ pub static DESCRIPTION: PropertyKey = PropertyKey {
     write: |m| PropValue::Text(&m.description),
 };
 
-/// The `leetcodeType` key: not on the model until W11, so `read` ignores it and `write` is `Absent`.
+/// The `leetcodeType` key: not on the generic model, so `read` ignores it and `write` is `Absent`.
 /// Pattern: Value Object.
 ///
 /// # Examples
@@ -52,7 +54,7 @@ pub static LEETCODE_TYPE: PropertyKey = PropertyKey {
     write: |_| PropValue::Absent,
 };
 
-/// The `difficulty` key: not on the model until W11, so `read` ignores it and `write` is `Absent`.
+/// The `difficulty` key: not on the generic model, so `read` ignores it and `write` is `Absent`.
 /// Pattern: Value Object.
 ///
 /// # Examples
@@ -68,7 +70,7 @@ pub static DIFFICULTY: PropertyKey = PropertyKey {
     write: |_| PropValue::Absent,
 };
 
-/// The `status` key: not on the model until W11, so `read` ignores it and `write` is `Absent`.
+/// The `status` key: not on the generic model, so `read` ignores it and `write` is `Absent`.
 /// Pattern: Value Object.
 ///
 /// # Examples
@@ -84,7 +86,7 @@ pub static STATUS: PropertyKey = PropertyKey {
     write: |_| PropValue::Absent,
 };
 
-/// The `algorithm` key: not on the model until W11, so `read` ignores it and `write` is `Absent`.
+/// The `algorithm` key: not on the generic model, so `read` ignores it and `write` is `Absent`.
 /// Pattern: Value Object.
 ///
 /// # Examples
@@ -110,18 +112,17 @@ pub static ALGORITHM: PropertyKey = PropertyKey {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LeetCodeProperties;
 
-/// The head scalars of an exercise (title, declared type, difficulty, status, algorithm), as the
-/// frontmatter and config fences declare them (W11, D-152). Pattern: Value Object.
+/// The head scalars of an exercise (declared type, difficulty, status, algorithm), as the
+/// frontmatter and config fences declare them (W11, D-152); the title is the H1. Pattern: Value Object.
 ///
 /// # Examples
 ///
 /// ```
 /// let h = mda_core::properties::LeetCodeHead::default();
-/// assert!(h.title.is_none());
+/// assert!(h.algorithm.is_none());
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeetCodeHead {
-    pub title: Option<String>,
     /// The `leetcodeType:` scalar as written (last wins), known or not.
     pub declared_type: Option<String>,
     pub difficulty: LeetCodeDifficulty,
@@ -133,7 +134,6 @@ impl Default for LeetCodeHead {
     // Same values as `Fm::default`.
     fn default() -> Self {
         Self {
-            title: None,
             declared_type: None,
             difficulty: LeetCodeDifficulty::Easy,
             status: LeetCodeStatus::Unsolved,
@@ -154,7 +154,6 @@ impl LeetCodeProperties {
         let mut h = LeetCodeHead::default();
         for &(key, val) in pairs {
             match key {
-                names::KEY_TITLE => h.title = Some(val.to_owned()),
                 names::KEY_ALGORITHM => h.algorithm = Some(val.to_owned()),
                 names::KEY_LEETCODE_TYPE => h.declared_type = Some(val.to_owned()),
                 // an invalid value keeps the earlier one (TS `applyScalar`)
@@ -180,10 +179,10 @@ impl LeetCodeProperties {
     pub const KEYS: [&'static PropertyKey; 7] = [
         &TYPE,
         &LEETCODE_TYPE,
-        &TITLE,
         &DIFFICULTY,
         &STATUS,
         &ALGORITHM,
+        &SUG_DIR,
         &TAGS,
     ];
 }
@@ -209,18 +208,15 @@ mod tests {
     #[test]
     fn last_wins_and_invalid_later_value_keeps_earlier() {
         let h = head(&[
-            ("title", "A"),
-            ("title", "B"),
-            ("difficulty", "hard"),
-            ("difficulty", "bogus"),
-            ("status", "solved"),
-            ("status", "nope"),
-            ("leetcodeType", "package"),
-            ("leetcodeType", "stack"),
-            ("algorithm", "dp"),
+            (names::KEY_DIFFICULTY, "hard"),
+            (names::KEY_DIFFICULTY, "bogus"),
+            (names::KEY_STATUS, "solved"),
+            (names::KEY_STATUS, "nope"),
+            (names::KEY_LEETCODE_TYPE, "package"),
+            (names::KEY_LEETCODE_TYPE, "stack"),
+            (names::KEY_ALGORITHM, "dp"),
             ("function", "f"),
         ]);
-        assert_eq!(h.title.as_deref(), Some("B"));
         assert_eq!(h.difficulty, LeetCodeDifficulty::Hard);
         assert_eq!(h.status, LeetCodeStatus::Solved);
         assert_eq!(h.declared_type.as_deref(), Some("stack"));

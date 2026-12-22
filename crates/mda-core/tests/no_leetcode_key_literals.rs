@@ -5,16 +5,22 @@
 //! doctests go with them) and the trailing `#[cfg(test)] mod tests {` / `mod order_tests {` block cut (fixture YAML
 //! lives there). A key matches as a whole quoted string, or as a `"key:` / `\nkey:` YAML prefix.
 
-const FILES: [&str; 6] = [
+const FILES: [&str; 7] = [
     "src/leetcode/config/mod.rs",
-    "src/leetcode/guard.rs",
+    "src/leetcode/guard/mod.rs",
+    "src/leetcode/guard/outcome.rs",
     "src/leetcode/skeleton.rs",
     "src/leetcode/frontmatter/fm.rs",
     "src/leetcode/layout/keys.rs",
     "src/leetcode/emit/assemble/mod.rs",
 ];
 
-const KEYS: [&str; 8] = [
+const KEYS: [&str; 13] = [
+    "LeetCode_Type",
+    "LeetCode_Difficulty",
+    "LeetCode_Status",
+    "LeetCode_Algorithm",
+    "MDArtifact_SugDir",
     "leetcodeType",
     "title",
     "difficulty",

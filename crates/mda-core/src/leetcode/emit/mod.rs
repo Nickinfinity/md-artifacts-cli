@@ -13,7 +13,7 @@ pub(crate) mod testkit;
 mod yaml;
 
 pub use cases::case_fence;
-pub use doc::{description, example, frontmatter, setup, solution};
+pub use doc::{description, example, frontmatter, rules, setup, solution, title};
 pub use fence::config_fence;
 pub use project::{file_fence, libs_group, packages_group, program_group, test_group};
 pub use quote::{attr_quoted, case_quoted, pair_quoted};

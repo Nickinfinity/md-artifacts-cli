@@ -1,11 +1,10 @@
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: function
-title: Case
-difficulty: easy
-status: unsolved
+LeetCode_Type: function
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
 titel: Typo
 tags: [leetcode]
 ---
-
+# Case
 Prose.

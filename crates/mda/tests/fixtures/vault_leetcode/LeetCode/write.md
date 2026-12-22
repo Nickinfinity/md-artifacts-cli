@@ -1,12 +1,11 @@
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: function
-title: Valid Anagram
-difficulty: easy
-status: attempted
+LeetCode_Type: function
+LeetCode_Difficulty: easy
+LeetCode_Status: attempted
 tags: [leetcode, strings]
 ---
-
+# write
 Return whether two strings are anagrams of each other.
 
 ```yaml leetcode
@@ -26,25 +25,25 @@ returns: bool
 ]
 ```
 
-# Setup
+## Setup
 
-## Python
+### Python
 ```python
 def isAnagram(s, t):
     pass
 ```
 
-# Solutions
+## Solutions
 
-## Python
+### Python
 ```python
 def isAnagram(s, t):
     return sorted(s) == sorted(t)
 ```
 
-# Attempts
+## Attempts
 
-## Python
+### Python
 <!-- attempt: { "at": "2026-11-01T09:00:00Z", "duration": "4m10s", "passed": false } -->
 ```python
 def isAnagram(s, t):

@@ -35,7 +35,11 @@ fn mda(v: &Path, cfg: &Path, args: &[&str], stdin: &[u8]) -> std::process::Outpu
 
 /// The `exercise` of `write.md` as `{exercise}` JSON, read through the binary.
 fn exercise_json(v: &Path, cfg: &Path) -> serde_json::Value {
-    std::fs::write(v.join("LeetCode/src.md"), WRITE).unwrap();
+    std::fs::write(
+        v.join("LeetCode/src.md"),
+        WRITE.replacen("# write\n", "# src\n", 1),
+    )
+    .unwrap();
     let out = mda(v, cfg, &["read", "LeetCode/src.md", "--layout"], b"");
     let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     std::fs::remove_file(v.join("LeetCode/src.md")).unwrap();
@@ -56,7 +60,8 @@ fn no_temps(root: &Path) {
 #[test]
 fn read_then_write_is_byte_identical() {
     let (v, cfg) = vault("rt");
-    let body = exercise_json(&v, &cfg);
+    let mut body = exercise_json(&v, &cfg);
+    body["exercise"]["title"] = "copy".into();
     let out = mda(
         &v,
         &cfg,
@@ -67,7 +72,7 @@ fn read_then_write_is_byte_identical() {
     // no layout was sent: the canonical form of an exercise already in canonical form is itself
     assert_eq!(
         std::fs::read_to_string(v.join("LeetCode/copy.md")).unwrap(),
-        WRITE
+        WRITE.replacen("# write\n", "# copy\n", 1)
     );
     no_temps(&v);
 }
@@ -76,6 +81,7 @@ fn read_then_write_is_byte_identical() {
 fn oversize_is_refused_and_nothing_is_created() {
     let (v, cfg) = vault("big");
     let mut body = exercise_json(&v, &cfg);
+    body["exercise"]["title"] = "big".into();
     body["exercise"]["description"] = "x".repeat(2 << 20).into();
     let out = mda(
         &v,
@@ -108,7 +114,7 @@ fn refused_nested_create_leaves_no_directory() {
     assert!(
         String::from_utf8(out.stdout)
             .unwrap()
-            .contains("leetcode.not_serializable")
+            .contains("artifact.title_mismatch")
     );
     assert!(!v.join("LeetCode/a").exists());
     no_temps(&v);
@@ -119,6 +125,11 @@ fn refused_nested_create_leaves_no_directory() {
 fn symlink_out_of_the_vault_is_refused_and_outside_file_unchanged() {
     let (v, cfg) = vault("sym");
     let body = exercise_json(&v, &cfg);
+    let titled = |t: &str| {
+        let mut b = body.clone();
+        b["exercise"]["title"] = t.into();
+        b
+    };
     let outside = tmp("sym-out");
     let secret = outside.join("secret.md");
     std::fs::write(&secret, WRITE).unwrap();
@@ -130,7 +141,12 @@ fn symlink_out_of_the_vault_is_refused_and_outside_file_unchanged() {
         ["write", "LeetCode/link.md", "--file", "-", "--hash", &hash].as_slice(),
         ["write", "LeetCode/dir/new.md", "--file", "-"].as_slice(),
     ] {
-        let out = mda(&v, &cfg, args, body.to_string().as_bytes());
+        let t = titled(if args[1].ends_with("link.md") {
+            "link"
+        } else {
+            "new"
+        });
+        let out = mda(&v, &cfg, args, t.to_string().as_bytes());
         assert_eq!(out.status.code(), Some(1), "{args:?}");
     }
     assert_eq!(std::fs::read_to_string(&secret).unwrap(), WRITE);

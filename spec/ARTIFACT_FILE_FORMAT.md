@@ -187,7 +187,7 @@ defaults section is kept, after the detected ones.
   H1 is not the target stem is refused `artifact.title_mismatch{h1, stem}` before anything is written — also a
   Variables edit on such a file. `artifact.repair_title {path, expectedHash}` sets the H1 to `# <stem>`: an existing H1 is
   replaced (the description is kept); a note with no H1 gets one right after the frontmatter, followed by a blank line
-  when the next line would otherwise become its description, so the rest of the note reads as before. LeetCode exercises are exempt.
+  when the next line would otherwise become its description, so the rest of the note reads as before. LeetCode exercises follow the same H1 rule (W11; `leetcode.write` refuses, `vault.validate` warns) but `artifact.repair_title` answers them `artifact.unsupported_type`: their H1 is written through `leetcode.write`.
 - **Description:** the lines right after the H1 up to, not including, the first blank line, flag line,
   fence opener, or line starting `#` (`##` included), `>`, `-` or `---`; joined with `\n`; may be empty or
   multi-line; opaque text. These lines are never payload, flag-region notes or block text.
@@ -385,7 +385,7 @@ registry (`registry.rs`) is the single source for these properties.
 | `AIAgentsInstructions` | `AIAgentsInstructions/` | optional | flags or code fence | yes (authoring) / one region to write | **yes** | §5.2. Prefix `AIAgentsIns`. May be an index (§8) |
 | `Variables` | `Variables/` | n/a | the vks fence | yes (sub-sets) | no | §3, §6. Prefix `Variables` (no own keys) |
 | `AIPrompt` | `AIPrompts/` | always `markdown` | **flags** | yes (named regions) | no | §5.3. Prefix `AIPrompt` (no own keys) |
-| `LeetCode` | `LeetCode/` | n/a | its own format | n/a | no | Exercises: `spec/LEETCODE_FILE_FORMAT.md` (registry `format: leetcode`, disabled by default). Generic content ops answer `artifact.unsupported_type`; tree, rename (without a model), delete and `naming.check` accept it |
+| `LeetCode` | `LeetCode/` | n/a | its own format | n/a | no | Exercises: `spec/LEETCODE_FILE_FORMAT.md` (registry `format: leetcode`, disabled by default). Own keys `LeetCode_Type`, `LeetCode_Difficulty`, `LeetCode_Status`, `LeetCode_Algorithm` (+ `MDArtifact_SugDir`, `tags`); the H1 is the stem as for every note (§1.5; W11); `##` sections. Generic content ops answer `artifact.unsupported_type`; tree, rename (without a model), delete and `naming.check` accept it |
 
 **Whole-file types** produce a file in a workspace folder instead of text for insertion. Only these
 two types may be indexes. The engine performs that write (decision E-1), contained to a root the client
@@ -1025,7 +1025,7 @@ checks the current format only.
   a file/block `varsError`, and the LeetCode structural rules (`leetcode.rule.key_order`,
   `leetcode.rule.discriminator`). **Warnings:** a mixed Variables file (§13.1), a `LeetCode/` note that
   is not an exercise (`leetcode.not_exercise`), the LeetCode parse warnings, a note whose H1 is not its stem
-  (`artifact.title_mismatch{h1, stem}`, §1.5; LeetCode exempt), a note whose stem breaks the stem rule (the
+  (`artifact.title_mismatch{h1, stem}`, §1.5; LeetCode exercises included, W11), a note whose stem breaks the stem rule (the
   `naming.*` code of §14.1), a Template whose `Template_Extension` and fence language disagree
   (`template.extension_mismatch{extension, language}`, §5.1), a repeated SugDir entry (`sugdir.duplicate{entry}`,
   §8.5) and an index with a second member callout (`index.second_callout{path}`, §8.2).

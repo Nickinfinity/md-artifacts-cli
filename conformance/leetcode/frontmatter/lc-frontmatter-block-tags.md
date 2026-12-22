@@ -1,9 +1,8 @@
 ---
 MDArtifact_Type: LeetCode
-title: Block Tags
 tags:
   - a
   - b
 ---
-
+# Block Tags
 Prose.

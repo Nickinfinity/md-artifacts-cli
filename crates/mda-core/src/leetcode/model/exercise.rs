@@ -105,6 +105,9 @@ pub struct LeetCodeExercise {
     pub params: Vec<ParamDef>,
     pub returns: String,
     pub description: String,
+    /// The `## Rules` section as Markdown (`### Markup contract` included), absent without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules: Option<String>,
     pub examples: Vec<Example>,
     pub tests: Vec<TestCase>,
     pub final_tests: Vec<TestCase>,
@@ -150,6 +153,7 @@ impl Default for LeetCodeExercise {
             params: vec![],
             returns: String::new(),
             description: String::new(),
+            rules: None,
             examples: vec![],
             tests: vec![],
             final_tests: vec![],

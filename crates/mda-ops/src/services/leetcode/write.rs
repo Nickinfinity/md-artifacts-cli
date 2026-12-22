@@ -18,7 +18,7 @@ use crate::error::leetcode_refused;
 use crate::leetcode_create::check_new_path;
 use crate::leetcode_outcome::RecordOutcomeRequest;
 use crate::leetcode_put::WriteRequest;
-use crate::services::artifact::CaseCollisionRule;
+use crate::services::artifact::{CaseCollisionRule, TitleCheck};
 use crate::{OpError, error};
 
 /// 64 KiB: the largest attempt `code` (Q-47).
@@ -62,6 +62,8 @@ impl LeetCodeService {
             check_supplied(l)?;
         }
         leetcode_path(&req.path)?;
+        // D-155: the exercise's H1 is the file stem; refused before any I/O.
+        TitleCheck::refuse(&req.path, Some(&req.exercise.title))?;
         let r = locate(cx, &req.path)?;
         if let Some(h) = &req.expected_hash {
             let edit = ReplaceExercise {
@@ -203,7 +205,10 @@ mod hostile {
             Fixture::new(Some(crate::Root::new(&vault).unwrap())).with_config_dir(base.join("cfg"));
         let w = WriteRequest {
             path: "LeetCode/link.md".into(),
-            exercise: LeetCodeExercise::default(),
+            exercise: LeetCodeExercise {
+                title: "link".into(),
+                ..LeetCodeExercise::default()
+            },
             layout: None,
             expected_hash: Some(hash.clone()),
         };
@@ -222,5 +227,62 @@ mod hostile {
         assert_eq!(a.unwrap_err().code, "path.outside_root");
         assert_eq!(b.unwrap_err().code, "path.outside_root");
         assert_eq!(after, bytes);
+    }
+}
+
+#[cfg(test)]
+mod title_rule {
+    use super::*;
+    use crate::leetcode_create::CreateRequest;
+    use mda_core::leetcode::{LeetCodeDifficulty, LeetCodeExercise, LeetcodeType};
+    use mda_core::ports::ArtifactReader;
+
+    fn wrong(path: &str, hash: Option<String>) -> WriteRequest {
+        WriteRequest {
+            path: path.into(),
+            exercise: LeetCodeExercise {
+                title: "Other".into(),
+                ..LeetCodeExercise::default()
+            },
+            layout: None,
+            expected_hash: hash,
+        }
+    }
+
+    /// 🔒 D-155: an exercise whose title is not the stem is refused on create and on replace; the
+    /// file is absent / keeps its bytes (the sink).
+    #[test]
+    fn title_mismatch_is_refused_and_nothing_is_written() {
+        crate::services::memory::run("lc-title", |cx, store| {
+            let svc = LeetCodeService::new();
+            let e = svc.write(cx, wrong("LeetCode/new.md", None)).unwrap_err();
+            assert_eq!(e.code, "artifact.title_mismatch");
+            assert_eq!(
+                (e.params["h1"].as_str(), e.params["stem"].as_str()),
+                ("Other", "new")
+            );
+            assert!(store.read(Path::new("LeetCode/new.md"), 1 << 20).is_err());
+
+            let req = CreateRequest {
+                path: "LeetCode/Two_Sum.md".into(),
+                leetcode_type: LeetcodeType::Function,
+                difficulty: LeetCodeDifficulty::Easy,
+                algorithm: None,
+                tags: None,
+                rules: None,
+            };
+            let made = svc.create(cx, req).unwrap();
+            let before = store
+                .read(Path::new("LeetCode/Two_Sum.md"), 1 << 20)
+                .unwrap();
+            let e = svc
+                .write(cx, wrong("LeetCode/Two_Sum.md", Some(made.hash)))
+                .unwrap_err();
+            assert_eq!(e.code, "artifact.title_mismatch");
+            let after = store
+                .read(Path::new("LeetCode/Two_Sum.md"), 1 << 20)
+                .unwrap();
+            assert_eq!(before, after);
+        });
     }
 }

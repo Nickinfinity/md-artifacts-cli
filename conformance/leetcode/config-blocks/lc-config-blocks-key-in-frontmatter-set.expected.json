@@ -1,5 +1,5 @@
 {
-  "title": "Fence Title",
+  "title": "Case",
   "leetcodeType": "function",
   "difficulty": "easy",
   "functionName": "",
@@ -32,7 +32,7 @@
     {
       "code": "leetcode.config.key_in_frontmatter",
       "params": {
-        "key": "title"
+        "key": "LeetCode_Difficulty"
       }
     }
   ],

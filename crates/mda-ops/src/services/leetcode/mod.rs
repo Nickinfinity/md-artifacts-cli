@@ -7,7 +7,7 @@ use mda_core::error::BadField;
 use mda_core::hash::ContentHash;
 use mda_core::leetcode::{
     self, Discriminator, LayoutRefusal, LeetCodeSummary, SkeletonBuilder, discriminator,
-    frontmatter_rules, is_exercise, layout, validate_tag, validate_title,
+    frontmatter_rules, is_exercise, layout, validate_scalar, validate_tag,
 };
 use mda_core::parse::decode;
 
@@ -16,7 +16,7 @@ use crate::artifact_write::{WriteResponse, too_large, written};
 use crate::command::ExecutionContext;
 use crate::leetcode::{ReadRequest, ReadResponse};
 use crate::leetcode_create::{CreateRequest, check_new_path};
-use crate::services::artifact::CaseCollisionRule;
+use crate::services::artifact::{CaseCollisionRule, TitleCheck};
 use crate::validate::{Issue, Severity, issue};
 use crate::{OpError, error};
 
@@ -88,8 +88,8 @@ impl LeetCodeService {
         req: CreateRequest,
     ) -> Result<WriteResponse, OpError> {
         let bad = |f: BadField| OpError::new(error::OP_BAD_REQUEST).with("reason", f.as_str());
-        for t in std::iter::once(&req.title).chain(&req.algorithm) {
-            validate_title(t).map_err(bad)?;
+        if let Some(t) = &req.algorithm {
+            validate_scalar(t).map_err(bad)?;
         }
         for t in req.tags.iter().flatten() {
             validate_tag(t).map_err(bad)?;
@@ -98,7 +98,8 @@ impl LeetCodeService {
         let r = locate(cx, &req.path)?;
         check_new_path(cx, &r, &req.path)?;
         let path = req.path.clone();
-        let text = SkeletonBuilder::new(req.into()).build();
+        let rules = req.rules.clone();
+        let text = SkeletonBuilder::new(req.into()).with_rules(rules).build();
         too_large(&path, text.len())?;
         let rel = Path::new(&r.rel);
         let store = cx.services.stores.store(&r.place.root);
@@ -143,8 +144,12 @@ impl LeetCodeService {
                 for r in frontmatter_rules(content) {
                     v.push(issue(path, r.code, r.params, Severity::Error));
                 }
-                // Q-17: the parser's warnings.
-                for r in leetcode::parse(content).warnings {
+                // Q-17: the parser's warnings; the H1 is the stem (a missing H1 reads as "").
+                let ex = leetcode::parse(content);
+                if let Some(e) = TitleCheck::warning(path, Some(&ex.title)) {
+                    v.push(w(e.code, e.params));
+                }
+                for r in ex.warnings {
                     v.push(w(r.code, r.params));
                 }
             }

@@ -53,7 +53,7 @@ pub struct WriteRequest {
 ///
 /// ```
 /// use mda_ops::{testing::Fixture, leetcode_put};
-/// let e = mda_core::leetcode::LeetCodeExercise::default();
+/// let e = mda_core::leetcode::LeetCodeExercise { title: "a".into(), ..Default::default() };
 /// let req = leetcode_put::WriteRequest { path: "LeetCode/a.md".into(), exercise: e, layout: None, expected_hash: None };
 /// assert_eq!(Fixture::new(None).with(|cx| leetcode_put::write(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```

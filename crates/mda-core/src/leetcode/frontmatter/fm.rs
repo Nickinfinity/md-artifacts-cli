@@ -19,7 +19,6 @@ use crate::render::Warning;
 /// Parsed frontmatter fields; optionals are `None` when undeclared (TS `FM`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Fm {
-    pub title: Option<String>,
     pub difficulty: LeetCodeDifficulty,
     pub function_name: Option<String>,
     pub functions: Option<OrderedMap<String>>,
@@ -33,7 +32,7 @@ pub(crate) struct Fm {
     /// Resolved once after the whole text is scanned: the declared value when known, else derived
     /// from the raw `test.type`.
     pub leetcode_type: LeetcodeType,
-    /// The `leetcodeType:` scalar as written (last wins), known or not.
+    /// The `LeetCode_Type:` scalar as written (last wins), known or not.
     pub declared_type: Option<String>,
     /// W02 `leetcode.type.unknown`, set only when a declared value fell back.
     pub type_warning: Option<Warning>,
@@ -42,7 +41,6 @@ pub(crate) struct Fm {
 impl Default for Fm {
     fn default() -> Self {
         Self {
-            title: None,
             difficulty: LeetCodeDifficulty::Easy,
             function_name: None,
             functions: None,
@@ -117,7 +115,6 @@ pub(crate) fn parse_frontmatter(raw: &str) -> Fm {
         };
     }
     let head = LeetCodeProperties.head(&pairs);
-    fm.title = head.title;
     fm.difficulty = head.difficulty;
     fm.status = head.status;
     fm.algorithm = head.algorithm;
@@ -134,9 +131,8 @@ mod tests {
 
     #[test]
     fn scalars_blocks_and_type_resolution_order_independent() {
-        let raw = "leetcodeType: package\ntitle: T\nfunction: f\nreturns: int\ntest:\n  type: service\nparams:\n  - name: a\n    type: int\nfunctions:\n  py: g\ntags: [x]\ndifficulty: hard";
+        let raw = "LeetCode_Type: package\nfunction: f\nreturns: int\ntest:\n  type: service\nparams:\n  - name: a\n    type: int\nfunctions:\n  py: g\ntags: [x]\nLeetCode_Difficulty: hard";
         let fm = parse_frontmatter(raw);
-        assert_eq!(fm.title.as_deref(), Some("T"));
         assert_eq!(fm.function_name.as_deref(), Some("f"));
         assert_eq!(fm.returns.as_deref(), Some("int"));
         assert_eq!(fm.leetcode_type, LeetcodeType::Package);
@@ -148,10 +144,10 @@ mod tests {
         assert_eq!(fm.difficulty, LeetCodeDifficulty::Hard);
         // the test: block never decides the shape, wherever it sits: an unknown declared type is
         // `function` plus the warning
-        let late = parse_frontmatter("test:\n  type: service\nleetcodeType: bogus");
+        let late = parse_frontmatter("test:\n  type: service\nLeetCode_Type: bogus");
         assert_eq!(late.leetcode_type, LeetcodeType::Function);
         assert!(late.type_warning.is_some());
-        let stack = parse_frontmatter("test:\n  type: service\nleetcodeType: stack");
+        let stack = parse_frontmatter("test:\n  type: service\nLeetCode_Type: stack");
         assert_eq!(stack.leetcode_type, LeetcodeType::Stack);
         assert!(stack.type_warning.is_none());
     }
@@ -163,7 +159,7 @@ mod tests {
             LeetcodeType::Function
         );
         assert_eq!(
-            parse_frontmatter("leetcodeType: package\ntest:\n  type: project").leetcode_type,
+            parse_frontmatter("LeetCode_Type: package\ntest:\n  type: project").leetcode_type,
             LeetcodeType::Package
         );
         assert_eq!(parse_frontmatter("").leetcode_type, LeetcodeType::Function);
@@ -175,7 +171,9 @@ mod tests {
 
     #[test]
     fn near_miss_unknown_and_indented_keys_are_not_read() {
-        let fm = parse_frontmatter("titel: x\n  title: y\nMDArtifact_Type: LeetCode\n__proto__: z");
+        let fm = parse_frontmatter(
+            "titel: x\n  LeetCode_Status: solved\nMDArtifact_Type: LeetCode\n__proto__: z",
+        );
         assert_eq!(fm, Fm::default());
     }
 }

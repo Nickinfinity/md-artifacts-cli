@@ -5,8 +5,9 @@ use serde_json::Value;
 
 use crate::error::NotSerializableReason as Why;
 use crate::leetcode::{LayoutField, LeetCodeExercise};
+use crate::properties::LeetCodeProperties;
 
-/// The keys frontmatter carries (`SkeletonBuilder`'s form); one change re-emits the whole block run.
+/// The disk keys frontmatter carries (`SkeletonBuilder`'s form); one change re-emits the whole block run.
 pub(super) const FM_KEYS: &[&str] = crate::leetcode::config::CANONICAL_ORDER;
 
 /// The old and new model as JSON values.
@@ -76,7 +77,10 @@ impl Diff {
         self.old.get(key) != self.new.get(key)
     }
 
+    /// Did a frontmatter key change? (The model's wire names; the title is the H1, not a key.)
     pub fn fm(&self) -> bool {
-        FM_KEYS.iter().any(|k| self.key_changed(k))
+        LeetCodeProperties::KEYS
+            .iter()
+            .any(|k| self.key_changed(k.wire))
     }
 }

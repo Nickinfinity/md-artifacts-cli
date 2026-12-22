@@ -1,15 +1,14 @@
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: function
-title: Case
-difficulty: easy
-status: unsolved
+LeetCode_Type: function
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
 tags: [leetcode]
 ---
+# Case
+## Setup
 
-# Setup
-
-## Python
+### Python
 ```python
 first = 1
 ```

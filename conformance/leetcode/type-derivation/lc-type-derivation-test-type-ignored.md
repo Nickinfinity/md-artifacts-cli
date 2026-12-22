@@ -1,8 +1,7 @@
 ---
 MDArtifact_Type: LeetCode
-title: Ignored
 ---
-
+# Ignored
 ```yaml leetcode
 test:
   type: project

@@ -18,7 +18,6 @@ pub(super) fn key_fields(line: &str, in_config: bool) -> Vec<LayoutField> {
         return vec![];
     }
     match key {
-        names::KEY_TITLE => vec![F::Title],
         names::KEY_LEETCODE_TYPE => vec![F::LeetcodeType],
         names::KEY_DIFFICULTY => vec![F::Difficulty],
         names::KEY_STATUS => vec![F::Status],

@@ -32,19 +32,25 @@ pub(super) fn at<T>(r: Res<T>, field: &str) -> Res<T> {
 /// The frontmatter key a refusal comes from, when a validator names it (else the probe failed on a
 /// combination: no field).
 fn fm_field(x: &LeetCodeExercise) -> Option<&'static str> {
-    use crate::leetcode::{validate_tag, validate_title};
-    if validate_title(&x.title).is_err() {
-        Some(crate::names::KEY_TITLE)
-    } else if x
-        .algorithm
+    use crate::leetcode::{validate_scalar, validate_tag};
+    if x.algorithm
         .as_deref()
-        .is_some_and(|a| validate_title(a).is_err())
+        .is_some_and(|a| validate_scalar(a).is_err())
     {
         Some(crate::names::KEY_ALGORITHM)
     } else if x.tags.iter().any(|t| validate_tag(t).is_err()) {
         Some(crate::names::KEY_TAGS)
     } else {
         None
+    }
+}
+
+/// `raw` with a closing newline.
+fn line_ended(raw: &str) -> String {
+    if raw.ends_with('\n') {
+        raw.to_owned()
+    } else {
+        format!("{raw}\n")
     }
 }
 
@@ -75,6 +81,9 @@ struct Asm<'a> {
     /// The last block carrying each list key: where growth appends.
     last: HashMap<String, usize>,
     desc_seen: bool,
+    /// A layout block carries the H1 / the `## Rules` section.
+    title_seen: bool,
+    rules_seen: bool,
     /// No layout at all: the file is built from nothing, frontmatter included.
     fresh: bool,
     /// Bytes emitted so far and the most allowed: checked before each emit, so a hostile layout
@@ -125,20 +134,36 @@ impl Asm<'_> {
         // Keys the model does not carry (`aliases`, `created`, Dataview fields) are the author's:
         // they stay, raw, after the canonical keys.
         let mut text = canon.strip_suffix("---\n").unwrap_or(&canon).to_owned();
+        let key_of = |b: &Block| {
+            crate::leetcode::config::top_level_key(b.raw.lines().next().unwrap_or(""))
+                .map(str::to_owned)
+        };
         let custom = |b: &&Block| {
-            let key = crate::leetcode::config::top_level_key(b.raw.lines().next().unwrap_or(""));
+            let key = key_of(b);
             b.kind == K::FmKey
                 && b.fields.is_empty()
-                && !key.is_some_and(|k| crate::leetcode::config::CANONICAL_ORDER.contains(&k))
+                && !key
+                    .as_deref()
+                    .is_some_and(|k| crate::leetcode::config::CANONICAL_ORDER.contains(&k))
         };
+        // `MDArtifact_SugDir` is carried, never edited: raw, in its canonical place before `tags`.
+        let tags_at = text
+            .rfind(&format!("\n{}:", crate::names::KEY_TAGS))
+            .map_or(text.len(), |i| i + 1);
+        let sug = self.blocks.iter().filter(|b| {
+            b.kind == K::FmKey && key_of(b).as_deref() == Some(crate::names::KEY_SUG_DIR)
+        });
+        // a raw `---` line would close the block early
+        let carried: String = sug
+            .filter(|b| !b.raw.lines().any(|l| l == "---"))
+            .map(|b| line_ended(&b.raw))
+            .collect();
+        text.insert_str(tags_at, &carried);
         for b in self.blocks.iter().filter(custom) {
             if b.raw.lines().any(|l| l == "---") {
                 continue; // would close the block early
             }
-            text.push_str(&b.raw);
-            if !b.raw.ends_with('\n') {
-                text.push('\n');
-            }
+            text.push_str(&line_ended(&b.raw));
         }
         text.push_str("---\n");
         let blocks = self.blocks;
@@ -192,18 +217,22 @@ pub(super) fn run(x: &LeetCodeExercise, layout: Option<&[Block]>) -> Res<String>
         done: HashSet::new(),
         last: HashMap::new(),
         desc_seen: false,
+        title_seen: false,
+        rules_seen: false,
         fresh: layout.is_none(),
         used: 0,
         cap: MAX_GROWTH
             .saturating_mul(raw_len.saturating_add(diff.new_len))
             .saturating_add(4096),
     };
-    // Order = canonical order at a shared insertion index: frontmatter, description, config
-    // fences, sections, attempts.
+    // Order = canonical order at a shared insertion index: frontmatter, title, description,
+    // config fences, rules, sections, attempts.
     a.frontmatter()?;
     a.walk()?;
+    a.title()?;
     a.description()?;
     a.config()?;
+    a.rules()?;
     a.growth()?;
     a.attempts()?;
     a.check()?;

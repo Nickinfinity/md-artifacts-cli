@@ -1,13 +1,12 @@
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: function
-title: Two Sum
-difficulty: easy
-status: unsolved
-algorithm: hash-map
+LeetCode_Type: function
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
+LeetCode_Algorithm: hash-map
 tags: [leetcode, arrays]
 ---
-
+# Two Sum
 Given an array, return indices.
 
 ```yaml leetcode
@@ -50,38 +49,38 @@ practice:
 ]
 ```
 
-# Setup
+## Setup
 
-## Python
+### Python
 ```python
 def twoSum(nums, target):
     pass
 ```
 
-## JavaScript
+### JavaScript
 ```javascript
 function twoSum(nums, target) {}
 ```
 
-# Solutions
+## Solutions
 
-## Python
-### Hash Map
+### Python
+#### Hash Map
 <!-- meta: { "solved_at": "2026-07-15T14:32:00Z", "duration": "8m22s" } -->
 ```python
 def twoSum(nums, target):
     seen = {}
 ```
 
-### Brute
+#### Brute
 ```python
 def twoSum(nums, target):
     return []
 ```
 
-# Attempts
+## Attempts
 
-## Python
+### Python
 <!-- attempt: { "at": "2026-07-16T10:00:00Z", "duration": "3m", "passed": true, "bigO": "O(n)", "confidence": "high" } -->
 ```python
 def twoSum(n, t):

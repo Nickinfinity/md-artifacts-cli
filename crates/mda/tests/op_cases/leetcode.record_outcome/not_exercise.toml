@@ -1,5 +1,5 @@
 vault = "vault_leetcode"
-params = { path = "LeetCode/legacy.md", expectedHash = "676a45d941948bfecf9bb142f227c534d92703684f8ac345d6472eb797038223", status = "solved", language = "python" }
+params = { path = "LeetCode/legacy.md", expectedHash = "608ac7c5b8b2e43cbc20d18e5f57ab1086232f862dffaa3a532dfd2b04c59967", status = "solved", language = "python" }
 expect_error = "leetcode.not_exercise"
-expect_error_params = { path = "LeetCode/legacy.md" }
-expect_files = { "LeetCode/legacy.md" = "---\ntitle: Legacy\ntags: [leetcode]\n---\n\nA note without the exercise discriminator.\n" }
+expect_error_params = { "path" = "LeetCode/legacy.md" }
+expect_files = { "LeetCode/legacy.md" = "---\ntags: [leetcode]\n---\n# legacy\nA note without the exercise discriminator.\n" }

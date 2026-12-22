@@ -6,6 +6,8 @@
 > `leetcode.rule.discriminator`; protocol 3.0 reads no older layout). §5 and §6 are **client-owned and informative**: the engine does not
 > run exercises. §10 is the wire shape the engine sends. If the engine's parser and this file disagree,
 > that is a bug to reconcile.
+> **W11 format (protocol 3.0):** own keys `LeetCode_*` (§2.2), the H1 = the file stem is the title (§3.1),
+> every section `##` with `###` languages and `####` labels (§3), `## Rules` first-class (§3.1b).
 
 
 This file is the **single source of truth** for the on-disk structure of an
@@ -46,15 +48,14 @@ the body (§2.1).
 ~~~md
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: function
-title: Two Sum
-difficulty: easy
-status: unsolved
-algorithm: hash-map
+LeetCode_Type: function
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
+LeetCode_Algorithm: hash-map
 tags: [leetcode, arrays, hash-map]
 ---
-
-Problem description as Markdown prose.
+# Two_Sum
+Problem statement as Markdown prose.
 
 ```yaml leetcode
 function: twoSum
@@ -65,6 +66,12 @@ params:
     type: int
 returns: int[]
 ```
+
+## Rules
+- Use each element at most once.
+
+### Markup contract
+The grader calls `twoSum(nums, target)`.
 
 ## Examples
 ```example
@@ -96,29 +103,35 @@ practice:
 ]
 ```
 
-# Setup
+## Setup
 
-## JavaScript
+### JavaScript
 ```javascript
 function twoSum(nums, target) {
   // solution here
 }
 ```
 
-# Solutions
+## Solutions
 
-## Java
-### Hash Map
+### Java
+#### Hash Map
 ```java
 public static int[] twoSum(int[] nums, int target) { /* … */ }
 ```
 ~~~
 
-**Order of the top-level blocks is fixed by convention** (frontmatter →
-description → `## Examples` → `## Tests` → `## Final Tests` → `# Setup` →
-`# Solutions` → `# Attempts`), but the parser locates each by its heading
-regex, not its position — a section may be absent, and the extension appends
-`# Attempts` after `# Solutions`.
+**The H1 is the file stem, and it is mandatory** (W11, D-155): the first line after the
+frontmatter is `# <stem>` (`Two_Sum.md` → `# Two_Sum`), exactly as for every other artifact
+(ARTIFACT_FILE_FORMAT §14). A missing or different H1 is warned on read and in `vault.validate`
+(`artifact.title_mismatch{h1, stem}`, `h1` `""` when absent) and refused on every write. The wire
+`title` is that H1.
+
+**Every section is a `##` heading; its children are `###` (a language) and `####` (a solution
+label).** A section ends at the next `##` outside a fence. **Order of the sections is fixed by
+convention** (frontmatter → H1 → statement → `## Rules` → `## Examples` → `## Tests` → `## Final Tests` →
+`## Setup` → `## Solutions` → `## Attempts`), but the parser locates each by its heading regex, not
+its position — a section may be absent, and the extension appends `## Attempts` after `## Solutions`.
 
 **Config-fence placement is convention only — the parser is
 order-independent** and reads every ` ```yaml leetcode ` fence wherever it
@@ -138,21 +151,22 @@ identically. See §2.5.
 YAML between the leading `---` fences. It **must** open the file:
 `FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/`. Keys are matched by
 `KV_RE = /^(\w+):\s*(.*)$/` — a key is `\w+` (letters/digits/underscore, **no
-hyphens**). Unknown keys are silently ignored. Invalid `difficulty` / `status`
-values are dropped, leaving the default.
+hyphens**). Unknown keys are silently ignored. Invalid `LeetCode_Difficulty` /
+`LeetCode_Status` values are dropped, leaving the default. The title is **not** a frontmatter
+key: it is the H1 (§1, §3.1).
 
 **Frontmatter is summary plus shape, and carries no execution configuration.**
 It holds exactly what Obsidian's Properties UI and the exercise picker read —
-the seven fields in §2.2 — and nothing else. Everything that governs how the
+the seven keys in §2.2 — and nothing else. Everything that governs how the
 exercise *runs* (`function`, `functions`, `params`, `returns`, `test`,
 `practice`, `libs`, `checks`, `services`) lives in body config fences (§2.5).
 
-The retained set is deliberately **exactly `LeetCodeSummary`**
+The retained set (with the H1 for the title) is deliberately **exactly `LeetCodeSummary`**
 ([`src/types/leetcode.types.ts`](src/types/leetcode.types.ts)) plus the
 `MDArtifact_Type` discriminator, which is what keeps `parseFrontmatterOnly` — the
 picker's one-read-per-directory-level fast path — reading frontmatter alone, and
-keeps `patchFrontmatterField(raw, 'status', …)` writing where it always did.
-`leetcodeType` joined that set rather than the body for exactly this reason: the
+keeps the status writer writing `LeetCode_Status` where it always did.
+`LeetCode_Type` joined that set rather than the body for exactly this reason: the
 picker must know whether a row is a buffer or a tree without parsing the body.
 
 ### 2.1 The two axes
@@ -163,10 +177,10 @@ reserved and why a `service` could be opened but never graded.
 
 | Axis | Answers | Declared in | Authority |
 |---|---|---|---|
-| **Leetcode type** | What *is* this artifact — one buffer, one package, several packages? | frontmatter `leetcodeType` | `LEETCODE_TYPES` ([`src/types/leetcode-type.ts`](src/types/leetcode-type.ts)) |
+| **Leetcode type** | What *is* this artifact — one buffer, one package, several packages? | frontmatter `LeetCode_Type` (wire `leetcodeType`) | `LEETCODE_TYPES` ([`src/types/leetcode-type.ts`](src/types/leetcode-type.ts)) |
 | **Test type** | How is a case delivered and compared? | `test.type` (single suite) **or** `checks[].kind` (per check) | `TEST_TYPES` ([`src/types/constants.ts`](src/types/constants.ts)) |
 
-| `leetcodeType` | shape | meaning |
+| `LeetCode_Type` | shape | meaning |
 |---|---|---|
 | `function` | `buffer` | One candidate buffer per language — a bare top-level callable. |
 | `package` | `tree` | One buildable unit in one language: a Java package, a Python package, a Rust crate, a TS/JS package. **One file or many.** May declare libraries. |
@@ -179,21 +193,25 @@ leetcode type, never a hardcoded set of test-type ids.
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `MDArtifact_Type` | `'LeetCode'` | **yes** | — | Discriminator. **Read, and enforced**: `verifyExercise` fails an artifact where it is absent, or where its value is not exactly `LeetCode` ([`exercise-verify/frontmatter.rules.ts`](src/services/exercise-verify/frontmatter.rules.ts), Rule 3). The parser's `applyScalar` still ignores it — it decides whether a file is an exercise at all, not how one runs. |
-| `leetcodeType` | `function`\|`package`\|`stack` | no¹ | `function` | The shape axis. ¹Absent ⇒ `function` (§2.3). An unrecognised value falls back to `function` **and warns**. `test.type` never sets the shape. |
-| `title` | string | yes | `''` | Single line. |
-| `difficulty` | `easy`\|`medium`\|`hard` | no | `easy` | Any other value → `easy`. |
-| `status` | `unsolved`\|`attempted`\|`solved` | no | `unsolved` | **Extension-owned** — auto-written by Submit (since protocol 2.6 the engine writes it on the extension's behalf: `leetcode.record_outcome`, §8). Any other value → `unsolved`. |
-| `algorithm` | string | no | — | Category tag (e.g. `hash-map`). |
+| `MDArtifact_Type` | `'LeetCode'` | **yes** | — | Discriminator. **Read, and enforced**: exactly `LeetCode`, else `leetcode.rule.discriminator{found}`; a file without it is not an exercise (`leetcode.not_exercise`). |
+| `LeetCode_Type` | `function`\|`package`\|`stack` | no¹ | `function` | The shape axis (wire `leetcodeType`). ¹Absent ⇒ `function` (§2.3). An unrecognised value falls back to `function` **and warns**. `test.type` never sets the shape. |
+| `LeetCode_Difficulty` | `easy`\|`medium`\|`hard` | no | `easy` | Wire `difficulty`. Any other value → `easy`. |
+| `LeetCode_Status` | `unsolved`\|`attempted`\|`solved` | no | `unsolved` | Wire `status`. **Extension-owned** — written by Submit through `leetcode.record_outcome` (§8). Any other value → `unsolved`. |
+| `LeetCode_Algorithm` | string | no | — | Wire `algorithm`. Category tag (e.g. `hash-map`), one line. |
+| `MDArtifact_SugDir` | string | no | — | Carried byte for byte; no behaviour yet (D-135, FT-13). |
 | `tags` | string[] | no | `[]` | Inline `[a, b]` or a YAML `- a` list. |
+
+These keys are read **only from the frontmatter**. One of them set inside a ` ```yaml leetcode `
+fence is **warned and ignored** (`leetcode.config.key_in_frontmatter{key}`, once per key; D-159): the
+frontmatter value stands, so the picker, the status writer and the parser never disagree.
 
 Every other key is an execution-config key and belongs in a body fence — see
 §2.5 for the list and for what happens when one is left here.
 
 #### Canonical key order — a rule, enforced
 
-**`MDArtifact_Type` · `leetcodeType` · `title` · `difficulty` · `status` ·
-`algorithm` · `tags`.** `verifyExercise` reports the first out-of-order pair as
+**`MDArtifact_Type` · `LeetCode_Type` · `LeetCode_Difficulty` · `LeetCode_Status` ·
+`LeetCode_Algorithm` · `MDArtifact_SugDir` · `tags`.** `verifyExercise` reports the first out-of-order pair as
 a named failure (`orderViolation`,
 [`frontmatter-order.helpers.ts`](src/services/frontmatter-order.helpers.ts)); the
 order lives in exactly one constant, `CANONICAL_FRONTMATTER_ORDER`.
@@ -204,21 +222,21 @@ Three things this rule deliberately does **not** do:
   artifact still parses correctly and fails with a message instead of mis-parsing.
 - **It never positions an unknown key.** A custom key (`source:`, a Dataview
   field) is skipped, not ordered, and never fails an artifact.
-- **It cannot be violated by the extension itself.** `patchFrontmatterField` —
-  the only frontmatter write the extension makes — replaces `status:` in place
-  when it is present and **inserts it at its canonical index** when it is absent
-  (§8), reading that index from the same constant.
+- **It cannot be violated by a writer.** The status write (`leetcode.record_outcome`) — the only
+  frontmatter write the extension asks for — replaces `LeetCode_Status:` in place when it is present
+  and **inserts it at its canonical index** when it is absent (§8), reading that index from the
+  same constant (`leetcode/config/mod.rs` `CANONICAL_ORDER`, over `LeetCodeProperties`).
 
 ### 2.3 Defaults — the shape comes only from the declared type
 
 | Key | Mechanism |
 |---|---|
-| `leetcodeType` | **Declared or `function`.** The shape is read only from `leetcodeType`; `test.type` (any value, `project` and `service` included) never sets it (engine D-19, protocol 3.0). |
+| `LeetCode_Type` | **Declared or `function`.** The shape is read only from `LeetCode_Type`; `test.type` (any value, `project` and `service` included) never sets it (engine D-19, protocol 3.0). |
 | `MDArtifact_Type` | **Exactly `LeetCode`.** Any other spelling is `leetcode.rule.discriminator{found}`; a file without the key is not an exercise (`leetcode.not_exercise`). |
 
 ```
-leetcodeType absent                          →  leetcodeType function
-leetcodeType declared but not one of the three ids
+LeetCode_Type absent                         →  function
+LeetCode_Type declared but not one of the three ids
                                              →  function, and the parse WARNS (W02)
 ```
 
@@ -261,17 +279,17 @@ the first heading — swallowing `## Examples` and everything after it as prose.
 It degrades (over-included prose, still escaped) rather than losing data, but
 the artifact will look wrong on the challenge screen.
 
-**Content starts at column 0.** A config fence's body is concatenated with the
-frontmatter text and parsed by the same `KV_RE = /^(\w+):\s*(.*)$/`, which is
-column-0 anchored — so a top-level key must begin at column 0 exactly as it
-would in frontmatter. Sub-keys indent normally beneath it. A top-level line
+**Content starts at column 0.** A config fence's body is parsed by
+`KV_RE = /^(\w+):\s*(.*)$/`, which is column-0 anchored — so a top-level key must begin at
+column 0 exactly as it would in frontmatter. Sub-keys indent normally beneath it. A top-level line
 indented off column 0 is kept verbatim and **warned**, because it will not
 parse as a key.
 
-**The parser reads every config fence and calls `parseFrontmatter` once**, over
-`frontmatter text + '\n' + every fence body joined in document order`. One call
-means defaults are applied exactly once and there is no merge layer to
-disagree with itself.
+**The parser reads every config fence once**, over every fence body joined in document order.
+The two sources do not mix (W11, D-152): execution-config keys come **only** from the fences (one
+left in the frontmatter is ignored and warned, below), the §2.2 keys **only** from the frontmatter
+(one set in a fence is ignored and warned, §2.2). One read means defaults are applied exactly once
+and there is no merge layer to disagree with itself.
 
 **Order-independence.** Placement is convention (§1, and the table below); the
 parser does not enforce it. A fence anywhere in the body is read.
@@ -280,7 +298,10 @@ parser does not enforce it. A fence anywhere in the body is read.
 |---|---|---|
 | `function` · `functions` · `params` · `returns` | after the description, before `## Examples` | the signature is what the description just described |
 | `test` · `practice` | immediately before `## Tests` | they govern the suites that follow |
-| `libs` · `packages` | before `# Setup` (a `function` artifact) or before `## Files` (a `package` / `stack`) | declared next to the code they install for |
+| `libs` · `packages` | before `## Setup` (a `function` artifact) or before `## Files` (a `package` / `stack`) | declared next to the code they install for |
+
+The canonical places are after the statement, so a config fence never sits between the H1 and the
+statement it would otherwise split.
 | `checks` (nested under `test:`) | with the `test:` block, before `## Tests` | `## Tests` fences bind to checks by `check=` |
 
 **A config fence is written only for a key the file declares.** No `practice:`
@@ -296,7 +317,7 @@ rule the parser does not implement:
 
 | Keys | Winner | Why |
 |---|---|---|
-| `function`, `functions`, `params`, `returns`, `test`, `practice`, `tags` | **last** occurrence | `parseFrontmatter` walks every line and overwrites the accumulator on each match. |
+| `function`, `functions`, `params`, `returns`, `test`, `practice` | **last** occurrence | `parseFrontmatter` walks every line and overwrites the accumulator on each match. |
 | `libs`, `checks`, `services` | **first** occurrence | `parseLibs` and `parseChecks` locate their block with `lines.findIndex(…)` and stop at the first hit. |
 
 Either way the extractor **warns**, naming the key and which occurrence won.
@@ -332,8 +353,8 @@ one multi-package artifact grade each check differently.
 
 | id | delivers a case by | status **in the tree today** |
 |---|---|---|
-| `call` | positional args to a named callable via a generated driver | **implemented** — registered for java · javascript · python · rust · typescript, for `leetcodeType: function`. Also the one kind a check inside a tree may declare against a single file. |
-| `program` | argv, named flags or stdin; compares what the program writes to `$LEET_OUT` | **implemented** for `leetcodeType: package` — registered for the same five languages. One **process per case**, so it is the one test type whose suite budget is not `cases × timeoutMs` (§2.5.5). |
+| `call` | positional args to a named callable via a generated driver | **implemented** — registered for java · javascript · python · rust · typescript, for `LeetCode_Type: function`. Also the one kind a check inside a tree may declare against a single file. |
+| `program` | argv, named flags or stdin; compares what the program writes to `$LEET_OUT` | **implemented** for `LeetCode_Type: package` — registered for the same five languages. One **process per case**, so it is the one test type whose suite budget is not `cases × timeoutMs` (§2.5.5). |
 | `http` | a real request to a booted server on an assigned loopback port | **implemented** as a check `kind:` — dispatched per check, never resolved through the registry |
 | `build` | — | **implemented** as a check `kind:` — a declared argv exits `0` |
 | `dom-assert` | a declarative `RenderStep[]` against a jsdom mount | **implemented** as a check `kind:` |
@@ -343,7 +364,7 @@ one multi-package artifact grade each check differently.
 **`function`, `stdin-stdout`, `project` and `service` are not ids at all any more.** `function` was the
 legacy spelling of `call` and `stdin-stdout` of `program`; both are accepted as *derivation inputs*
 (§2.3) and normalise to the current id. `project` and `service` were artifact **shapes** wearing a test
-type's clothing — they are `leetcodeType` values (§2.1), never a `kind:` a check may declare, and
+type's clothing — they are `LeetCode_Type` values (§2.1), never a `kind:` a check may declare, and
 `project` is no longer a registry key either: the five stub envs behind it were deleted, so a tree
 registers nothing and is graded by dispatching its checks.
 
@@ -434,7 +455,7 @@ non-empty value directly after `params:` (other than `[]`) yields an empty list
 #### 2.5.5 `program:` block
 
 Configures the `program` test type: how a case reaches the program, and which
-file is its entry point. Only meaningful for `leetcodeType: package`.
+file is its entry point. Only meaningful for `LeetCode_Type: package`.
 
 ```yaml leetcode
 program:
@@ -492,7 +513,7 @@ Two consequences, both deliberate:
   size-capped (64 KiB) before it is read, so a runaway write fails its case
   instead of the editor.
 
-The `# Setup` starter every language emits already carries this write.
+The `## Setup` starter every language emits already carries this write.
 
 ## 3. Body sections
 
@@ -501,45 +522,62 @@ match exactly (trailing whitespace allowed):
 
 | Section | Heading regex | Level | Slice ends at |
 |---|---|---|---|
-| Description | *(none — prose before the first `#`/`##`)* | — | first `^#+ ` heading |
-| Examples | `^## Examples\s*$` | `##` | next `#`/`##` |
-| Tests | `^## Tests\s*$` | `##` | next `#`/`##` |
-| Final Tests | `^## Final Tests\s*$` | `##` | next `#`/`##` |
-| Setup | `^# Setup\s*$` | `#` | next `#` only |
-| Solutions | `^# Solutions\s*$` | `#` | next `#` only |
-| Attempts | `^# Attempts\s*$` | `#` | next `#` only |
+| Title | `^# <stem>` — the first line after the frontmatter | `#` | its own line |
+| Statement (wire `description`) | *(none — prose after the H1)* | — | first heading of any level (`^#+ `) |
+| Rules | `^## Rules\s*$` | `##` | next `##` |
+| Examples | `^## Examples\s*$` | `##` | next `##` |
+| Tests | `^## Tests\s*$` | `##` | next `##` |
+| Final Tests | `^## Final Tests\s*$` | `##` | next `##` |
+| Files | `^## Files\s*$` | `##` | next `##` |
+| Setup | `^## Setup\s*$` | `##` | next `##` |
+| Solutions | `^## Solutions\s*$` | `##` | next `##` |
+| Attempts | `^## Attempts\s*$` | `##` | next `##` |
 | *(config fence)* | ` ```yaml leetcode ` — **not a section** | — | its own closing fence |
 
-`#`-level sections (Setup / Solutions / Attempts) are **not** terminated by
-`##` sub-headings — those are the language headings inside them.
+Every section is `##` and ends at the next `##`; its children are `###` (a language heading) and
+`####` (a solution label), which never end it.
 
 **A config fence is not a section.** It has no heading, it does not open or
 close one, and it may appear inside any of them — the extractor collects fences
 by their info-string, independent of section structure. The only interaction
-with section slicing is the description (§3.1).
+with section slicing is the statement (§3.1).
 
-Section slicing is **fence-aware** (`sectionBounds`), which matters more in v2
-than it did in v1: a column-0 `#` inside a config fence is a YAML **comment**,
-not a heading, and must not truncate the section that contains it.
+Section slicing is **fence-aware** (`sectionBounds`): a column-0 `#` inside a fence (a YAML
+**comment**, a Python comment) is not a heading and does not truncate the section that holds it.
 
-### 3.1 Description
+### 3.1 Title and statement
 
-The trimmed prose between the closing frontmatter `---` and the first Markdown
-heading (`#` or `##`), **minus every config-fence span**. The whole body
-(trimmed, minus config fences) when there is no heading.
+**The title is the H1, and the H1 is the file stem** (§1; B.2 of the format, D-155). It is the
+first line after the closing frontmatter `---`. `leetcode.create` writes `# <stem>` from the
+`path`; `leetcode.write` refuses an `exercise.title` other than the stem
+(`artifact.title_mismatch{h1, stem}`); a file without an H1 reads with `title` `""` and `vault.validate` reports it (`artifact.title_mismatch`, warning). A
+frontmatter `title:` is an unknown key.
 
-**A config fence sitting between the description and `## Examples` is not part
-of the description** — that is the canonical position for the signature block
-(§2.5), and it falls inside the description slice by position. The parser
+**The statement** (wire `description`) is the trimmed prose after the H1 up to the **first heading
+of any level** outside a fence (D-159), **minus every config-fence span**; the whole rest of the
+body when there is no heading. A `### Note` right under the statement therefore ends it: write
+statement sub-headings inside `## Rules`, or none.
+
+**A config fence sitting between the statement and `## Examples` is not part
+of the statement** — that is the canonical position for the signature block
+(§2.5), and it falls inside the statement slice by position. The parser
 subtracts config-fence spans from the slice, so the fence contributes nothing
 to `parsed.description`.
 
-This is load-bearing, not cosmetic: the panel renders the description through
+This is load-bearing, not cosmetic: the panel renders the statement through
 `renderMarkdownLite`, which has **no fenced-code rule**, so an un-subtracted
 fence would show its raw YAML body as prose on the challenge screen.
 
 A column-0 `#` line *inside* a config fence — a YAML comment — likewise does
-not truncate the description.
+not truncate the statement.
+
+### 3.1b `## Rules`
+
+Optional, first-class (W11): the constraints and the markup contract, right after the statement
+and its config fence. Its text — `###` children such as `### Markup contract` included — is the
+wire `rules` (§10.1), kept **byte for byte** between the heading and the next `##` (trimmed). A
+`## Rules` anywhere in the body is read; a writer emits it at the canonical place, after the
+config fences and before `## Examples`. Absent heading ⇒ no `rules` field.
 
 ### 3.2 `## Examples`
 
@@ -670,29 +708,29 @@ otherwise carry the request off the loopback host.
 Cases bind to their check with a `check=<name>` fence attribute (§9). A bare fence binds only when
 the artifact declares exactly one check.
 
-### 3.4 `# Setup`
+### 3.4 `## Setup`
 
-`## <Language>` headings, each with a fenced code block. Only the **first** fence
+`### <Language>` headings, each with a fenced code block. Only the **first** fence
 per language is taken — a setup is a single starter stub (the function
 definition the solver begins from), never a labelled list. A language with no
 setup falls back to generated boilerplate at Solve It.
 
-### 3.5 `# Solutions`
+### 3.5 `## Solutions`
 
-`## <Language>` → optional `### <Label>` → fenced block. Multiple solutions per
+`### <Language>` → optional `#### <Label>` → fenced block. Multiple solutions per
 language are allowed. Direct (unlabeled) fences under a `##` heading are kept
 separately; when there are 2+, they auto-number `Solution #1`, `#2`, … — a lone
 unlabeled fence keeps no label. Reference solutions are spoilers (collapsed
 behind a `<details>` in the panel).
 
-### 3.6 `# Attempts` *(extension-written)*
+### 3.6 `## Attempts` *(extension-written)*
 
-The attempt trail. `## <Language>` → each fenced block is preceded by a
+The attempt trail. `### <Language>` → each fenced block is preceded by a
 **mandatory** `<!-- attempt: { … } -->` comment (see §4). `appendAttempt`
 prepends, so entries are newest-first per language. A fence whose comment is
 absent, malformed, or missing a required field is skipped (no partial entry).
 
-> Authors normally do not write `# Attempts` by hand — the extension creates and
+> Authors normally do not write `## Attempts` by hand — the extension creates and
 > maintains it on Submit. It is documented here because it is part of the
 > on-disk format the parser reads back.
 
@@ -710,37 +748,43 @@ absent, malformed, or missing a required field is skipped (no partial entry).
   ` ```javascript `. A **bare** ` ``` ` fence is not matched and the block is
   skipped. Trailing whitespace inside a fence is trimmed on parse.
 
-### 3.8 The skeleton *(engine-written: `leetcode.create`, W6)*
+### 3.8 The skeleton *(engine-written: `leetcode.create`, W6; W11 form)*
 
 `leetcode.create` writes exactly these bytes (LF line ends, one trailing newline), the same for
-every `leetcodeType` apart from that one value. Lines in `‹…›` are present only when the request
-gives the field; `title` and `algorithm` are written raw on one line (`single_line`; the parser
-takes the rest of the line, so no quoting), `tags` inline. `status` is always `unsolved`; no
-`# Attempts` section is written. This text is the golden of `skeleton.rs` (T6.2).
+every `LeetCode_Type` apart from that one value. Lines in `‹…›` are present only when the request
+gives the field. There is no `title` in the request (W11, D-155): the H1 is the stem of `path`,
+which the stem rule has already accepted (ARTIFACT_FILE_FORMAT §14.1 — so it holds no `#`, `[`,
+`]`, `^`, line break or edge `_`). `LeetCode_Algorithm` is written raw on one line (`single_line`; the
+parser takes the rest of the line, so no quoting), `tags` inline. `LeetCode_Status` is always
+`unsolved`. `rules` is written byte for byte as `## Rules` after the config fence. No
+`## Attempts` section is written. This text is the golden of `skeleton.rs` (`SkeletonBuilder`).
 
 ~~~md
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: function
-title: Two Sum
-difficulty: easy
-status: unsolved
-‹algorithm: hash-map›
+LeetCode_Type: function
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
+‹LeetCode_Algorithm: hash-map›
 ‹tags: [leetcode, arrays]›
 ---
-
+# Two_Sum
 Describe the problem here.
 
 ```yaml leetcode
 ```
 
+‹## Rules
+
+- Use each element at most once.
+›
 ## Examples
 
 ## Tests
 
-# Setup
+## Setup
 
-# Solutions
+## Solutions
 ~~~
 
 ### 3.9 Canonical form *(engine-written: `leetcode.write`, W7)*
@@ -748,8 +792,9 @@ Describe the problem here.
 What `leetcode.write` emits for content it has no raw text for (new content, a changed block, or no
 layout at all). Unchanged layout blocks are re-emitted byte for byte instead (§10.5).
 
-- **Frontmatter:** the §3.8 skeleton form — spec §2 key order, `title`/`algorithm` raw on one line,
-  `tags` inline `[a, b]`; `status` written as the model holds it.
+- **Frontmatter:** the §3.8 skeleton form — spec §2 key order, `LeetCode_Algorithm` raw on one line,
+  `tags` inline `[a, b]`; `LeetCode_Status` written as the model holds it.
+- **Title:** `# <title>` right after the frontmatter; `title` must equal the file stem (§3.1).
 - **Config:** one ```` ```yaml leetcode ```` fence per group, in this order — signature (`function` /
   `functions`, `params`, `returns`), `test` (scalars and `checks`) with `practice`, then `libs` /
   `packages` / `program`. A key is written only when its value differs from the default (the model has
@@ -760,9 +805,10 @@ layout at all). Unchanged layout blocks are re-emitted byte for byte instead (§
   always for a fence holding an HTTP case (§10.2: kept verbatim).
 - **Values:** bare when they read back unchanged, else double-quoted (config: read by `unquote_pair`;
   test cases: YAML double-quoted with `\\ \" \n \t \r` escapes). A value no form can carry is refused.
-- **Sections:** the description prose, then the `yaml leetcode` fences, then, each only when it has content,
-  `## Examples`, `## Tests`, `## Final Tests`, `## Files`, `# Setup`, `# Solutions` (the language items, then
-  the `solutionFiles` fences), `# Attempts`. With several `checks`, a new `## Tests` / `## Final Tests` is written
+- **Sections:** the H1, the statement prose, then the `yaml leetcode` fences, `## Rules` (when `rules`
+  is present, byte for byte; an empty `rules` writes the bare heading), then, each only when it has content,
+  `## Examples`, `## Tests`, `## Final Tests`, `## Files`, `## Setup`, `## Solutions` (the language items, then
+  the `solutionFiles` fences), `## Attempts`. With several `checks`, a new `## Tests` / `## Final Tests` is written
   one `check=<name>` fence per check (§10.3); with one check or none, bare fences. A section with no content is
   not written.
 
@@ -774,7 +820,7 @@ Both are a single-line JSON object inside an HTML comment, placed **immediately
 before** the code fence they annotate. Parsed by `parseHtmlCommentJson`; never
 throws (malformed ⇒ ignored).
 
-**Solution meta** — optional, on a `# Solutions` fence:
+**Solution meta** — optional, on a `## Solutions` fence:
 
 ~~~md
 <!-- meta: { "solved_at": "2026-07-15T14:32:00Z", "duration": "8m22s" } -->
@@ -786,7 +832,7 @@ public static int[] twoSum(int[] nums, int target) { /* … */ }
 - `solved_at` — ISO-8601 string (optional).
 - `duration` — `XmYs` string (optional).
 
-**Attempt** — mandatory, on every `# Attempts` fence:
+**Attempt** — mandatory, on every `## Attempts` fence:
 
 ~~~md
 <!-- attempt: { "at": "2026-07-15T14:32:00Z", "duration": "8m22s", "passed": true, "bigO": "O(n)", "confidence": "medium" } -->
@@ -961,9 +1007,9 @@ selector rather than failing mid-run.
 
 ## 7. Language headings and aliases
 
-`## <Language>` heading text is stored lower-cased as authored, then resolved to
+`### <Language>` heading text is stored lower-cased as authored, then resolved to
 a canonical `languageId` downstream via `resolveLangId` (the same table the
-`functions:` keys use). So an aliased heading (`## JS`, `## py`) groups under its
+`functions:` keys use). So an aliased heading (`### JS`, `### py`) groups under its
 canonical id (`javascript`, `python`) and matches the language selector. Use the
 canonical name when in doubt: `JavaScript`, `Python`, `Java`.
 
@@ -973,10 +1019,10 @@ canonical name when in doubt: `JavaScript`, `Python`, `Java`.
 
 | Part | Written by |
 |---|---|
-| Frontmatter (except `status`), **every ` ```yaml leetcode ` config fence**, description, `## Examples`, `## Tests`, `## Final Tests`, `# Setup`, `# Solutions` | **Author** |
-| `status:` frontmatter field | **Extension** — `solved` on an all-green Submit, `attempted` on a failing live Submit. A dry run against a stored solution never writes it. |
+| Frontmatter (except `LeetCode_Status`), the H1 (= the stem), **every ` ```yaml leetcode ` config fence**, statement, `## Rules`, `## Examples`, `## Tests`, `## Final Tests`, `## Setup`, `## Solutions` | **Author** |
+| `LeetCode_Status:` frontmatter field | **Extension** — `solved` on an all-green Submit, `attempted` on a failing live Submit. A dry run against a stored solution never writes it. |
 | `<!-- meta: … -->` on a solved solution | **Extension** — on a successful Submit. |
-| `# Attempts` section + `<!-- attempt: … -->` entries | **Extension** — every live Submit (pass or fail), newest-first, in a single read-patch-write alongside the `status` update. |
+| `## Attempts` section + `<!-- attempt: … -->` entries | **Extension** — every live Submit (pass or fail), newest-first, in a single read-patch-write alongside the `status` update. |
 
 `status` + the solved `meta` + the attempt entry are applied in **one**
 read-patch-write per Submit, so a manual edit made between a run's start and its
@@ -986,14 +1032,14 @@ Submit is preserved everywhere except those three writer-owned spots.
 extension decides *what* to record and sends it; the engine patches the three spots under the content hash the client last
 read, re-parses the result and refuses (`leetcode.not_serializable{reason}`, nothing written) any write that would not read
 back as asked. Engine deviations from the TS writer (`deviates_from_ts`): the file's EOL kept, the meta replaced not
-stacked, the meta target only inside `# Solutions`, language ids compared resolved, fenced `## x` lines skipped).
+stacked, the meta target only inside `## Solutions`, language ids compared resolved, fenced `## x` lines skipped).
 
-**The extension cannot author an order violation.** `patchFrontmatterField` —
-its only frontmatter write — replaces `status:` **in place** when the key is
+**The extension cannot author an order violation.** The status write —
+its only frontmatter write — replaces `LeetCode_Status:` **in place** when the key is
 present, and **inserts it at its canonical index** (§2.2) when it is absent,
 reading that index from the same constant the verify rule checks against. This
 is not a detail: a vault artifact that has never been submitted carries no
-`status:`, and appending one before the closing `---` would land it after
+`LeetCode_Status:`, and appending one before the closing `---` would land it after
 `tags:` — the extension writing a file its own verifier then rejects.
 
 **Since protocol 2.6 the engine may also write author sections** (`leetcode.write`, D-45): a client
@@ -1004,19 +1050,18 @@ own writes.
 
 **The extension never writes a config fence.** Config fences are author-owned
 in full: nothing in the extension creates, rewrites, reorders or deletes one.
-The only body writes it makes are `# Attempts` and the solved `<!-- meta: … -->`
-comment, and its only frontmatter write is `status:` — so a config fence, and
+The only body writes it makes are `## Attempts` and the solved `<!-- meta: … -->`
+comment, and its only frontmatter write is `LeetCode_Status:` — so a config fence, and
 the placement the author chose for it, survives every Submit untouched.
 
-The **migrator** (`scripts/migrate-artifact-format.mjs`) is the one tool that
-writes config fences, and it is a one-time author-side v1 → v2 transform run
-explicitly from the CLI, not part of the extension.
+No migrator exists: protocol 3.0 reads only this format (the real vault was converted once, by a
+script outside the engine).
 
 ---
 
 ## 9. `package` and `stack` — multi-file exercises
 
-> **These are `leetcodeType` values, not test types** (§2.1). The ids `project` and
+> **These are `LeetCode_Type` values, not test types** (§2.1). The ids `project` and
 > `service` that used to sit here were an artifact *shape* wearing a test type's clothing;
 > they survive **only** as derivation inputs (§2.3). `project/` remains a directory name
 > under `src/services/test-envs/`, never an id an author writes.
@@ -1106,15 +1151,15 @@ or end in `\n`: the fence closer follows the content's own final line end, so co
 A file **no check references is ungraded scaffolding, explicitly** (the CSS tab exists
 for the solver, not the grader).
 
-### 9.1b `# Solutions` overlays — how a project ships unsolved *and* verifies
+### 9.1b `## Solutions` overlays — how a project ships unsolved *and* verifies
 
 `## Files` holds the **starter** a solver begins from, so grading the tree as authored would
 fail every well-formed exercise by design. A `project` therefore puts its reference
-implementations in `# Solutions`, as fences carrying the **same `path=`** as the starter they
+implementations in `## Solutions`, as fences carrying the **same `path=`** as the starter they
 replace:
 
 ````markdown
-# Solutions
+## Solutions
 
 ```javascript path=src/App.jsx
 export default function App() { /* the working component */ }
@@ -1124,9 +1169,9 @@ export default function App() { /* the working component */ }
 - The verification harness (`verify-exercise.mjs`) grades the tree **with** the overlays
   applied — so a green result means the reference works.
 - A solver's run uses `## Files` as authored; overlays are reference material, exactly as
-  `# Solutions` already sits behind a spoiler in the panel for a `function` exercise.
+  `## Solutions` already sits behind a spoiler in the panel for a `function` exercise.
 - An overlay naming a path `## Files` does not declare is appended rather than dropped.
-- A `# Solutions` fence **without** `path=` is an ordinary function-type reference solution
+- A `## Solutions` fence **without** `path=` is an ordinary function-type reference solution
   and never touches a project's tree, so both grammars coexist in one section.
 
 **A starter that passes is a bug in the exercise**, not a convenience: check it by grading the
@@ -1252,7 +1297,7 @@ This widened fence applies to **every** artifact, `function` included: a second 
 under `## Tests`, previously ignored in silence, is now appended to the suite, and one
 malformed fence costs only its own cases.
 
-### 9.3 `packages:` (`leetcodeType: package` · `stack`)
+### 9.3 `packages:` (`LeetCode_Type: package` · `stack`)
 
 A body config fence (§2.5), canonically placed before `## Files`:
 
@@ -1354,7 +1399,7 @@ the solver's own candidate locally. The argv rules and the per-registry spec gra
 
 ### 9.4 `libs:` — third-party libraries, per registry
 
-A body config fence (§2.5), canonically placed before `# Setup` (a `function`
+A body config fence (§2.5), canonically placed before `## Setup` (a `function`
 artifact) or before `## Files` (a `package` / `stack`) — next to the code it
 installs for:
 
@@ -1509,16 +1554,17 @@ Required = always on the wire. Undeclared value = `LeetCodeExercise::default()` 
 
 | JSON name | Type | Req | Undeclared value | Source of default |
 |---|---|---|---|---|
-| `title` | string | yes | `""` | spec:185, TS parser.service:91 |
-| `leetcodeType` | `function`\|`package`\|`stack` | yes | `"function"` (derived) | spec:225, §2.3 |
-| `difficulty` | `easy`\|`medium`\|`hard` | yes | `"easy"` | spec:186 |
+| `title` | string | yes | `""` | the H1 (§3.1); on disk = the file stem |
+| `leetcodeType` | `function`\|`package`\|`stack` | yes | `"function"` (derived) | disk `LeetCode_Type`, §2.3 |
+| `difficulty` | `easy`\|`medium`\|`hard` | yes | `"easy"` | disk `LeetCode_Difficulty`, §2.2 |
 | `functionName` | string | yes | `""` | spec:457, TS parser.service:94 |
 | `functions` | map lang -> name | no | absent | spec:458 |
-| `algorithm` | string | no | absent | spec:188 |
-| `status` | `unsolved`\|`attempted`\|`solved` | yes | `"unsolved"` | spec:187 |
+| `algorithm` | string | no | absent | disk `LeetCode_Algorithm`, §2.2 |
+| `status` | `unsolved`\|`attempted`\|`solved` | yes | `"unsolved"` | disk `LeetCode_Status`, §2.2 |
 | `params` | `ParamDef[]` | yes | `[]` | spec:459 |
 | `returns` | string | yes | `""` | spec:460, TS parser.service:99 |
-| `description` | string | yes | `""` | TS parser.service:100 |
+| `description` | string | yes | `""` | the statement (§3.1) |
+| `rules` | string | no | absent | the `## Rules` section (§3.1b; W11, additive) |
 | `examples` | `{input, output}[]` (strings) | yes | `[]` | spec §3.2 |
 | `tests` | `TestCase[]` | yes | `[]` | spec §3.3 |
 | `finalTests` | `TestCase[]` | yes | `[]` (raw, no public fallback) | spec §3.3 |
@@ -1555,13 +1601,13 @@ Required = always on the wire. Undeclared value = `LeetCodeExercise::default()` 
 | `LeetCodeSolution` | `language`, `label`?, `code`, `solvedAt`?, `duration`? | - |
 | `Attempt` | `language`, `at`, `duration`, `passed`, `bigO`?, `confidence`?, `code` | `confidence` free string (TS: high/medium/low, not enforced) |
 | `AttemptEntry` | `at`, `duration`, `passed`, `bigO`?, `confidence`?, `code` | - |
-| `LeetCodeSummary` | `title`, `leetcodeType`?, `difficulty`, `status`, `algorithm`?, `tags` | - |
+| `LeetCodeSummary` | `title` (the H1), `leetcodeType`?, `difficulty`, `status`, `algorithm`?, `tags` | - |
 | `FileSpec` | `path`, `language`, `role`, `content` (empty or ending in `\n`, §9.1) | `role`: `editable` `readonly` `hidden` |
 | `LibSpec` | map lang -> string[] | - |
 | `PackageSpec` | `name`, `dir`, `install`, `start`, `ready`?, `exposeAs`? (map), `dependsOn`? | - |
 | `RenderStep` | tag `op`: `click{selector}` `change{selector,value}` `text{selector}` `count{selector}` `attr{selector,name}` `style{selector,property}` | - |
 
-**`language`** (`ExerciseSetup`, `LeetCodeSolution`): the `## <Lang>` heading lower-cased as written
+**`language`** (`ExerciseSetup`, `LeetCodeSolution`): the `### <Lang>` heading lower-cased as written
 (`## TS` reads `"ts"`), never resolved through the §7 alias table, never mapped to a canonical id. A write emits
 `## <language>` and a fence whose info-string is the same word, so send the spelling you want in the file, in
 lower case (`"ts"` writes `## ts`; `"TS"` is refused). `FileSpec.language` is different: the fence's resolved
@@ -1606,7 +1652,7 @@ PROTOCOL §6 lists them. TS files: PP = `services/project-parser.helpers.ts`, PK
 |---|---|---|---|---|
 | W02 | LT:103 | `leetcode.type.unknown` | `declared`, `derived` | leetcodeType: unknown value '{declared}' - using '{derived}' (always `function` since protocol 3.0) |
 | W03 | CB:233 | `leetcode.config.indented` | `line` (the first content line) | config fence: line not at column 0 (kept verbatim) - '{line}' |
-| W04 | CB:269 | `leetcode.config.key_in_frontmatter` | `key` | config fence: '{key}:' belongs in frontmatter - the fence wins here, but the picker and the status writer read frontmatter, so the two will disagree |
+| W04 | CB:269 | `leetcode.config.key_in_frontmatter` | `key` | config fence: '{key}:' belongs in frontmatter - ignored here; the frontmatter value stands (W11, D-159) |
 | W05 | CB:283 | `leetcode.config.duplicate_key` | `key`, `count`, `winner` (`first`/`last` as TS names it) | config: '{key}' is declared in {count} fences - the {winner} occurrence wins |
 | W06 | CB:325 | `leetcode.config.unterminated_fence` | - | config fence: unterminated ```yaml leetcode - no config read from it |
 | W07 | CB:347 | `leetcode.config.hidden_by_open_fence` | - | config: an unterminated ``` fence earlier in the document may hide config fences after it |
@@ -1654,18 +1700,20 @@ PROTOCOL §6 lists them. TS files: PP = `services/project-parser.helpers.ts`, PK
 `leetcode.write` request: `{path, exercise, expectedHash?}`. `path` is a virtual `LeetCode/<name>.md` path;
 `exercise` is the §10.1 object: every Required field must be sent (a missing one is `op.bad_request{reason: "missing field `functionName`"}`), optionals may be omitted and take their §10.1 undeclared value; `warnings` and `unimplementedKinds` are accepted and ignored. Response: `{path, hash}`, the hash of the bytes written.
 
+- **Title:** `exercise.title` must be the stem of `path` (§3.1); any other value is refused
+  `artifact.title_mismatch{h1, stem}` before any I/O, on create and replace alike, the file unchanged.
 - **New file:** omit `expectedHash`. A file already at `path` is refused `file.exists{path, actual}`.
 - **Replace:** `expectedHash` is the hash the last `leetcode.read`, `leetcode.create` or `leetcode.write` of that
   file returned. A different hash is `file.conflict`; a missing file `path.not_found`; a file that is not an
   exercise `leetcode.not_exercise`.
 - **Refusal:** the engine re-parses what it would write and refuses, writing nothing, unless it reads back equal
   to `exercise`: `leetcode.not_serializable{reason, field?}`. `reason` is `status`, `attempts`, `frontmatter`
-  (title, difficulty, algorithm, tags), `fence` (config, tests, files, code), `meta` or `other`; `field` is the
+  (difficulty, algorithm, tags), `other` (also `rules`), `fence` (config, tests, files, code), `meta` or `other`; `field` is the
   first top-level exercise key (§10.1 name) that did not read back, when known. Typical causes: the §10.3 case
   mirror, a `FileSpec.content` without a final `\n` (§9.1), a code string holding a run of three backticks, a
   setup/solution `language` that is not a lower-case fence id (or an attempt `language` that is not canonical), setup/solution/attempt `code` ending in `\n` (an attempt: reason `attempts`), a string holding `\r\n`.
-- **`status` and `attempts`** are written exactly as the exercise holds them (`status` into frontmatter,
-  `attempts` as the `# Attempts` section); nothing is derived from the other. To record one outcome on an
+- **`status` and `attempts`** are written exactly as the exercise holds them (`status` into frontmatter as `LeetCode_Status`,
+  `attempts` as the `## Attempts` section); nothing is derived from the other. To record one outcome on an
   existing file use `leetcode.record_outcome` instead.
 
 The emitted form is §3.9.

@@ -94,7 +94,7 @@ fn files_section_ends_at_a_heading_outside_a_fence() {
 
 #[test]
 fn solution_files_are_path_fences_of_the_top_level_solutions_section() {
-    let body = "# Solutions\n\n## Python\n```python path=a.py\nx\n```\n```python\nplain\n```\n# Attempts\n```ts path=z.ts\nq\n```\n";
+    let body = "## Solutions\n\n### Python\n```python path=a.py\nx\n```\n```python\nplain\n```\n## Attempts\n```ts path=z.ts\nq\n```\n";
     let s = parse("", body);
     assert_eq!(s.solution_files.len(), 1);
     assert_eq!(s.solution_files[0].path, "a.py");
@@ -206,8 +206,8 @@ fn packages_warnings_and_list_come_through() {
 
 #[test]
 fn warning_order_is_near_miss_checks_binding_packages_files_libs_solutions() {
-    let cfg = "titel: x\nlibs:\n  cobol: [x]\npackages: nope\nchecks:\n  - name: a\n    kind: build\n    argv: []\n  - name: b\n    kind: build\n    argv: []";
-    let body = "## Tests\n```json\n[{\"input\":{},\"expected\":1}]\n```\n## Files\n```ts path=a role=x\n```\n# Solutions\n```ts path=b role=y\n```\n";
+    let cfg = "tagz: x\nlibs:\n  cobol: [x]\npackages: nope\nchecks:\n  - name: a\n    kind: build\n    argv: []\n  - name: b\n    kind: build\n    argv: []";
+    let body = "## Tests\n```json\n[{\"input\":{},\"expected\":1}]\n```\n## Files\n```ts path=a role=x\n```\n## Solutions\n```ts path=b role=y\n```\n";
     let s = parse(cfg, body);
     assert_eq!(
         codes(&s),
@@ -287,7 +287,11 @@ fn cross(id: &str, dir: &str) {
             .unwrap();
     let (fm, body) = split_frontmatter(&md);
     let cfg = extract_config_blocks(body);
-    let raw = format!("{}\n{}", without_body_set_keys(fm), cfg.raw);
+    let raw = format!(
+        "{}\n{}",
+        without_body_set_keys(fm),
+        crate::leetcode::config::without_frontmatter_keys(&cfg.raw)
+    );
     let s = parse_project_artifact(&raw, body);
     let got = serde_json::json!({
         "files": s.files, "libs": s.libs, "solutionFiles": s.solution_files, "checks": s.checks,

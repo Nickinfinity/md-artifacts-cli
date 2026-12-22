@@ -154,9 +154,9 @@ mod tests {
         };
         let out = bytes(run(&RecordOutcome { want: w }, SRC));
         // ok.toml's expect_files: status flipped, meta line before the solution fence.
-        let expect = SRC.replace("status: attempted", "status: solved").replace(
-            "## Python\n```python\ndef isAnagram(s, t):\n    return sorted",
-            "## Python\n<!-- meta: { \"solved_at\": \"2026-11-05T10:00:00Z\", \"duration\": \"6m03s\" } -->\n```python\ndef isAnagram(s, t):\n    return sorted",
+        let expect = SRC.replace("LeetCode_Status: attempted", "LeetCode_Status: solved").replace(
+            "### Python\n```python\ndef isAnagram(s, t):\n    return sorted",
+            "### Python\n<!-- meta: { \"solved_at\": \"2026-11-05T10:00:00Z\", \"duration\": \"6m03s\" } -->\n```python\ndef isAnagram(s, t):\n    return sorted",
         );
         assert_eq!(out, expect);
         let status_only = OutcomeExpect {
@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn attempt_code_with_headings_stays_inside_the_fence() {
-        let code = "x\n# Attempts\n---\ny";
+        let code = "x\n## Attempts\n---\ny";
         let out = bytes(run(
             &RecordOutcome {
                 want: want(LeetCodeStatus::Attempted, code),

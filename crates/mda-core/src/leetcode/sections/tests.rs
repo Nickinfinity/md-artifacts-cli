@@ -100,7 +100,7 @@ fn big_numbers_follow_js() {
     assert_eq!(*expected, CaseValue::Int(100));
 }
 
-const TREE: &str = "# Setup\n\n## JavaScript\n```javascript\nfunction f() {}\n```\n```javascript\nsecond\n```\n## Python\nno fence\n\n# Solutions\n\n## Java\n```java\nA\n```\n<!-- meta: {\"solved_at\": \"t\", \"duration\": \"1s\"} -->\n```java\nB\n```\n## Python\n```python\nP\n```\n### Fast\n<!-- meta: {\"duration\": \"3m\"} -->\n```python\nQ  \n```\n### Empty\nnothing\n\n# Attempts\n\n## Java\n<!-- attempt: {\"at\": \"a\", \"duration\": \"1m\", \"passed\": true, \"bigO\": \"O(n)\"} -->\n```java\nx\n```\n<!-- attempt: {\"at\": \"a\", \"passed\": true} -->\n```java\nbad\n```\n```java\nbare\n```\n";
+const TREE: &str = "## Setup\n\n### JavaScript\n```javascript\nfunction f() {}\n```\n```javascript\nsecond\n```\n### Python\nno fence\n\n## Solutions\n\n### Java\n```java\nA\n```\n<!-- meta: {\"solved_at\": \"t\", \"duration\": \"1s\"} -->\n```java\nB\n```\n### Python\n```python\nP\n```\n#### Fast\n<!-- meta: {\"duration\": \"3m\"} -->\n```python\nQ  \n```\n#### Empty\nnothing\n\n## Attempts\n\n### Java\n<!-- attempt: {\"at\": \"a\", \"duration\": \"1m\", \"passed\": true, \"bigO\": \"O(n)\"} -->\n```java\nx\n```\n<!-- attempt: {\"at\": \"a\", \"passed\": true} -->\n```java\nbad\n```\n```java\nbare\n```\n";
 
 #[test]
 fn setups_first_fence_per_language() {
@@ -133,20 +133,20 @@ fn attempts_need_comment_and_required_fields() {
 
 #[test]
 fn split_before_is_the_lookahead_split() {
-    let (lead, c) = split_before("pre\n## a\nx\n## b\n", "## ");
-    assert_eq!((lead, c), ("pre\n", vec!["## a\nx\n", "## b\n"]));
-    assert_eq!(split_before("", "## "), ("", vec![]));
-    assert_eq!(split_before("## a", "## "), ("", vec!["## a"]));
-    assert_eq!(split_before("x ## a\n", "## ").1.len(), 0);
+    let (lead, c) = split_before("pre\n### a\nx\n### b\n", "### ");
+    assert_eq!((lead, c), ("pre\n", vec!["### a\nx\n", "### b\n"]));
+    assert_eq!(split_before("", "### "), ("", vec![]));
+    assert_eq!(split_before("### a", "### "), ("", vec!["### a"]));
+    assert_eq!(split_before("x ## a\n", "### ").1.len(), 0);
 }
 
 #[test]
 fn crlf_and_hostile_inputs_do_not_panic() {
-    let b = "# Setup\r\n\r\n## Java\r\n```java\r\ncode\r\n```\r\n";
+    let b = "## Setup\r\n\r\n### Java\r\n```java\r\ncode\r\n```\r\n";
     assert_eq!(extract_setups(b)[0].code, "code");
     for s in [
-        "# Setup\n## \n```",
-        "# Solutions\n## é\n### \n```é",
+        "## Setup\n### \n```",
+        "## Solutions\n### é\n#### \n```é",
         "## Tests\n```json\n[[[[",
         "## Examples\n```example\ninput:",
     ] {
@@ -158,7 +158,10 @@ fn crlf_and_hostile_inputs_do_not_panic() {
             extract_attempts(s),
         );
     }
-    let big = format!("# Solutions\n## J\n{}", "```java\nx\n```\n".repeat(20_000));
+    let big = format!(
+        "## Solutions\n### J\n{}",
+        "```java\nx\n```\n".repeat(20_000)
+    );
     assert_eq!(extract_solutions(&big).len(), 20_000);
 }
 
@@ -187,8 +190,11 @@ fn conformance_cases_agree_on_section_fields() {
                 continue;
             }
             let (_, body) = crate::leetcode::config::split_frontmatter(&src);
+            let block = crate::leetcode::config::frontmatter_block(&src);
             let got = json!({
-                "description": extract_description(body),
+                "title": split_title(body, block).0,
+                "description": extract_description(split_title(body, block).1),
+                "rules": j(&extract_rules(body)),
                 "examples": j(&extract_examples(body)),
                 "tests": j(&extract_tests(body)),
                 "finalTests": j(&extract_final_tests(body)),
@@ -197,7 +203,9 @@ fn conformance_cases_agree_on_section_fields() {
                 "attempts": j(&tree::extract_attempts(body)),
             });
             for (k, v) in got.as_object().unwrap() {
-                assert_eq!(v, &want[k], "{} field {k}", path.display());
+                // `rules` is absent from a want without a `## Rules` section
+                let w = want.get(k).unwrap_or(&serde_json::Value::Null);
+                assert_eq!(v, w, "{} field {k}", path.display());
             }
             checked += 1;
         }
@@ -213,4 +221,39 @@ fn http_case_travels_verbatim_with_key_order_and_extras() {
         serde_json::to_string(&t).unwrap(),
         r#"[{"expect":{"status":200},"request":{"__proto__":1,"path":"/"},"note":"n"},{"request":5}]"#
     );
+}
+
+#[test]
+fn title_is_the_h1_after_a_frontmatter_block_only() {
+    use crate::leetcode::config::FrontmatterBlock as B;
+    assert_eq!(
+        split_title("# T\nProse.\n", B::Read),
+        ("T".into(), "Prose.\n")
+    );
+    // a skipped (over-cap) block drops the line but names no title; no block: no H1 rule
+    assert_eq!(
+        split_title("# T\nProse.\n", B::Skipped),
+        (String::new(), "Prose.\n")
+    );
+    assert_eq!(split_title("# T\nProse.\n", B::Absent).0, "");
+    assert_eq!(split_title("Prose.\n# T\n", B::Read).0, "");
+    assert_eq!(
+        split_title("# a\u{2028}b\nx", B::Read),
+        (String::new(), "x")
+    );
+}
+
+#[test]
+fn statement_stops_at_the_first_heading_and_rules_keep_their_children() {
+    assert_eq!(
+        extract_description("A\n\n```md\n## no\n```\nB\n## Rules\nr"),
+        "A\n\n```md\n## no\n```\nB"
+    );
+    let body = "## Rules\n\n- a\n```md\n## fenced\n```\n### Markup contract\n- id\n\n## Examples\n";
+    assert_eq!(
+        extract_rules(body).as_deref(),
+        Some("- a\n```md\n## fenced\n```\n### Markup contract\n- id")
+    );
+    assert_eq!(extract_rules("## Examples\n"), None);
+    assert_eq!(extract_rules("## Rules\n").as_deref(), Some(""));
 }

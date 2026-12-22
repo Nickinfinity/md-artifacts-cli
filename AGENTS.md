@@ -3,6 +3,14 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-21): W11 format of plan `refactoring-reformat` (MAC-43) — breaking**: LeetCode exercises on the
+> design note's format: own keys `LeetCode_Type|Difficulty|Status|Algorithm` (+ `MDArtifact_SugDir`, `tags`; `LeetCodeProperties::KEYS`,
+> read only from the frontmatter, a fence-set one warned `leetcode.config.key_in_frontmatter` and ignored, D-159); title = the H1 = the
+> stem (`TitleCheck` now runs for LeetCode: `leetcode.write` refuses `artifact.title_mismatch`, `vault.validate` warns; `artifact.repair_title`
+> still `artifact.unsupported_type`); statement to the first heading of any level; every section `##` (languages `###`, labels `####`);
+> `## Rules` first-class (`rules?` on the exercise, `sections::extract_rules`, emitted after the config fences); `leetcode.create` without
+> `title` (stem from `path`, optional `rules`; `SkeletonBuilder`); `leetcode/guard.rs` → `guard/{mod,outcome,tests}.rs`; specs LEETCODE §1–§3,
+> §10, ARTIFACT LeetCode row / §1.5 / §11, PROTOCOL 3.0 row + §7.3; D-159…D-164; protocol 3.0 (unreleased).
 > **Status (2026-12-20): W11 seam of plan `refactoring-reformat` (MAC-43) — behaviour-neutral**: the LeetCode exercise behind
 > classes: `LeetCodeSectionsPayload` (`payload/leetcode_sections.rs`, Adapter over `leetcode/` parse / emit / patch; the LeetCode kind's
 > payload, `UnsupportedPayload` deleted), `LeetCodeProperties::head` → `LeetCodeHead` (the frontmatter scalars; the `fm.rs` config
@@ -350,7 +358,7 @@ md-artifacts-cli/
 │   │       ├── index/         # indexes (W10): wiki_link.rs (WikiLink, LinkForm, Member, MemberScan, RelPathError, LinkPlan), link_resolver.rs (LinkResolver: scan, members (the callout), plan_members, safe_rel_path, plan, rewrite), deliverable.rs (Deliverable, WholeFileArtifact), artifact_index.rs (ArtifactIndex, OutputConflict), factory.rs (DeliverableFactory), builder.rs (IndexBuilder), healer.rs (LinkHealer, Heal)
 │   │       ├── varset/        # shapes, sub-sets, search text; score.rs: profiles, scores, changes (W5b); scorer.rs SetScorer, applier.rs SetApplier (W9)
 │   │       ├── variables.rs   # Variables-file edits: sub-sets, vars, name rule, shapes (W5)
-│   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7) ; guard.rs LeetCodeRoundTripGuard, skeleton.rs SkeletonBuilder (W11)
+│   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7) ; guard/ LeetCodeRoundTripGuard (mod.rs write, outcome.rs), skeleton.rs SkeletonBuilder (W11)
 │   │       ├── hash.rs        # ContentHash (SHA-256 hex; W4a)
 │   │       ├── ports/         # storage ports (W4a): mod.rs traits · error.rs StoreError · types.rs · budget.rs WalkBudget · rel.rs normal_only · memory/ fakes · contract/ suites (feature `test-fakes`)
 │   │       └── error.rs       # vks.* code constants + VarsError
@@ -525,7 +533,7 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Output file names per kind | `mda-core/src/naming/policy.rs` (`OutputNamePolicy` via `ArtifactKind::output_name`) |
 | Edits to a document (one per change) | `mda-core/src/edit/` (`DocumentEdit`) |
 | read → hash → refuse → edit → serialize → guard → replace | `mda-ops/src/services/artifact/rewriter.rs` (`ArtifactRewriter`; per-kind pre-refusals and title check: `policy.rs` `RewritePolicy`) |
-| LeetCode exercise read / emit / patch entry points · re-parse guards · skeleton · the four `leetcode.*` ops | `mda-core/src/payload/leetcode_sections.rs` (`LeetCodeSectionsPayload`) · `leetcode/guard.rs` (`LeetCodeRoundTripGuard`) · `leetcode/skeleton.rs` (`SkeletonBuilder`) · `mda-ops/src/services/leetcode/` (`LeetCodeService`) |
+| LeetCode exercise read / emit / patch entry points · re-parse guards · skeleton · the four `leetcode.*` ops | `mda-core/src/payload/leetcode_sections.rs` (`LeetCodeSectionsPayload`) · `leetcode/guard/` (`LeetCodeRoundTripGuard`) · `leetcode/skeleton.rs` (`SkeletonBuilder`) · `mda-ops/src/services/leetcode/` (`LeetCodeService`) |
 | Index-link updates on rename | `mda-ops/src/events/` (`LinkRewriter`, subscriber of `ArtifactRenamed`) |
 | Compensation (undo in reverse) | `mda-ops/src/steps.rs` (`StepRunner`) |
 | Vault-authored relative paths (index links, `paths:`) | `mda-core/src/index/link_resolver.rs` — `LinkResolver::safe_rel_path` |

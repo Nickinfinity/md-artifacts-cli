@@ -1,5 +1,6 @@
 //! How the rewriter treats a kind's files (W11, D-153): the pre-refusal and the title check.
 
+use mda_core::document::DocumentParser;
 use mda_core::leetcode::{Discriminator, discriminator};
 use mda_core::model::ParsedArtifact;
 
@@ -20,6 +21,10 @@ pub trait RewritePolicy: Sync {
 
     /// Whether the H1 = file stem rule applies to the result.
     fn check_title(&self) -> bool;
+
+    /// The H1 of patched bytes (generic: the document head; LeetCode: its own parser, whose
+    /// head is not read by the generic parser).
+    fn h1_of(&self, text: &str, path: &str) -> Option<String>;
 }
 
 /// The policy of every generic kind. Pattern: Strategy (concrete).
@@ -73,6 +78,10 @@ impl RewritePolicy for GenericRewrite {
     fn check_title(&self) -> bool {
         true
     }
+
+    fn h1_of(&self, text: &str, path: &str) -> Option<String> {
+        DocumentParser::new().parse(text, path).frontmatter.title
+    }
 }
 
 impl RewritePolicy for LeetCodeRewrite {
@@ -85,7 +94,10 @@ impl RewritePolicy for LeetCodeRewrite {
     }
 
     fn check_title(&self) -> bool {
-        // A LeetCode file's name is the problem's, not its H1 (spec §10).
-        false
+        true
+    }
+
+    fn h1_of(&self, text: &str, _: &str) -> Option<String> {
+        Some(mda_core::leetcode::parse(text).title)
     }
 }

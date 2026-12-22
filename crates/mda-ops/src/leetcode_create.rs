@@ -3,6 +3,7 @@
 
 use mda_core::leetcode::{LeetCodeDifficulty, LeetcodeType, SkeletonInput};
 use mda_core::naming::rules::STEM_RULES;
+use mda_core::naming::stem::StemTitle;
 
 use crate::OpError;
 use crate::artifact::{bad_path, check_dirs, mid_dirs, segments};
@@ -28,7 +29,7 @@ impl OpRun for CreateRequest {
 ///
 /// ```
 /// let r: mda_ops::leetcode_create::CreateRequest = serde_json::from_value(serde_json::json!({
-///     "path": "LeetCode/two-sum.md", "title": "Two Sum", "leetcodeType": "function",
+///     "path": "LeetCode/Two_Sum.md", "leetcodeType": "function",
 ///     "difficulty": "easy"
 /// })).unwrap();
 /// assert!(r.tags.is_none());
@@ -37,19 +38,22 @@ impl OpRun for CreateRequest {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct CreateRequest {
     pub path: String,
-    pub title: String,
     pub leetcode_type: LeetcodeType,
     pub difficulty: LeetCodeDifficulty,
     #[serde(default)]
     pub algorithm: Option<String>,
     #[serde(default)]
     pub tags: Option<Vec<String>>,
+    /// The optional `## Rules` section text.
+    #[serde(default)]
+    pub rules: Option<String>,
 }
 
 impl From<CreateRequest> for SkeletonInput {
+    /// The title is the stem of `path` (D-155): H1 = file name.
     fn from(r: CreateRequest) -> Self {
         SkeletonInput {
-            title: r.title,
+            title: StemTitle::parse(&r.path).as_str().to_owned(),
             leetcode_type: r.leetcode_type,
             difficulty: r.difficulty,
             algorithm: r.algorithm,
@@ -78,7 +82,7 @@ pub(crate) fn check_new_path(
 /// ```
 /// use mda_ops::{testing::Fixture, leetcode_create};
 /// let req: leetcode_create::CreateRequest = serde_json::from_value(serde_json::json!({
-///     "path": "LeetCode/x.md", "title": "X", "leetcodeType": "function", "difficulty": "easy"
+///     "path": "LeetCode/x.md", "leetcodeType": "function", "difficulty": "easy"
 /// })).unwrap();
 /// assert_eq!(Fixture::new(None).with(|cx| leetcode_create::create(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
@@ -93,9 +97,9 @@ mod tests {
     use crate::testing::Fixture;
     use std::path::Path;
 
-    /// Q-49: title/tags are unbounded, so the skeleton size is the only bound; refused before any I/O.
+    /// Q-49: rules/tags are unbounded, so the skeleton size is the only bound; refused before any I/O.
     #[test]
-    fn oversize_title_is_refused_and_nothing_is_created() {
+    fn oversize_rules_are_refused_and_nothing_is_created() {
         let dir = std::env::temp_dir().join(format!("mda-lc-create-big-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join(".obsidian")).unwrap();
@@ -104,11 +108,11 @@ mod tests {
             Fixture::new(Some(crate::Root::new(&dir).unwrap())).with_config_dir(dir.join("cfg"));
         let req = CreateRequest {
             path: "LeetCode/big/x.md".into(),
-            title: "x".repeat(MAX_ARTIFACT_BYTES as usize + 1),
             leetcode_type: LeetcodeType::Function,
             difficulty: LeetCodeDifficulty::Easy,
             algorithm: None,
             tags: None,
+            rules: Some("r".repeat(MAX_ARTIFACT_BYTES as usize + 1)),
         };
         let err = ctx.with(|cx| create(cx, req)).unwrap_err();
         let (file, dir_made) = (
@@ -130,17 +134,44 @@ mod tests {
         crate::services::memory::run("lc-create", |cx, store| {
             let req = CreateRequest {
                 path: "LeetCode/two-sum.md".into(),
-                title: "Two Sum".into(),
                 leetcode_type: LeetcodeType::Function,
                 difficulty: LeetCodeDifficulty::Easy,
                 algorithm: None,
                 tags: None,
+                rules: None,
             };
             let r = create(cx, req).unwrap();
             let bytes = store
                 .read(Path::new("LeetCode/two-sum.md"), 1 << 20)
                 .unwrap();
             assert_eq!(r.hash, mda_core::hash::ContentHash::of(&bytes).as_str());
+        });
+    }
+
+    /// D-155: the H1 is the stem of `path`; a stem the vault rule refuses writes nothing.
+    #[test]
+    fn title_is_the_stem_and_a_bad_stem_is_refused() {
+        use mda_core::ports::ArtifactReader;
+        crate::services::memory::run("lc-create-stem", |cx, store| {
+            let mk = |p: &str| CreateRequest {
+                path: p.into(),
+                leetcode_type: LeetcodeType::Function,
+                difficulty: LeetCodeDifficulty::Easy,
+                algorithm: None,
+                tags: None,
+                rules: Some("- one".into()),
+            };
+            create(cx, mk("LeetCode/Two_Sum.md")).unwrap();
+            let b = store
+                .read(Path::new("LeetCode/Two_Sum.md"), 1 << 20)
+                .unwrap();
+            let t = String::from_utf8(b).unwrap();
+            assert!(t.contains("---\n# Two_Sum\n") && t.contains("## Rules\n\n- one"));
+            for bad in ["LeetCode/a#b.md", "LeetCode/a[b].md", "LeetCode/_a.md"] {
+                assert!(create(cx, mk(bad)).is_err(), "{bad}");
+                let name = bad.trim_start_matches("LeetCode/");
+                assert!(store.read(Path::new(bad), 1 << 20).is_err(), "{name}");
+            }
         });
     }
 }

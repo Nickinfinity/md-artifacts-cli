@@ -41,7 +41,7 @@ pub struct ReadRequest {
 /// # Examples
 ///
 /// ```
-/// let e = mda_core::leetcode::parse("---\ntitle: T\n---\n");
+/// let e = mda_core::leetcode::parse("---\nMDArtifact_Type: LeetCode\n---\n# T\n");
 /// let r = mda_ops::leetcode::ReadResponse { exercise: e, hash: "h".into(), layout: None };
 /// assert_eq!(serde_json::to_value(&r).unwrap()["hash"], "h");
 /// ```

@@ -9,5 +9,5 @@ truncated = false
 issues = [
   { path = "LeetCode/legacy.md", code = "leetcode.not_exercise", severity = "warning", params = {} },
   { path = "LeetCode/note.md", code = "leetcode.not_exercise", severity = "warning", params = {} },
-  { path = "LeetCode/rules.md", code = "leetcode.rule.key_order", severity = "error", params = {key = "leetcodeType", before = "title"} },
+  { path = "LeetCode/rules.md", code = "leetcode.rule.key_order", severity = "error", params = {key = "LeetCode_Type", before = "LeetCode_Difficulty"} },
 ]

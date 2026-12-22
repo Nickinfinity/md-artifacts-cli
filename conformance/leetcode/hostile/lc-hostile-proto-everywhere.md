@@ -1,14 +1,13 @@
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: function
-title: Hostile
-difficulty: easy
-status: unsolved
+LeetCode_Type: function
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
 __proto__: x
 constructor: y
 tags: [leetcode]
 ---
-
+# Hostile
 ```yaml leetcode
 functions:
   __proto__: a

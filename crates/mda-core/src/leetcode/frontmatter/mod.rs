@@ -8,7 +8,7 @@ mod tests;
 
 pub(crate) use fm::parse_frontmatter;
 
-use super::config::{CANONICAL_ORDER, split_frontmatter, top_level_key};
+use super::config::{CANONICAL_ORDER, frontmatter_block, split_frontmatter, top_level_key};
 use super::{LeetCodeSummary, truncate_param};
 use crate::names;
 use crate::parse::fm_lines::lines;
@@ -70,20 +70,22 @@ pub fn is_exercise(src: &str) -> bool {
 }
 
 /// The frontmatter-only summary (TS `parseFrontmatterOnly`; never reads the body). `leetcode_type`
-/// is `Some` only when the frontmatter declares `leetcodeType:` (an unknown value reports the
-/// parse's fallback), never derived from a `test:` block or defaulted (Q-15).
+/// is `Some` only when the frontmatter declares `LeetCode_Type:` (an unknown value reports the
+/// parse's fallback), never derived from a `test:` block or defaulted (Q-15). The title is the H1
+/// right after the frontmatter, the one body line read.
 ///
 /// # Examples
 ///
 /// ```
-/// let s = mda_core::leetcode::summary("---\ntitle: Two Sum\n---\n");
+/// let s = mda_core::leetcode::summary("---\nMDArtifact_Type: LeetCode\n---\n# Two Sum\n");
 /// assert_eq!(s.title, "Two Sum");
 /// assert!(s.tags.is_empty());
 /// ```
 pub fn summary(src: &str) -> LeetCodeSummary {
-    let fm = parse_frontmatter(split_frontmatter(src).0);
+    let (fm_raw, body) = split_frontmatter(src);
+    let fm = parse_frontmatter(fm_raw);
     LeetCodeSummary {
-        title: fm.title.unwrap_or_default(),
+        title: super::sections::split_title(body, frontmatter_block(src)).0,
         leetcode_type: fm.declared_type.is_some().then_some(fm.leetcode_type),
         difficulty: fm.difficulty,
         status: fm.status,
@@ -98,8 +100,8 @@ pub fn summary(src: &str) -> LeetCodeSummary {
 /// # Examples
 ///
 /// ```
-/// let v = mda_core::leetcode::OrderViolation { key: "leetcodeType".into(), before: "title".into() };
-/// assert_eq!(v.key, "leetcodeType");
+/// let v = mda_core::leetcode::OrderViolation { key: "LeetCode_Type".into(), before: "tags".into() };
+/// assert_eq!(v.key, "LeetCode_Type");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderViolation {

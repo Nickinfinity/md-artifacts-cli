@@ -59,6 +59,7 @@ pub enum LayoutField {
     Params,
     Returns,
     Description,
+    Rules,
     Examples(usize),
     Tests(usize),
     FinalTests(usize),

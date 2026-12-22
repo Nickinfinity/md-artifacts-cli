@@ -1,12 +1,11 @@
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: stack
-title: Case
-difficulty: easy
-status: unsolved
+LeetCode_Type: stack
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
 tags: [leetcode]
 ---
-
+# Case
 ```yaml leetcode
 packages:
   - name: nm

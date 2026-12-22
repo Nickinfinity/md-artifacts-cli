@@ -7,7 +7,7 @@ use mda_core::hash::ContentHash;
 use mda_core::model::{ParsedArtifact, PayloadKind};
 use mda_core::parse::decode;
 use mda_core::payload::scope::DefaultsRefusal;
-use mda_core::registry::{ArtifactType, Format};
+use mda_core::registry::ArtifactType;
 
 use super::paths::{artifact_path, generic_path, no_dot_below_root};
 use super::{MAX_ARTIFACT_BYTES, ReadRequest, ReadResponse};
@@ -74,10 +74,7 @@ pub(crate) fn load_at(cx: &ExecutionContext<'_>, r: &Resolved) -> Result<ReadRes
     let content = decode(&bytes);
     let artifact = DocumentParser::new().parse(&content, &r.virt);
     refuse_no_payload(&artifact, &content, &r.virt)?;
-    // LeetCode keeps its own title keys until W11 (D-91).
-    let warnings = (r.ty.info().format != Format::LeetCode)
-        .then(|| TitleCheck::warning(&r.virt, artifact.frontmatter.title.as_deref()))
-        .flatten()
+    let warnings = TitleCheck::warning(&r.virt, artifact.frontmatter.title.as_deref())
         .into_iter()
         .collect();
     Ok(ReadResponse {

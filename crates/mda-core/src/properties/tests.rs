@@ -69,11 +69,11 @@ fn leetcode_keys() {
         of(ArtifactType::LeetCode),
         vec![
             ("MDArtifact_Type", "artifactType", Scalar),
-            ("leetcodeType", "leetcodeType", Scalar),
-            ("title", "title", Scalar),
-            ("difficulty", "difficulty", Scalar),
-            ("status", "status", Scalar),
-            ("algorithm", "algorithm", Scalar),
+            ("LeetCode_Type", "leetcodeType", Scalar),
+            ("LeetCode_Difficulty", "difficulty", Scalar),
+            ("LeetCode_Status", "status", Scalar),
+            ("LeetCode_Algorithm", "algorithm", Scalar),
+            ("MDArtifact_SugDir", "sugDir", List),
             ("tags", "tags", List),
         ]
     );
@@ -110,7 +110,7 @@ fn read_and_write_bind_the_fields() {
     assert_eq!(
         (KindRegistry::of(ArtifactType::LeetCode)
             .props()
-            .find("status")
+            .find("LeetCode_Status")
             .unwrap()
             .write)(&m),
         PropValue::Absent

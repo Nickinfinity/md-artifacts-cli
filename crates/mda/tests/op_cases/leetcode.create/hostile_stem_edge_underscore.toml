@@ -1,0 +1,5 @@
+# W11 🔒 (D-155): the stem becomes the H1, so the stem rule refuses it before any write (sink: no file).
+vault = "vault_leetcode"
+params = { path = "LeetCode/_ab.md", leetcodeType = "function", difficulty = "easy" }
+expect_error = "naming.edge_underscore"
+expect_files = { "LeetCode/_ab.md" = false }

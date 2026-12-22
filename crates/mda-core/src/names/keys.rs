@@ -165,46 +165,46 @@ pub const KEY_MD_INDEX: &str = "MDArtifact_Index";
 /// ```
 pub const KEY_SUG_DIR: &str = "MDArtifact_SugDir";
 
-/// Today's LeetCode frontmatter key `leetcodeType` (`LeetCode_Type` in W11).
+/// The LeetCode frontmatter key `LeetCode_Type` (wire `leetcodeType`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_LEETCODE_TYPE, "leetcodeType");
+/// assert_eq!(mda_core::names::KEY_LEETCODE_TYPE, "LeetCode_Type");
 /// ```
-pub const KEY_LEETCODE_TYPE: &str = "leetcodeType";
+pub const KEY_LEETCODE_TYPE: &str = "LeetCode_Type";
 
-/// Today's LeetCode frontmatter key `difficulty` (`LeetCode_Difficulty` in W11).
+/// The LeetCode frontmatter key `LeetCode_Difficulty` (wire `difficulty`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_DIFFICULTY, "difficulty");
+/// assert_eq!(mda_core::names::KEY_DIFFICULTY, "LeetCode_Difficulty");
 /// ```
-pub const KEY_DIFFICULTY: &str = "difficulty";
+pub const KEY_DIFFICULTY: &str = "LeetCode_Difficulty";
 
-/// Today's LeetCode frontmatter key `status` (`LeetCode_Status` in W11).
+/// The LeetCode frontmatter key `LeetCode_Status` (wire `status`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_STATUS, "status");
+/// assert_eq!(mda_core::names::KEY_STATUS, "LeetCode_Status");
 /// ```
-pub const KEY_STATUS: &str = "status";
+pub const KEY_STATUS: &str = "LeetCode_Status";
 
-/// Today's LeetCode frontmatter key `algorithm` (`LeetCode_Algorithm` in W11).
+/// The LeetCode frontmatter key `LeetCode_Algorithm` (wire `algorithm`).
 ///
 /// Pattern: Value Object (name catalogue).
 ///
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::names::KEY_ALGORITHM, "algorithm");
+/// assert_eq!(mda_core::names::KEY_ALGORITHM, "LeetCode_Algorithm");
 /// ```
-pub const KEY_ALGORITHM: &str = "algorithm";
+pub const KEY_ALGORITHM: &str = "LeetCode_Algorithm";

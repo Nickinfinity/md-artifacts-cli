@@ -2,7 +2,6 @@
 //! (D-55, D-76). One owner of the stop rules, shared by the parser, the writer and the patcher.
 //! Pattern: Value Object (`Head`) with the rule predicates beside it.
 
-use crate::names;
 use crate::parse::fm_lines::frontmatter_end;
 use crate::parse::text::js_trim;
 use crate::payload::read::fence::opener;
@@ -10,13 +9,10 @@ use crate::payload::read::flags::is_flag_line;
 use crate::registry::ArtifactType;
 use std::borrow::Cow;
 
-/// Whether a kind keeps title and description in the body (every kind but LeetCode, whose
-/// frontmatter keeps `title` until W11).
+/// Whether a kind keeps title and description in the body through this module's rules (every
+/// kind but LeetCode, whose statement has its own stop rule: the first `##`).
 pub(crate) fn in_body(t: ArtifactType) -> bool {
-    crate::kinds::KindRegistry::of(t)
-        .props()
-        .find(names::KEY_TITLE)
-        .is_none()
+    t != ArtifactType::LeetCode
 }
 
 /// The line without its `\n` and one trailing `\r`.

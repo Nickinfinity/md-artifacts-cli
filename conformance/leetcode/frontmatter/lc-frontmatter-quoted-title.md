@@ -1,5 +1,5 @@
 ---
 MDArtifact_Type: LeetCode
-title: "Quoted: Title"
-algorithm: 'two-pointer'
+LeetCode_Algorithm: 'two-pointer'
 ---
+# Quoted: Title

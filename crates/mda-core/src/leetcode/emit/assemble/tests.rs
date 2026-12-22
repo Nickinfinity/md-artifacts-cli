@@ -9,17 +9,16 @@ use crate::leetcode::{
 /// fence, two config fences, shared and labelled language headings, solved meta, attempts.
 const RICH: &str = "---
 MDArtifact_Type: LeetCode
-leetcodeType: function
-title: Two Sum
-difficulty: easy
-status: attempted
+LeetCode_Type: function
+LeetCode_Difficulty: easy
+LeetCode_Status: attempted
 # a note
-algorithm: hash-map
+LeetCode_Algorithm: hash-map
 tags:
   - leetcode
   - arrays
 ---
-
+# Two Sum
 Given an array of numbers.
 
 ```yaml leetcode
@@ -71,39 +70,39 @@ practice:
 [{\"input\":{\"nums\":[1,5],\"target\":6},\"expected\":[0,1]}]
 ```
 
-# Setup
+## Setup
 
-## python
+### python
 
 ```python
 def two_sum(nums, target): pass
 ```
 
-## javascript
+### javascript
 
 ```javascript
 function twoSum(nums, target) {}
 ```
 
-# Solutions
+## Solutions
 
-## python
+### python
 
-### Hash Map
+#### Hash Map
 
 <!-- meta: { \"solved_at\": \"2026-01-01\", \"duration\": \"5m\" } -->
 ```python
 def two_sum(nums, target): return [0, 1]
 ```
 
-## java
+### java
 ```java
 class S {}
 ```
 
-# Attempts
+## Attempts
 
-## python
+### python
 <!-- attempt: {\"at\":\"2026-01-02\",\"duration\":\"1m\",\"passed\":false} -->
 ```python
 x
@@ -183,7 +182,7 @@ fn assert_unique_fm_keys(out: &str) {
 
 /// `out` holds every unmapped block's raw text, in order.
 fn assert_unmapped_survive(key: &str, blocks: &[Block], out: &str) {
-    let fm = ["title", "difficulty", "status", "algorithm", "tags"].contains(&key);
+    let fm = ["difficulty", "status", "algorithm", "tags"].contains(&key);
     let mut at = 0;
     for b in blocks {
         let mapped = b.fields.iter().any(|f| key_of(*f) == key);
@@ -284,10 +283,10 @@ fn growth_appends_and_shrink_drops_the_tail() {
         "{out}"
     );
     assert!(
-        !out.contains("## java") && !out.contains("## javascript"),
+        !out.contains("### java") && !out.contains("### javascript"),
         "{out}"
     );
-    assert!(out.contains("## python") && out.contains("### Hash Map"));
+    assert!(out.contains("### python") && out.contains("#### Hash Map"));
 }
 
 #[test]
@@ -325,7 +324,7 @@ fn config_keys_new_and_back_to_default() {
     );
     assert_eq!(out.matches("```yaml leetcode").count(), 1, "{out}");
     // a key with no fence anywhere: new canonical fence
-    let bare = "---\ntitle: T\n---\n\nProse.\n\n## Examples\n";
+    let bare = "---\nMDArtifact_Type: LeetCode\n---\n# T\nProse.\n\n## Examples\n";
     let mut v = parse(bare);
     v.function_name = "f".into();
     let out = assemble(&v, Some(&layout(bare).unwrap())).unwrap();
@@ -357,18 +356,17 @@ fn attempts_are_rebuilt_whole() {
         Ok(()),
         "{out}"
     );
-    assert!(!out.contains("# Attempts"));
+    assert!(!out.contains("## Attempts"));
 }
 
 const PKG: &str = "---
 MDArtifact_Type: LeetCode
-leetcodeType: package
-title: Pkg
-difficulty: easy
-status: unsolved
+LeetCode_Type: package
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
 tags: [leetcode]
 ---
-
+# Pkg
 Build it.
 
 ```yaml leetcode
@@ -416,7 +414,7 @@ body {}
 [{\"input\": {\"n\": 1}, \"expected\": [1]}]
 ```
 
-# Solutions
+## Solutions
 
 ```typescript path=src/lib/cat.ts
 export function f() { return [1]; }
@@ -466,13 +464,13 @@ fn package_exercise_mapping() {
 
 #[test]
 fn custom_frontmatter_keys_survive_a_frontmatter_change() {
-    let src = "---\nMDArtifact_Type: LeetCode\ntitle: T\naliases: [x]\nstatus: unsolved\ncreated: 2026-01-01\nsource:\n  - a\n---\n\nBody.\n";
+    let src = "---\nMDArtifact_Type: LeetCode\naliases: [x]\nLeetCode_Status: unsolved\ncreated: 2026-01-01\nsource:\n  - a\n---\n# T\nBody.\n";
     let x = parse(src);
     let mut y = x.clone();
     y.status = crate::leetcode::LeetCodeStatus::Solved;
     let out = assemble(&y, Some(&layout(src).unwrap())).unwrap();
     assert_eq!(LeetCodeRoundTripGuard.check_write(&y, &out), Ok(()));
-    assert!(out.contains("status: solved\n"), "{out}");
+    assert!(out.contains("LeetCode_Status: solved\n"), "{out}");
     for k in [
         "aliases: [x]\n",
         "created: 2026-01-01\n",
@@ -480,12 +478,12 @@ fn custom_frontmatter_keys_survive_a_frontmatter_change() {
     ] {
         assert!(out.contains(k), "lost {k:?}:\n{out}");
     }
-    assert!(out.contains("---\n\nBody.\n"), "{out}");
+    assert!(out.contains("---\n# T\nBody.\n"), "{out}");
 }
 
 #[test]
 fn a_status_change_keeps_one_line_per_canonical_key() {
-    let src = "---\nMDArtifact_Type: LeetCode\nleetcodeType: function\ntitle: T\ndifficulty: easy\nstatus: attempted\ntags:\n  - a\n  - b\naliases: [x]\n---\n\nBody.\n";
+    let src = "---\nMDArtifact_Type: LeetCode\nLeetCode_Type: function\nLeetCode_Difficulty: easy\nLeetCode_Status: attempted\ntags:\n  - a\n  - b\naliases: [x]\n---\n# T\nBody.\n";
     let x = parse(src);
     let mut y = x.clone();
     y.status = crate::leetcode::LeetCodeStatus::Solved;
@@ -494,10 +492,9 @@ fn a_status_change_keeps_one_line_per_canonical_key() {
     assert_unique_fm_keys(&out);
     for k in [
         "MDArtifact_Type",
-        "leetcodeType",
-        "title",
-        "difficulty",
-        "status",
+        "LeetCode_Type",
+        "LeetCode_Difficulty",
+        "LeetCode_Status",
         "tags",
     ] {
         assert_eq!(
@@ -509,4 +506,81 @@ fn a_status_change_keeps_one_line_per_canonical_key() {
         );
     }
     assert!(out.contains("aliases: [x]\n"));
+}
+
+#[test]
+fn rules_are_added_changed_and_removed_in_their_canonical_place() {
+    let (x, blocks) = rich();
+    assert_eq!(x.rules, None);
+    let mut y = x.clone();
+    y.rules = Some("- one\n- two\n\n### Markup contract\n- id: a".into());
+    let out = assemble(&y, Some(&blocks)).unwrap();
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&y, &out),
+        Ok(()),
+        "{out}"
+    );
+    let at = |p: &str| out.find(p).unwrap_or_else(|| panic!("{p}\n{out}"));
+    // after the statement and the head config fence, before `## Examples`
+    assert!(
+        at("```yaml leetcode") < at("## Rules") && at("## Rules") < at("## Examples"),
+        "{out}"
+    );
+    // changed, then removed, through the layout of the file that holds it
+    let blocks2 = layout(&out).unwrap();
+    let mut z = parse(&out);
+    z.rules = Some("- changed".into());
+    let out2 = assemble(&z, Some(&blocks2)).unwrap();
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&z, &out2),
+        Ok(()),
+        "{out2}"
+    );
+    assert!(
+        !out2.contains("Markup contract") && out2.contains("- changed"),
+        "{out2}"
+    );
+    z.rules = None;
+    let out3 = assemble(&z, Some(&blocks2)).unwrap();
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&z, &out3),
+        Ok(()),
+        "{out3}"
+    );
+    assert!(!out3.contains("Rules"), "{out3}");
+    // unchanged rules stay byte for byte
+    assert_eq!(assemble(&parse(&out), Some(&blocks2)).unwrap(), out);
+    // text that would not read back is refused
+    y.rules = Some("a\n## Tests\nb".into());
+    assert!(assemble(&y, Some(&blocks)).is_err());
+}
+
+#[test]
+fn title_changes_in_the_h1_and_sug_dir_is_carried_before_tags() {
+    let src = "---\nMDArtifact_Type: LeetCode\nLeetCode_Type: function\nLeetCode_Status: unsolved\nMDArtifact_SugDir:\n  - A/B\n  - C\ntags: [x]\n---\n# Old\nBody.\n";
+    let x = parse(src);
+    assert_eq!(x.title, "Old");
+    let mut y = x.clone();
+    y.title = "New".into();
+    y.status = crate::leetcode::LeetCodeStatus::Solved;
+    let out = assemble(&y, Some(&layout(src).unwrap())).unwrap();
+    assert_eq!(
+        LeetCodeRoundTripGuard.check_write(&y, &out),
+        Ok(()),
+        "{out}"
+    );
+    assert!(
+        out.contains("\n---\n# New\nBody.\n") && !out.contains("# Old"),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "LeetCode_Status: solved\nMDArtifact_SugDir:\n  - A/B\n  - C\ntags: [x]\n---\n"
+        ),
+        "{out}"
+    );
+    // no frontmatter change: raw, untouched; an empty title is refused
+    assert_eq!(assemble(&x, Some(&layout(src).unwrap())).unwrap(), src);
+    y.title = String::new();
+    assert!(assemble(&y, Some(&layout(src).unwrap())).is_err());
 }

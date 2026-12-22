@@ -35,7 +35,7 @@ pub use model::*;
 pub use patch::{insert_solved_meta, patch_status, prepend_attempt, validate_language};
 pub use rules::frontmatter_rules;
 pub use shared::{MAX_PARAM_CHARS, resolve_lang_id, truncate_param};
-pub use skeleton::{SkeletonBuilder, SkeletonInput, validate_tag, validate_title};
+pub use skeleton::{SkeletonBuilder, SkeletonInput, validate_scalar, validate_tag};
 // T11.1 reads these from `properties/leetcode.rs`; unused until then.
 #[allow(unused_imports)]
 pub(crate) use kind::{parse_difficulty, parse_status};
@@ -48,7 +48,7 @@ pub(crate) use kind::{parse_difficulty, parse_status};
 ///
 /// ```
 /// use mda_core::leetcode::{parse, LeetcodeType};
-/// let e = parse("---\ntitle: Two Sum\nleetcodeType: package\n---\n\n# Solutions\n");
+/// let e = parse("---\nLeetCode_Type: package\n---\n# Two Sum\n\n## Solutions\n");
 /// assert_eq!(e.title, "Two Sum");
 /// assert_eq!(e.leetcode_type, LeetcodeType::Package);
 /// assert!(e.files.is_some() && e.warnings.is_empty());
@@ -64,7 +64,13 @@ pub fn parse(src: &str) -> LeetCodeExercise {
     let src = &*src;
     let (fm_raw, body) = config::split_frontmatter(src);
     let blocks = config::extract_config_blocks(body);
-    let config_text = format!("{}\n{}", config::without_body_set_keys(fm_raw), blocks.raw);
+    // The frontmatter keys come from the frontmatter only; a fence's copy is warned about, not read.
+    let config_text = format!(
+        "{}\n{}",
+        config::without_body_set_keys(fm_raw),
+        config::without_frontmatter_keys(&blocks.raw)
+    );
+    let (title, statement) = sections::split_title(body, config::frontmatter_block(src));
     let fm = frontmatter::parse_frontmatter(&config_text);
     let lines: Vec<&str> = config_text.split('\n').collect();
     let project = kind::is_multi_file(Some(fm.leetcode_type))
@@ -73,7 +79,7 @@ pub fn parse(src: &str) -> LeetCodeExercise {
         collect_warnings(project.as_ref(), blocks.warnings, &lines, fm.type_warning);
     let (files, checks, packages, solution_files, unimplemented_kinds) = split_project(project);
     LeetCodeExercise {
-        title: fm.title.unwrap_or_default(),
+        title,
         leetcode_type: fm.leetcode_type,
         difficulty: fm.difficulty,
         function_name: fm.function_name.unwrap_or_default(),
@@ -82,7 +88,8 @@ pub fn parse(src: &str) -> LeetCodeExercise {
         status: fm.status,
         params: fm.params,
         returns: fm.returns.unwrap_or_default(),
-        description: sections::extract_description(body),
+        description: sections::extract_description(statement),
+        rules: sections::extract_rules(body),
         examples: sections::extract_examples(body),
         tests: sections::extract_tests(body),
         final_tests: sections::extract_final_tests(body),
@@ -162,7 +169,7 @@ fn split_project(project: Option<project::ProjectSections>) -> ProjectFields {
 mod tests {
     use super::parse;
 
-    const LF: &str = "---\nMDArtifact_Type: LeetCode\nleetcodeType: function\ntitle: T\n---\n\nLine one.\nLine two.\n\n```yaml leetcode\nfunction: f\nparams:\n  - name: a\n    type: int\nreturns: int\n```\n\n## Tests\n```json\n[\n  { \"input\": { \"a\": 1 }, \"expected\": 2 }\n]\n```\n\n# Setup\n\n## Python\n```python\ndef f(a):\n    pass\n```\n\n# Solutions\n\n## Python\n### Mine\n```python\ndef f(a):\n    return a\n```\n";
+    const LF: &str = "---\nMDArtifact_Type: LeetCode\nLeetCode_Type: function\n---\n# T\nLine one.\nLine two.\n\n```yaml leetcode\nfunction: f\nparams:\n  - name: a\n    type: int\nreturns: int\n```\n\n## Tests\n```json\n[\n  { \"input\": { \"a\": 1 }, \"expected\": 2 }\n]\n```\n\n## Setup\n\n### Python\n```python\ndef f(a):\n    pass\n```\n\n## Solutions\n\n### Python\n#### Mine\n```python\ndef f(a):\n    return a\n```\n";
 
     #[test]
     fn crlf_parses_like_lf() {

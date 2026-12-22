@@ -1,4 +1,4 @@
 vault = "vault_leetcode"
-params = { path = "LeetCode/two-sum.md", title = "Two Sum", leetcodeType = "function", difficulty = "easy", algorithm = "hash-map", tags = ["leetcode", "arrays"] }
-expect = { path = "LeetCode/two-sum.md", hash = "b423e7c2f09b7fd3378c827e750546d417097e8657a823d15748ac0adb79071c" }
-expect_files = { "LeetCode/two-sum.md" = "---\nMDArtifact_Type: LeetCode\nleetcodeType: function\ntitle: Two Sum\ndifficulty: easy\nstatus: unsolved\nalgorithm: hash-map\ntags: [leetcode, arrays]\n---\n\nDescribe the problem here.\n\n```yaml leetcode\n```\n\n## Examples\n\n## Tests\n\n# Setup\n\n# Solutions\n" }
+params = { path = "LeetCode/two-sum.md", leetcodeType = "function", difficulty = "easy", algorithm = "hash-map", tags = ["leetcode", "arrays"] }
+expect = { "path" = "LeetCode/two-sum.md", "hash" = "420b2f34852def10f1158dce3f7e7e0766a3b92f1bc758afb5d31558bbe426f5" }
+expect_files = { "LeetCode/two-sum.md" = "---\nMDArtifact_Type: LeetCode\nLeetCode_Type: function\nLeetCode_Difficulty: easy\nLeetCode_Status: unsolved\nLeetCode_Algorithm: hash-map\ntags: [leetcode, arrays]\n---\n# two-sum\nDescribe the problem here.\n\n```yaml leetcode\n```\n\n## Examples\n\n## Tests\n\n## Setup\n\n## Solutions\n" }

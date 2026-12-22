@@ -1,12 +1,11 @@
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: package
-title: Case
-difficulty: easy
-status: unsolved
+LeetCode_Type: package
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
 tags: [leetcode]
 ---
-
+# Case
 ```yaml leetcode
 program:
   channel: socket

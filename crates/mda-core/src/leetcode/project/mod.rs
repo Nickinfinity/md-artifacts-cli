@@ -1,5 +1,5 @@
 //! The `project` half of an artifact (TS `project-parser.helpers.ts`, W4 T4.3; spec §9.1, §9.1b,
-//! §9.4): the `## Files` tree, `# Solutions` overlays, `libs:` (in `decl`), and the unknown-key
+//! §9.4): the `## Files` tree, `## Solutions` overlays, `libs:` (in `decl`), and the unknown-key
 //! warning. `checks:` and the `check=` binding are `checks`. Paths are not validated here: the
 //! writer asserts containment at the point of use. Every `\s`/`\S` is the JS set (`JS_S`).
 
@@ -11,6 +11,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use super::sections::is_section;
 use super::{
     FileRole, FileSpec, LibSpec, PackageSpec, ProjectCheck,
     bounds::section_bounds,
@@ -29,7 +30,7 @@ pub(in crate::leetcode) use decl::split_key_value;
 
 static FILES_RE: LazyLock<Regex> = LazyLock::new(|| compile(&format!("(?m)^## Files{JS_S}*$")));
 static SOLUTIONS_RE: LazyLock<Regex> =
-    LazyLock::new(|| compile(&format!("(?m)^# Solutions{JS_S}*$")));
+    LazyLock::new(|| compile(&format!("(?m)^## Solutions{JS_S}*$")));
 static FENCE_RE: LazyLock<Regex> = LazyLock::new(|| compile(r"(?s)```([^\n]*)\r?\n(.*?)```"));
 
 /// What [`parse_project_artifact`] reads out of an artifact (TS `ProjectSections`).
@@ -43,7 +44,7 @@ pub(crate) struct ProjectSections {
     pub checks: Vec<ProjectCheck>,
     /// `packages:` entries; `[]` when absent and when the block was refused.
     pub packages: Vec<PackageSpec>,
-    /// `# Solutions` fences carrying `path=`: reference overlays for `## Files`.
+    /// `## Solutions` fences carrying `path=`: reference overlays for `## Files`.
     pub solution_files: Vec<FileSpec>,
     pub warnings: Vec<Warning>,
     /// Check kinds declared that nothing implements, deduplicated, first-seen order.
@@ -52,7 +53,7 @@ pub(crate) struct ProjectSections {
 
 /// Parse the `project` grammar of `config_raw` (the merged config text: retained frontmatter plus
 /// every config fence) and `body`. Every step degrades with a warning. Warning order is the TS
-/// call order: near-miss keys, checks, case binding, packages, `## Files`, `libs:`, `# Solutions`.
+/// call order: near-miss keys, checks, case binding, packages, `## Files`, `libs:`, `## Solutions`.
 pub(crate) fn parse_project_artifact(config_raw: &str, body: &str) -> ProjectSections {
     let lines: Vec<&str> = config_raw
         .split('\n')
@@ -64,9 +65,9 @@ pub(crate) fn parse_project_artifact(config_raw: &str, body: &str) -> ProjectSec
     let mut checks = parse_checks(&lines, &mut warnings, &mut unimplemented_kinds);
     bind_cases(&mut checks, body, &mut warnings);
     let packages = parse_packages(&lines, &mut warnings);
-    let files = parse_files(body, &FILES_RE, &is_h1_or_h2, &mut warnings);
+    let files = parse_files(body, &FILES_RE, &is_section, &mut warnings);
     let libs = parse_lib_declarations(&lines, &mut warnings);
-    let solution_files = parse_files(body, &SOLUTIONS_RE, &is_h1, &mut warnings);
+    let solution_files = parse_files(body, &SOLUTIONS_RE, &is_section, &mut warnings);
     ProjectSections {
         files,
         libs,
@@ -76,16 +77,6 @@ pub(crate) fn parse_project_artifact(config_raw: &str, body: &str) -> ProjectSec
         warnings,
         unimplemented_kinds,
     }
-}
-
-/// `^#{1,2} ` on a line.
-fn is_h1_or_h2(line: &str) -> bool {
-    line.starts_with("# ") || line.starts_with("## ")
-}
-
-/// `^# ` on a line: `# Solutions` is a `#`-level section, its `##` headings stay inside it.
-fn is_h1(line: &str) -> bool {
-    line.starts_with("# ")
 }
 
 /// Every fence of a section carrying `path=`. A fence without one is prose, skipped silently.

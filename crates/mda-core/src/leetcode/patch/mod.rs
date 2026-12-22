@@ -9,6 +9,7 @@ use super::bounds::{SectionBounds, section_bounds};
 use super::config::{CANONICAL_ORDER, top_level_key};
 use super::{AttemptEntry, LeetCodeStatus, resolve_lang_id};
 use crate::error::{BadField, NotSerializableReason as Why};
+use crate::names;
 use crate::parse::fm_lines::body_range;
 use crate::parse::fm_lines::lines;
 use crate::parse::text::{compile, js_trim, js_trim_end};
@@ -24,10 +25,10 @@ fn eol_of(raw: &str) -> &'static str {
     }
 }
 
-/// `(heading, boundary)` section search: `# <name>` line to the next top-level `# ` line.
+/// `(heading, boundary)` section search: `## <name>` line to the next `## ` line.
 fn section(raw: &str, name: &str) -> Option<SectionBounds> {
-    let heading: Regex = compile(&format!(r"(?m)^# {name}[ \t]*\r?$"));
-    section_bounds(raw, &heading, &|l: &str| l.starts_with("# "))
+    let heading: Regex = compile(&format!(r"(?m)^## {name}[ \t]*\r?$"));
+    section_bounds(raw, &heading, &super::sections::is_section)
 }
 
 /// Replace `status:` in place (every occurrence, as TS `gm`), or insert it at its canonical index
@@ -38,19 +39,21 @@ fn section(raw: &str, name: &str) -> Option<SectionBounds> {
 ///
 /// ```
 /// use mda_core::leetcode::{LeetCodeStatus, patch_status};
-/// let raw = "---\ndifficulty: easy\ntags: [a]\n---\n";
+/// let raw = "---\nLeetCode_Difficulty: easy\ntags: [a]\n---\n";
 /// assert_eq!(
 ///     patch_status(raw, LeetCodeStatus::Solved).unwrap(),
-///     "---\ndifficulty: easy\nstatus: solved\ntags: [a]\n---\n"
+///     "---\nLeetCode_Difficulty: easy\nLeetCode_Status: solved\ntags: [a]\n---\n"
 /// );
 /// ```
 pub fn patch_status(raw: &str, status: LeetCodeStatus) -> Result<String, Why> {
     let eol = eol_of(raw);
-    let line = match status {
-        LeetCodeStatus::Unsolved => "status: unsolved",
-        LeetCodeStatus::Attempted => "status: attempted",
-        LeetCodeStatus::Solved => "status: solved",
+    let value = match status {
+        LeetCodeStatus::Unsolved => "unsolved",
+        LeetCodeStatus::Attempted => "attempted",
+        LeetCodeStatus::Solved => "solved",
     };
+    let line = format!("{}: {value}", names::KEY_STATUS);
+    let line = line.as_str();
     // `---\n---` is no block for the parser, but TS writes the line into it.
     let opener = format!("---{eol}");
     // The closer must be exactly `---` (TS `/^---$/m`): `----`, `---x`, `--- ` fall through.
@@ -65,7 +68,7 @@ pub fn patch_status(raw: &str, status: LeetCodeStatus) -> Result<String, Why> {
     let mut out = raw.to_owned();
     let present: Vec<_> = fm
         .iter()
-        .filter(|(_, l)| top_level_key(l) == Some("status"))
+        .filter(|(_, l)| top_level_key(l) == Some(names::KEY_STATUS))
         .collect();
     if !present.is_empty() {
         // Back to front so earlier offsets stay valid.
@@ -74,7 +77,7 @@ pub fn patch_status(raw: &str, status: LeetCodeStatus) -> Result<String, Why> {
         }
         return Ok(out);
     }
-    let target = CANONICAL_ORDER.iter().position(|k| *k == "status");
+    let target = CANONICAL_ORDER.iter().position(|k| *k == names::KEY_STATUS);
     let before = fm.iter().find(|(_, l)| {
         let rank = top_level_key(l).and_then(|k| CANONICAL_ORDER.iter().position(|c| *c == k));
         rank > target
@@ -117,16 +120,16 @@ fn fence_openers<'a>(raw: &'a str, b: &SectionBounds) -> Vec<(usize, &'a str)> {
 }
 
 /// Write `<!-- meta: { "solved_at": …, "duration": … } -->` above the language's first bare
-/// fence inside `# Solutions`, replacing a meta line already directly above it (Q-56). An empty
+/// fence inside `## Solutions`, replacing a meta line already directly above it (Q-56). An empty
 /// `duration` writes nothing (as TS). No such fence: `Err(Meta)`; `-->` in a value: `Err(Meta)`.
 ///
 /// # Examples
 ///
 /// ```
 /// use mda_core::leetcode::insert_solved_meta;
-/// let raw = "# Solutions\n```python\nx\n```\n";
+/// let raw = "## Solutions\n```python\nx\n```\n";
 /// let out = insert_solved_meta(raw, "py", "2026-11-05T10:00:00Z", "5m").unwrap();
-/// assert_eq!(out, "# Solutions\n<!-- meta: { \"solved_at\": \"2026-11-05T10:00:00Z\", \"duration\": \"5m\" } -->\n```python\nx\n```\n");
+/// assert_eq!(out, "## Solutions\n<!-- meta: { \"solved_at\": \"2026-11-05T10:00:00Z\", \"duration\": \"5m\" } -->\n```python\nx\n```\n");
 /// ```
 pub fn insert_solved_meta(
     raw: &str,
@@ -187,7 +190,7 @@ fn splice_in(raw: &str, at: usize, text: &str, eol: &str) -> String {
     format!("{before}{lead}{text}{trail}{after}")
 }
 
-/// `(start, entries_start, canonical language)` of each `## <Language>` line of a section body,
+/// `(start, entries_start, canonical language)` of each `### <Language>` line of a section body,
 /// skipping lines inside a fence (deviates from TS, which would split an attempt's code).
 fn lang_headings(body: &str) -> Vec<(usize, usize, String)> {
     let (mut fenced, mut at, mut out) = (false, 0, vec![]);
@@ -198,7 +201,7 @@ fn lang_headings(body: &str) -> Vec<(usize, usize, String)> {
         if l.starts_with("```") {
             fenced = !fenced;
         } else if let (false, Some(t)) = (fenced, text)
-            && let Some(name) = t.strip_prefix("## ").filter(|n| !n.is_empty())
+            && let Some(name) = t.strip_prefix("### ").filter(|n| !n.is_empty())
         {
             out.push((at, at + l.len(), resolve_lang_id(js_trim(name))));
         }
@@ -207,8 +210,8 @@ fn lang_headings(body: &str) -> Vec<(usize, usize, String)> {
     out
 }
 
-/// Prepend one attempt (newest first) under `# Attempts` / `## <Language>`, creating either when
-/// absent (`# Attempts` after `# Solutions`, else at the end). Code holding a ``` run: `Err(Fence)`;
+/// Prepend one attempt (newest first) under `## Attempts` / `### <Language>`, creating either when
+/// absent (`## Attempts` after `## Solutions`, else at the end). Code holding a ``` run: `Err(Fence)`;
 /// `-->` in a comment field: `Err(Meta)`.
 ///
 /// # Examples
@@ -217,8 +220,8 @@ fn lang_headings(body: &str) -> Vec<(usize, usize, String)> {
 /// use mda_core::leetcode::{AttemptEntry, prepend_attempt};
 /// let a = AttemptEntry { at: "t".into(), duration: "1m".into(), passed: true, big_o: None,
 ///     confidence: None, code: "x".into() };
-/// let out = prepend_attempt("# Solutions\n", "python", &a).unwrap();
-/// assert_eq!(out, "# Solutions\n\n# Attempts\n\n## python\n<!-- attempt: {\"at\":\"t\",\"duration\":\"1m\",\"passed\":true} -->\n```python\nx\n```\n");
+/// let out = prepend_attempt("## Solutions\n", "python", &a).unwrap();
+/// assert_eq!(out, "## Solutions\n\n## Attempts\n\n### python\n<!-- attempt: {\"at\":\"t\",\"duration\":\"1m\",\"passed\":true} -->\n```python\nx\n```\n");
 /// ```
 pub fn prepend_attempt(raw: &str, lang: &str, a: &AttemptEntry) -> Result<String, Why> {
     if a.code.contains("```") {
@@ -253,7 +256,7 @@ pub fn prepend_attempt(raw: &str, lang: &str, a: &AttemptEntry) -> Result<String
         return Ok(splice_in(
             raw,
             at,
-            &format!("# Attempts{eol}{eol}## {lang}{eol}{block}"),
+            &format!("## Attempts{eol}{eol}### {lang}{eol}{block}"),
             eol,
         ));
     };
@@ -263,7 +266,7 @@ pub fn prepend_attempt(raw: &str, lang: &str, a: &AttemptEntry) -> Result<String
         return Ok(splice_in(
             raw,
             sec.body_end,
-            &format!("## {lang}{eol}{block}"),
+            &format!("### {lang}{eol}{block}"),
             eol,
         ));
     };
@@ -288,7 +291,7 @@ pub fn prepend_attempt(raw: &str, lang: &str, a: &AttemptEntry) -> Result<String
 /// use mda_core::{error::BadField, leetcode::validate_language};
 /// assert_eq!(validate_language("py").unwrap(), "python");
 /// assert_eq!(validate_language("c++").unwrap(), "cpp");
-/// assert_eq!(validate_language("a\n# Setup").unwrap_err(), BadField::Language);
+/// assert_eq!(validate_language("a\n## Setup").unwrap_err(), BadField::Language);
 /// ```
 pub fn validate_language(lang: &str) -> Result<String, BadField> {
     let id = resolve_lang_id(lang);

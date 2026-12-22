@@ -122,8 +122,8 @@ impl ArtifactRewriter {
             Edited::Bytes(text) => {
                 // The outgoing H1 of a surgical edit is the one in the patched bytes.
                 if policy.check_title() {
-                    let out = DocumentParser::new().parse(&text, err_path);
-                    TitleCheck::refuse(err_path, out.frontmatter.title.as_deref())?;
+                    let h1 = policy.h1_of(&text, err_path);
+                    TitleCheck::refuse(err_path, h1.as_deref())?;
                 }
                 Ok(Prepared::Text(text))
             }
@@ -302,15 +302,18 @@ mod tests {
     }
 
     #[test]
-    fn bytes_on_a_leetcode_file_skip_the_title_check() {
+    fn bytes_on_a_leetcode_file_are_title_checked() {
         run("rw-title", |cx, store| {
             let r = lc(cx, store, LC);
             let h = ContentHash::of(LC);
             let new = "---\nMDArtifact_Type: LeetCode\n---\n# Still not the stem\n\nprose\n";
             let edit = Fixed(Ok(Edited::Bytes(new.into())), EditMode::Bytes);
-            ArtifactRewriter.rewrite(cx, &r, h.as_str(), &edit).unwrap();
+            let e = ArtifactRewriter
+                .rewrite(cx, &r, h.as_str(), &edit)
+                .unwrap_err();
+            assert_eq!(e.code, "artifact.title_mismatch");
             let now = store.read("LeetCode/a.md".as_ref(), 1 << 20).unwrap();
-            assert_eq!(now, new.as_bytes());
+            assert_eq!(now, LC);
         });
     }
 

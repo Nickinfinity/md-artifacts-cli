@@ -20,55 +20,64 @@ fn pair(a: &str, b: &str) -> Option<(String, String)> {
 #[test]
 fn order_reports_first_violation() {
     assert_eq!(
-        ord("title: X\nMDArtifact_Type: LeetCode\n"),
-        pair("MDArtifact_Type", "title")
+        ord("LeetCode_Type: X\nMDArtifact_Type: LeetCode\n"),
+        pair("MDArtifact_Type", "LeetCode_Type")
     );
 }
 
 #[test]
 fn order_ok_cases() {
-    let full = "MDArtifact_Type: LeetCode\nleetcodeType: function\ntitle: Two Sum\ndifficulty: easy\nstatus: unsolved\nalgorithm: array\ntags: [a, b]\n";
+    let full = "MDArtifact_Type: LeetCode\nLeetCode_Type: function\nLeetCode_Difficulty: easy\nLeetCode_Status: unsolved\nLeetCode_Algorithm: array\ntags: [a, b]\n";
     assert_eq!(ord(full), None);
-    assert_eq!(ord("title: X\nstatus: unsolved\n"), None);
+    assert_eq!(ord("LeetCode_Type: X\nLeetCode_Status: unsolved\n"), None);
     assert_eq!(ord(""), None);
     assert_eq!(ord("\n\n\n"), None);
     assert_eq!(
-        ord("MDArtifact_Type: LeetCode\ncustomField: whatever\ntitle: X\n"),
+        ord("MDArtifact_Type: LeetCode\ncustomField: whatever\nLeetCode_Type: X\n"),
         None
     );
 }
 
 #[test]
 fn order_hostile() {
-    assert_eq!(ord("MDArtifact_Type: x\ntitle: X\ntitle: Y\n"), None);
     assert_eq!(
-        ord("title: X\ntitle: Y\nMDArtifact_Type: x\n"),
-        pair("MDArtifact_Type", "title")
-    );
-    assert_eq!(ord("__proto__: 1\nMDArtifact_Type: x\ntitle: X\n"), None);
-    assert_eq!(
-        ord("tags: x\n__proto__: 1\ntitle: Y\n"),
-        pair("title", "tags")
-    );
-    assert_eq!(
-        ord("not-a-key-line-at-all\nMDArtifact_Type: x\ntitle: X\n"),
+        ord("MDArtifact_Type: x\nLeetCode_Type: X\nLeetCode_Type: Y\n"),
         None
     );
     assert_eq!(
-        ord("title: X\r\nMDArtifact_Type: x\r\n"),
-        pair("MDArtifact_Type", "title")
+        ord("LeetCode_Type: X\nLeetCode_Type: Y\nMDArtifact_Type: x\n"),
+        pair("MDArtifact_Type", "LeetCode_Type")
     );
-    let long = format!("{}: 1\nMDArtifact_Type: x\ntitle: X\n", "a".repeat(10_000));
+    assert_eq!(
+        ord("__proto__: 1\nMDArtifact_Type: x\nLeetCode_Type: X\n"),
+        None
+    );
+    assert_eq!(
+        ord("tags: x\n__proto__: 1\nLeetCode_Type: Y\n"),
+        pair("LeetCode_Type", "tags")
+    );
+    assert_eq!(
+        ord("not-a-key-line-at-all\nMDArtifact_Type: x\nLeetCode_Type: X\n"),
+        None
+    );
+    assert_eq!(
+        ord("LeetCode_Type: X\r\nMDArtifact_Type: x\r\n"),
+        pair("MDArtifact_Type", "LeetCode_Type")
+    );
+    let long = format!(
+        "{}: 1\nMDArtifact_Type: x\nLeetCode_Type: X\n",
+        "a".repeat(10_000)
+    );
     assert_eq!(ord(&long), None);
     // an indented key is not top level
-    assert_eq!(ord("title: X\n  MDArtifact_Type: x\n"), None);
+    assert_eq!(ord("LeetCode_Type: X\n  MDArtifact_Type: x\n"), None);
 }
 
 // ---- summary (parseFrontmatterOnly + leetcode-type-derivation end to end) ----
 
 #[test]
 fn summary_reads_the_retained_keys() {
-    let md = "---\nMDArtifact_Type: LeetCode\nleetcodeType: package\ntitle: Two Sum\ndifficulty: hard\nstatus: solved\nalgorithm: hash-map\ntags: [a, b]\n---\nBody\n";
+    let md = "---\nMDArtifact_Type: LeetCode\nLeetCode_Type: package\nLeetCode_Difficulty: hard\nLeetCode_Status: solved\nLeetCode_Algorithm: hash-map\ntags: [a, b]\n---\n# Two Sum\nBody\n";
     let x = summary(md);
     assert_eq!(x.title, "Two Sum");
     assert_eq!(x.leetcode_type, Some(LeetcodeType::Package));
@@ -80,7 +89,7 @@ fn summary_reads_the_retained_keys() {
 
 #[test]
 fn summary_defaults_and_unknown_values() {
-    let x = summary("---\ntitle: Demo\ndifficulty: extreme\nstatus: done\n---\n");
+    let x = summary("---\nLeetCode_Difficulty: extreme\nLeetCode_Status: done\n---\n# Demo\n");
     assert_eq!(x.title, "Demo");
     assert_eq!(x.leetcode_type, None);
     assert_eq!(x.difficulty, LeetCodeDifficulty::Easy);
@@ -91,11 +100,13 @@ fn summary_defaults_and_unknown_values() {
 
 #[test]
 fn summary_block_tags_quoted_values_and_last_wins() {
-    let x = summary("---\ntitle: \"Quoted: Title\"\ntitle: Second\ntags:\n  - a\n  - b\n---\n");
-    assert_eq!(x.title, "Second");
+    let x = summary(
+        "---\nLeetCode_Status: \"solved\"\ntags:\n  - a\n  - b\n---\n# Quoted: Title\n# Second\n",
+    );
+    assert_eq!(x.title, "Quoted: Title");
     assert_eq!(x.tags, s(&["a", "b"]));
     assert_eq!(
-        summary("---\ntitle: \"Q\"\nalgorithm: 'tp'\n---\n")
+        summary("---\nLeetCode_Algorithm: 'tp'\n---\n")
             .algorithm
             .as_deref(),
         Some("'tp'")
@@ -105,21 +116,21 @@ fn summary_block_tags_quoted_values_and_last_wins() {
 #[test]
 fn summary_type_is_declared_only_and_unknown_derives() {
     assert_eq!(
-        summary("---\nleetcodeType: stack\n---\n").leetcode_type,
+        summary("---\nLeetCode_Type: stack\n---\n").leetcode_type,
         Some(LeetcodeType::Stack)
     );
     // frontmatter-only: a v1 test: block does not make an undeclared type
     assert_eq!(
-        summary("---\ntitle: D\ntest:\n  type: service\n---\n").leetcode_type,
+        summary("---\ntest:\n  type: service\n---\n# D\n").leetcode_type,
         None
     );
     // declared but unknown: the parse's fallback (function), as the whole-file parse reports
     assert_eq!(
-        summary("---\nleetcodeType: bogus\n---\n").leetcode_type,
+        summary("---\nLeetCode_Type: bogus\n---\n").leetcode_type,
         Some(LeetcodeType::Function)
     );
     assert_eq!(
-        summary("---\nleetcodeType: __proto__\n---\n").leetcode_type,
+        summary("---\nLeetCode_Type: __proto__\n---\n").leetcode_type,
         Some(LeetcodeType::Function)
     );
 }
@@ -127,7 +138,7 @@ fn summary_type_is_declared_only_and_unknown_derives() {
 #[test]
 fn summary_through_decode_bom_and_crlf() {
     let bytes =
-        b"\xEF\xBB\xBF---\r\nMDArtifact_Type: LeetCode\r\ntitle: Bom\r\ntags: [x]\r\n---\r\nBody\r\n";
+        b"\xEF\xBB\xBF---\r\nMDArtifact_Type: LeetCode\r\ntags: [x]\r\n---\r\n# Bom\r\nBody\r\n";
     let text = decode(bytes);
     assert_eq!(summary(&text).title, "Bom");
     assert_eq!(summary(&text).tags, s(&["x"]));
@@ -137,10 +148,13 @@ fn summary_through_decode_bom_and_crlf() {
 #[test]
 fn summary_ignores_the_body_and_huge_frontmatter() {
     assert_eq!(
-        summary("---\ntitle: A\n---\n```yaml leetcode\nparams: x\n```\ntitle: B\n").title,
+        summary(
+            "---\nMDArtifact_Type: LeetCode\n---\n# A\n```yaml leetcode\nparams: x\n```\ntitle: B\n"
+        )
+        .title,
         "A"
     );
-    let big = format!("---\ntitle: A\n{}\n---\n", "k: v\n".repeat(20_000));
+    let big = format!("---\n{}\n---\n# A\n", "k: v\n".repeat(20_000));
     assert_eq!(summary(&big).title, "");
 }
 
@@ -202,7 +216,7 @@ fn discriminator_last_line_wins() {
 #[test]
 fn discriminator_only_reads_frontmatter_and_truncates() {
     assert_eq!(
-        discriminator("---\ntitle: X\n---\nMDArtifact_Type: LeetCode\n"),
+        discriminator("---\n---\n# X\nMDArtifact_Type: LeetCode\n"),
         Discriminator::Absent
     );
     let long = format!("MDArtifact_Type: {}", "é".repeat(500));
@@ -304,7 +318,7 @@ fn rules_cases_report_the_expected_rule() {
     for (id, src, _) in conformance_cases("frontmatter-order") {
         assert_eq!(
             order_violation(split_fm(&src)).map(|v| v.key),
-            Some("MDArtifact_Type".to_owned()),
+            Some("LeetCode_Difficulty".to_owned()),
             "{id}"
         );
     }

@@ -136,10 +136,14 @@ fn spans_cover_whole_fence_offset_into_body() {
 
 #[test]
 fn retained_key_in_fence_warns_once_per_key() {
-    let r = extract_config_blocks(&fence("status: unsolved"));
+    let r = extract_config_blocks(&fence("LeetCode_Status: unsolved"));
     assert_eq!(codes(&r), ["leetcode.config.key_in_frontmatter"]);
-    assert_eq!(r.warnings[0].params["key"], "status");
-    let twice = extract_config_blocks(&format!("{}\n\n{}", fence("title: A"), fence("title: B")));
+    assert_eq!(r.warnings[0].params["key"], "LeetCode_Status");
+    let twice = extract_config_blocks(&format!(
+        "{}\n\n{}",
+        fence("LeetCode_Status: a"),
+        fence("LeetCode_Status: b")
+    ));
     assert_eq!(codes(&twice), ["leetcode.config.key_in_frontmatter"]);
     assert!(
         extract_config_blocks(&fence("function: f\nreturns: int"))
@@ -152,8 +156,8 @@ fn retained_key_in_fence_warns_once_per_key() {
 fn warning_order_is_scan_then_retained_then_duplicate() {
     let src = format!(
         "{}\n{}\n```py",
-        fence("  status: x\nreturns: 1"),
-        fence("returns: 2\nstatus: y")
+        fence("  LeetCode_Status: x\nreturns: 1"),
+        fence("returns: 2\nLeetCode_Status: y")
     );
     assert_eq!(
         codes(&extract_config_blocks(&src)),
@@ -170,16 +174,16 @@ fn warning_order_is_scan_then_retained_then_duplicate() {
 #[test]
 fn split_frontmatter_cases() {
     assert_eq!(
-        split_frontmatter("---\ntitle: X\n---\nBody text"),
-        ("title: X", "Body text")
+        split_frontmatter("---\nk: X\n---\nBody text"),
+        ("k: X", "Body text")
     );
     assert_eq!(
         split_frontmatter("No frontmatter here"),
         ("", "No frontmatter here")
     );
     assert_eq!(
-        split_frontmatter("---\r\ntitle: X\r\n---\r\nBody"),
-        ("title: X", "Body")
+        split_frontmatter("---\r\nk: X\r\n---\r\nBody"),
+        ("k: X", "Body")
     );
 }
 
@@ -286,7 +290,7 @@ fn hostile_frontmatter_cap_is_inclusive_and_skips_the_block() {
 
 #[test]
 fn hostile_many_fences_and_keys_bound_the_warnings() {
-    let one = "```yaml leetcode\nreturns: int\nk1: 1\nstatus: x\n```\n";
+    let one = "```yaml leetcode\nreturns: int\nk1: 1\nLeetCode_Status: x\n```\n";
     let r = extract_config_blocks(&one.repeat(20_000));
     assert_eq!((r.spans.len(), r.warnings.len()), (20_000, 2));
     assert_eq!(r.warnings[1].params["count"], "20000");

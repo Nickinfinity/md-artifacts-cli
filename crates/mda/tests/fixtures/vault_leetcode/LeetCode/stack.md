@@ -1,10 +1,9 @@
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: stack
-title: Orders API
-difficulty: hard
-status: solved
-algorithm: graph
+LeetCode_Type: stack
+LeetCode_Difficulty: hard
+LeetCode_Status: solved
+LeetCode_Algorithm: graph
 ---
-
+# stack
 Two packages wired to each other at boot.

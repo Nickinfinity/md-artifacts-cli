@@ -5,7 +5,7 @@ use crate::leetcode::emit::testkit::field;
 use crate::leetcode::{LeetCodeDifficulty, LeetCodeStatus, LeetcodeType, parse};
 use serde_json::{Value, json, to_value};
 
-const FM: &str = "---\nMDArtifact_Type: LeetCode\n---\n\n";
+const FM: &str = "---\nMDArtifact_Type: LeetCode\n---\n# T\n\n";
 
 fn parsed(text: &str) -> Value {
     to_value(parse(text)).unwrap_or(Value::Null)
@@ -38,18 +38,11 @@ fn frontmatter_parses_back_every_field() {
         };
         let fm = frontmatter(&x).unwrap();
         assert!(
-            fm.starts_with("---\nMDArtifact_Type: LeetCode\nleetcodeType: ")
+            fm.starts_with("---\nMDArtifact_Type: LeetCode\nLeetCode_Type: ")
                 && fm.ends_with("---\n")
         );
         let (got, want) = (parsed(&fm), to_value(&x).unwrap());
-        for k in [
-            "title",
-            "leetcodeType",
-            "difficulty",
-            "status",
-            "algorithm",
-            "tags",
-        ] {
+        for k in ["leetcodeType", "difficulty", "status", "algorithm", "tags"] {
             assert_eq!(field(&got, k), field(&want, k), "{k}");
         }
     }
@@ -68,15 +61,16 @@ fn frontmatter_refuses_what_it_cannot_carry() {
         ..Default::default()
     };
     for bad in [
-        t(""),
-        t("a\nb"),
-        t("a  b"),
         LeetCodeExercise {
             tags: vec!["a,b".into()],
             ..t("T")
         },
         LeetCodeExercise {
             algorithm: Some(String::new()),
+            ..t("T")
+        },
+        LeetCodeExercise {
+            algorithm: Some("a  b".into()),
             ..t("T")
         },
     ] {
@@ -91,7 +85,7 @@ fn description_parses_back_or_is_refused() {
         ..Default::default()
     })
     .unwrap();
-    let wrap = |d: &str| format!("{fm}\n{d}\n\n## Examples\n");
+    let wrap = |d: &str| format!("{fm}# T\n{d}\n\n## Examples\n");
     for d in [
         "Given nums.\n\nReturn *indices*.",
         "",
@@ -154,7 +148,7 @@ fn setup_parses_back_or_is_refused() {
         language: "python".into(),
         code: "def f():\n    # c\n    pass".into(),
     };
-    let v = parsed(&format!("{FM}# Setup\n\n{}", setup(&s).unwrap()));
+    let v = parsed(&format!("{FM}## Setup\n\n{}", setup(&s).unwrap()));
     assert_eq!(
         field(&v, "setups"),
         json!([{"language": "python", "code": s.code}])
@@ -191,7 +185,7 @@ fn solution_parses_back_or_is_refused() {
         sol("java", Some("Two pointers"), "int a;\n// c"),
         meta,
     ] {
-        let v = parsed(&format!("{FM}# Solutions\n\n{}", solution(&s).unwrap()));
+        let v = parsed(&format!("{FM}## Solutions\n\n{}", solution(&s).unwrap()));
         assert_eq!(field(&v, "solutions"), json!([to_value(&s).unwrap()]));
     }
     let half = LeetCodeSolution {
@@ -211,5 +205,45 @@ fn solution_parses_back_or_is_refused() {
         arrow,
     ] {
         assert!(solution(&bad).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn title_parses_back_or_is_refused() {
+    let t = |title: &str| LeetCodeExercise {
+        title: title.into(),
+        ..Default::default()
+    };
+    for ok in ["Two Sum", "Two_Sum", "a: b", "# hash", "é"] {
+        let text = title(&t(ok)).unwrap();
+        assert_eq!(text, format!("# {ok}\n"));
+        assert_eq!(parse(&format!("{FM_ONLY}{text}")).title, ok);
+    }
+    for bad in ["", "a\nb", "a\rb", "a\u{2028}b", "a\u{7}b", "a\tb"] {
+        assert!(title(&t(bad)).is_err(), "{bad:?}");
+    }
+}
+
+const FM_ONLY: &str = "---\nMDArtifact_Type: LeetCode\n---\n";
+
+#[test]
+fn rules_parse_back_or_are_refused() {
+    let r = |s: &str| LeetCodeExercise {
+        rules: Some(s.into()),
+        ..Default::default()
+    };
+    for ok in [
+        "- a\n- b",
+        "- a\n\n### Markup contract\n- id: x",
+        "text\n```md\n## fenced\n```\nmore",
+        "",
+    ] {
+        let text = rules(&r(ok)).unwrap().unwrap();
+        let back = parse(&format!("{FM}{text}\n## Examples\n"));
+        assert_eq!(back.rules.as_deref(), Some(ok), "{ok:?}");
+    }
+    assert_eq!(rules(&LeetCodeExercise::default()), Ok(None));
+    for bad in [" lead", "trail\n", "a\n## Tests\nb", "open\n```text\nx"] {
+        assert!(rules(&r(bad)).is_err(), "{bad:?}");
     }
 }

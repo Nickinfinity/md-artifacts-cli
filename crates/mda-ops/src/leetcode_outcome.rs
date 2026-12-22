@@ -128,7 +128,7 @@ mod tests {
     fn record_outcome_replaces_through_the_store() {
         crate::services::memory::run("lc-outcome", |cx, store| {
             let text = SkeletonBuilder::new(SkeletonInput {
-                title: "T".into(),
+                title: "t".into(),
                 leetcode_type: LeetcodeType::Function,
                 difficulty: LeetCodeDifficulty::Easy,
                 algorithm: None,

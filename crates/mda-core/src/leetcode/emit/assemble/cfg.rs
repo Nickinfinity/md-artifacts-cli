@@ -145,7 +145,7 @@ impl Asm<'_> {
         match fences.last() {
             Some(f) => self.put(f.close + 1, &format!("\n{}", fresh.join("\n"))),
             None => {
-                let heading = self.blocks.iter().position(|b| b.kind == K::Heading);
+                let heading = self.first_section();
                 let at = heading.unwrap_or(self.blocks.len());
                 self.put(at, &format!("{}\n", fresh.join("\n")));
             }

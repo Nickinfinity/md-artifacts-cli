@@ -29,6 +29,8 @@ impl Env {
         let v = b.join("v");
         std::fs::create_dir_all(v.join(".obsidian")).unwrap();
         std::fs::create_dir_all(v.join("LeetCode")).unwrap();
+        // the H1 is the file stem (D-155)
+        let body = body.replacen("# write", "# w", 1);
         std::fs::write(v.join("LeetCode/w.md"), body).unwrap();
         Env {
             v,
@@ -106,12 +108,21 @@ fn arrow_in_meta_fields_is_refused() {
     refused(&e, json!({"status": "solved", "solved": s}), "meta");
 }
 
+/// A config fence redeclaring `LeetCode_Status` is ignored (the frontmatter wins, a warning); the
+/// outcome still lands and reads back.
 #[test]
-fn status_redeclared_in_a_config_fence_is_refused() {
-    let src = WRITE.replacen("returns: bool\n", "returns: bool\nstatus: unsolved\n", 1);
+fn status_redeclared_in_a_config_fence_is_ignored() {
+    let src = WRITE.replacen(
+        "returns: bool\n",
+        "returns: bool\nLeetCode_Status: unsolved\n",
+        1,
+    );
     assert_ne!(src, WRITE);
     let e = Env::new("status", &src);
-    refused(&e, json!({"status": "solved"}), "status");
+    let r = e.outcome(json!({"status": "solved"}));
+    assert!(r["hash"].is_string(), "{r}");
+    let x = e.call("leetcode.read", &json!({"path": "LeetCode/w.md"}));
+    assert_eq!(x["exercise"]["status"], "solved");
 }
 
 #[test]
@@ -132,7 +143,7 @@ fn crlf_file_gets_crlf_inserts() {
     let r = e.outcome(json!({"status": "solved", "solved": s}));
     assert!(r["hash"].is_string(), "{r}");
     let out = e.bytes();
-    assert!(out.contains("status: solved\r\n"));
+    assert!(out.contains("LeetCode_Status: solved\r\n"));
     assert!(out.contains("-->\r\n```python"));
     assert!(!out.replace("\r\n", "").contains('\n'), "no bare LF");
 }

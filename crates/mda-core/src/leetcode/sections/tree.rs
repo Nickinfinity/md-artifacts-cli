@@ -1,4 +1,4 @@
-//! The `# Setup` / `# Solutions` / `# Attempts` trees: `## <Language>` chunks, `### <Label>`
+//! The `## Setup` / `## Solutions` / `## Attempts` trees: `### <Language>` chunks, `#### <Label>`
 //! sub-chunks, fences with optional `<!-- meta|attempt: {…} -->` comments (TS sections helpers).
 
 use std::sync::LazyLock;
@@ -11,12 +11,12 @@ use super::super::model::{Attempt, ExerciseSetup, LeetCodeSolution};
 use super::super::safe_json::safe_json;
 use crate::parse::text::{JS_S, compile, js_trim, js_trim_end};
 
-fn top_heading(name: &str) -> Regex {
-    compile(&format!("(?m)^# {name}{JS_S}*$"))
+fn section_heading(name: &str) -> Regex {
+    compile(&format!("(?m)^## {name}{JS_S}*$"))
 }
-static SETUP_RE: LazyLock<Regex> = LazyLock::new(|| top_heading("Setup"));
-static SOLUTIONS_RE: LazyLock<Regex> = LazyLock::new(|| top_heading("Solutions"));
-static ATTEMPTS_RE: LazyLock<Regex> = LazyLock::new(|| top_heading("Attempts"));
+static SETUP_RE: LazyLock<Regex> = LazyLock::new(|| section_heading("Setup"));
+static SOLUTIONS_RE: LazyLock<Regex> = LazyLock::new(|| section_heading("Solutions"));
+static ATTEMPTS_RE: LazyLock<Regex> = LazyLock::new(|| section_heading("Attempts"));
 static META_RE: LazyLock<Regex> =
     LazyLock::new(|| compile(&format!(r"(?s)<!-- meta:{JS_S}*(\{{.*?\}}){JS_S}*-->")));
 // `\w` is ASCII in JS: spelled out.
@@ -31,9 +31,9 @@ fn fence_with(tag: &str) -> Regex {
     ))
 }
 
-/// Body of a `#` section: `##` children stay, the next `#` heading outside a fence ends it.
+/// Body of a `##` section: `###` children stay, the next `##` heading outside a fence ends it.
 fn top_section<'a>(body: &'a str, heading: &Regex) -> Option<&'a str> {
-    let b = section_bounds(body, heading, &|l: &str| l.starts_with("# "))?;
+    let b = section_bounds(body, heading, &super::is_section)?;
     body.get(b.heading_end..b.body_end)
 }
 
@@ -71,15 +71,15 @@ fn heading_of<'a>(chunk: &'a str, prefix: &str) -> Option<(&'a str, &'a str)> {
 }
 
 fn language_chunks(section: &str) -> Vec<(String, &str)> {
-    split_before(section, "## ")
+    split_before(section, "### ")
         .1
         .into_iter()
-        .filter_map(|c| heading_of(c, "## "))
+        .filter_map(|c| heading_of(c, "### "))
         .map(|(h, rest)| (h.to_lowercase(), rest))
         .collect()
 }
 
-/// `# Setup`: the first fence under each `## <Language>`.
+/// `## Setup`: the first fence under each `### <Language>`.
 pub(crate) fn extract_setups(body: &str) -> Vec<ExerciseSetup> {
     let Some(section) = top_section(body, &SETUP_RE) else {
         return Vec::new();
@@ -93,7 +93,7 @@ pub(crate) fn extract_setups(body: &str) -> Vec<ExerciseSetup> {
         .collect()
 }
 
-/// `# Solutions`: per language, direct fences (auto-numbered `Solution #N` when 2+) then `###`
+/// `## Solutions`: per language, direct fences (auto-numbered `Solution #N` when 2+) then `####`
 /// labelled ones.
 pub(crate) fn extract_solutions(body: &str) -> Vec<LeetCodeSolution> {
     let Some(section) = top_section(body, &SOLUTIONS_RE) else {
@@ -101,7 +101,7 @@ pub(crate) fn extract_solutions(body: &str) -> Vec<LeetCodeSolution> {
     };
     let mut out = Vec::new();
     for (language, rest) in language_chunks(section) {
-        let (lead, labelled) = split_before(rest, "### ");
+        let (lead, labelled) = split_before(rest, "#### ");
         let mut direct: Vec<LeetCodeSolution> = FENCE_W_META
             .captures_iter(lead)
             .map(|c| solution(&language, None, c.get(2), c.get(1)))
@@ -113,7 +113,7 @@ pub(crate) fn extract_solutions(body: &str) -> Vec<LeetCodeSolution> {
         }
         out.extend(direct);
         for chunk in labelled {
-            let Some((label, rest)) = heading_of(chunk, "### ") else {
+            let Some((label, rest)) = heading_of(chunk, "#### ") else {
                 continue;
             };
             let Some(fence) = FENCE_LANG.captures(rest) else {
@@ -160,7 +160,7 @@ fn comment_json(raw: &str) -> Option<serde_json::Map<String, Value>> {
     }
 }
 
-/// `# Attempts`: each fence needs an `<!-- attempt: {…} -->` with string `at` and `duration` and
+/// `## Attempts`: each fence needs an `<!-- attempt: {…} -->` with string `at` and `duration` and
 /// boolean `passed`; any other fence is skipped.
 pub(crate) fn extract_attempts(body: &str) -> Vec<Attempt> {
     let Some(section) = top_section(body, &ATTEMPTS_RE) else {

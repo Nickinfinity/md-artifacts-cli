@@ -1,9 +1,8 @@
 ---
 MDArtifact_Type: LeetCode
-leetcodeType: function
-title: Case
-difficulty: hard
-status: solved
+LeetCode_Type: function
+LeetCode_Difficulty: hard
+LeetCode_Status: solved
 tags: [leetcode]
 ---
-
+# Case

@@ -72,12 +72,43 @@ pub(crate) fn kv_line(line: &str) -> Option<(&str, &str)> {
 /// Raw frontmatter with every body-set key's line and indented continuation lines removed (TS
 /// `withoutBodySetKeys`). Splits on a bare `\n` so CRLF survives; a blank line ends a block.
 pub(crate) fn without_body_set_keys(fm_raw: &str) -> String {
+    without_keys(fm_raw, |k| BODY_SET_KEYS.contains(&k))
+}
+
+/// Config-fence text without the frontmatter keys (`LeetCode_*`, `tags`, ...): those are read from
+/// the frontmatter only.
+pub(crate) fn without_frontmatter_keys(raw: &str) -> String {
+    without_keys(raw, |k| RETAINED_FM_KEYS.contains(&k))
+}
+
+/// What the file opens with, for the H1 rule: the title is the H1 after a *read* block; after an
+/// over-cap (skipped) block the H1 line is still not statement, but names no title.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FrontmatterBlock {
+    /// No closed block.
+    Absent,
+    /// A block over 64 KiB: skipped.
+    Skipped,
+    /// A block that is read.
+    Read,
+}
+
+/// Classify the opening of `content`.
+pub(crate) fn frontmatter_block(content: &str) -> FrontmatterBlock {
+    match (body_range(content).is_some(), frontmatter_end(content)) {
+        (false, _) => FrontmatterBlock::Absent,
+        (true, end) if end > MAX_FRONTMATTER_BYTES => FrontmatterBlock::Skipped,
+        _ => FrontmatterBlock::Read,
+    }
+}
+
+fn without_keys(raw: &str, drop: impl Fn(&str) -> bool) -> String {
     let mut kept: Vec<&str> = vec![];
     let mut dropping = false;
-    for line in fm_raw.split('\n') {
+    for line in raw.split('\n') {
         let bare = line.strip_suffix('\r').unwrap_or(line);
         if let Some(key) = top_level_key(bare) {
-            dropping = BODY_SET_KEYS.contains(&key);
+            dropping = drop(key);
         } else if dropping && !starts_with_ws(bare) {
             dropping = false;
         }
@@ -144,11 +175,11 @@ mod order_tests {
             super::CANONICAL_ORDER,
             [
                 "MDArtifact_Type",
-                "leetcodeType",
-                "title",
-                "difficulty",
-                "status",
-                "algorithm",
+                "LeetCode_Type",
+                "LeetCode_Difficulty",
+                "LeetCode_Status",
+                "LeetCode_Algorithm",
+                "MDArtifact_SugDir",
                 "tags"
             ]
         );
