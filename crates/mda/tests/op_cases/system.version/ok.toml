@@ -1,1 +1,1 @@
-expect = { engine = "0.16.0", protocol = "3.0" }
+expect = { engine = "0.17.0", protocol = "3.0" }

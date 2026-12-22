@@ -3,6 +3,9 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-21): engine `0.17.0` — plan `refactoring-reformat` complete (W1–W12, MAC-33…MAC-44)**: the release is engine
+> **0.17.0** with protocol **3.0** (user ruling: not 1.0.0; D-8 amended, D-182); PR `feature/refactoring-reformat` → `develop`, tag
+> `v0.17.0` after the merge; the extension cutovers (D-6) follow in their repos.
 > **Status (2026-12-21): W12 format of plan `refactoring-reformat` (MAC-44) — breaking**: `vault.validate` reports a refused note with
 > exactly the loaders' one refusal (`LoadRefusalRule` = `LoadRefusal::first`, `artifact.no_payload` now an error; spec `IsRefused` gates every
 > other generic rule, D-181) and warns `artifact.payload_shape{path, expected: bash|one_block|yaml_vks}` (`PayloadShapeRule`, `ShapeVisitor`
