@@ -8,6 +8,8 @@ use crate::command::catalog::OpCatalog;
 use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, factory, respond};
 
 /// `system.version` takes no params.
+///
+/// Pattern: DTO (request).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VersionRequest {}
@@ -24,6 +26,8 @@ impl OpRun for VersionRequest {
 }
 
 /// The engine and protocol versions.
+///
+/// Pattern: DTO (response).
 #[derive(Serialize)]
 pub struct VersionResponse {
     pub engine: String,
@@ -31,6 +35,8 @@ pub struct VersionResponse {
 }
 
 /// `system.ops` takes no params.
+///
+/// Pattern: DTO (request).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ListOpsRequest {}
@@ -47,12 +53,16 @@ impl OpRun for ListOpsRequest {
 }
 
 /// Every registered op.
+///
+/// Pattern: DTO (response).
 #[derive(Serialize)]
 pub struct ListOpsResponse {
     pub ops: Vec<OpInfo>,
 }
 
 /// One op's name, summary and class (what it may touch; protocol 3.0, D-14).
+///
+/// Pattern: DTO (response row).
 #[derive(Serialize)]
 pub struct OpInfo {
     pub name: String,

@@ -7,7 +7,8 @@
 //! A hit is a whole-word identifier, reported as `path:line`. Exempt: `leetcode/skeleton.rs`
 //! (its own test-local `const TYPES`) and this file.
 
-use std::path::{Path, PathBuf};
+use source_scan::rs_files;
+use std::path::Path;
 
 const EXEMPT: [&str; 3] = [
     "crates/mda-core/src/kinds/",
@@ -15,110 +16,8 @@ const EXEMPT: [&str; 3] = [
     "crates/mda/tests/no_types_table.rs",
 ];
 
-// `code_text` is the char-state scanner of crates/mda-core/tests/no_key_literals.rs, condensed
-// (test crates cannot share code).
-
-/// Source with comments, strings and chars blanked (newlines kept for line numbers).
-fn code_text(src: &str) -> String {
-    let c: Vec<char> = src.chars().collect();
-    let mut out = String::new();
-    let mut i = 0;
-    let at = |k: usize| c.get(k).copied();
-    while let Some(ch) = at(i) {
-        match (ch, at(i + 1)) {
-            ('/', Some('/')) => {
-                while at(i).is_some_and(|x| x != '\n') {
-                    i += 1;
-                }
-            }
-            ('/', Some('*')) => {
-                let mut nest = 0;
-                while let Some(x) = at(i) {
-                    match (x, at(i + 1)) {
-                        ('/', Some('*')) => {
-                            nest += 1;
-                            i += 2;
-                        }
-                        ('*', Some('/')) => {
-                            nest -= 1;
-                            i += 2;
-                            if nest == 0 {
-                                break;
-                            }
-                        }
-                        _ => {
-                            if x == '\n' {
-                                out.push('\n');
-                            }
-                            i += 1;
-                        }
-                    }
-                }
-            }
-            ('r', Some('#' | '"'))
-                if !i
-                    .checked_sub(1)
-                    .and_then(at)
-                    .is_some_and(|p| p.is_alphanumeric() || p == '_') =>
-            {
-                // raw string `r#"…"#`: skip to `"` followed by the same number of `#`.
-                let mut j = i + 1;
-                let mut hashes = 0;
-                while at(j) == Some('#') {
-                    hashes += 1;
-                    j += 1;
-                }
-                if at(j) != Some('"') {
-                    out.push(ch);
-                    i += 1;
-                    continue;
-                }
-                j += 1;
-                while let Some(x) = at(j) {
-                    if x == '"' && (1..=hashes).all(|k| at(j + k) == Some('#')) {
-                        j += 1 + hashes;
-                        break;
-                    }
-                    if x == '\n' {
-                        out.push('\n');
-                    }
-                    j += 1;
-                }
-                i = j;
-            }
-            ('"', _) => {
-                i += 1;
-                while let Some(x) = at(i) {
-                    if x == '"' {
-                        break;
-                    }
-                    if x == '\\' {
-                        i += 1;
-                    }
-                    if at(i) == Some('\n') {
-                        out.push('\n');
-                    }
-                    i += 1;
-                }
-                i += 1;
-            }
-            ('\'', _) => {
-                if at(i + 1) == Some('\\') && at(i + 3) == Some('\'') {
-                    i += 4;
-                } else if at(i + 2) == Some('\'') {
-                    i += 3;
-                } else {
-                    i += 1;
-                }
-            }
-            _ => {
-                out.push(ch);
-                i += 1;
-            }
-        }
-    }
-    out
-}
+mod source_scan;
+use source_scan::code_text;
 
 /// The line numbers of every whole-word `TYPES` / `TypeInfo` in code position.
 fn hits(src: &str) -> Vec<usize> {
@@ -130,20 +29,6 @@ fn hits(src: &str) -> Vec<usize> {
         }
     }
     found
-}
-
-fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for e in rd.flatten() {
-        let p = e.path();
-        if p.is_dir() {
-            rs_files(&p, out);
-        } else if p.extension().is_some_and(|x| x == "rs") {
-            out.push(p);
-        }
-    }
 }
 
 #[test]

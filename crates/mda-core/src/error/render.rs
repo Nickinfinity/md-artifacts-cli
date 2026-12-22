@@ -66,6 +66,8 @@ impl RenderLimit {
 
 /// A render expansion limit was reached: the whole render is refused (never truncated).
 ///
+/// Pattern: Value Object (error).
+///
 /// # Examples
 ///
 /// ```

@@ -97,6 +97,8 @@ pub fn summary(src: &str) -> LeetCodeSummary {
 /// The first canonical-order violation: `key` must come before `before` (D-29 rule 2 params; TS
 /// `orderViolation` returns prose, the engine returns data).
 ///
+/// Pattern: Value Object (violation report).
+///
 /// # Examples
 ///
 /// ```

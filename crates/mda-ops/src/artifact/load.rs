@@ -4,17 +4,16 @@ use std::path::Path;
 
 use mda_core::document::DocumentParser;
 use mda_core::hash::ContentHash;
-use mda_core::model::{ParsedArtifact, PayloadKind};
+use mda_core::model::ParsedArtifact;
 use mda_core::parse::decode;
-use mda_core::payload::scope::DefaultsRefusal;
-use mda_core::registry::ArtifactType;
+use mda_core::validate::LoadRefusal;
 
 use super::paths::{artifact_path, generic_path, no_dot_below_root};
 use super::{MAX_ARTIFACT_BYTES, ReadRequest, ReadResponse};
+use crate::OpError;
 use crate::command::ExecutionContext;
 use crate::location::{Resolved, physical};
 use crate::services::artifact::TitleCheck;
-use crate::{OpError, error};
 
 /// `locate` for the generic ops: refuses non-artifact-format types before `locate`'s I/O.
 pub(crate) fn locate_generic(cx: &ExecutionContext<'_>, virt: &str) -> Result<Resolved, OpError> {
@@ -40,29 +39,8 @@ pub(crate) fn refuse_no_payload(
     content: &str,
     path: &str,
 ) -> Result<(), OpError> {
-    let fm = &a.frontmatter;
-    let refusal = DocumentParser::new().defaults_refusal(content, a);
-    // D-130: a note whose first fence is a defaults fence with a code fence behind it is unbound,
-    // not payload-less; the scope's verdict wins over `no_payload` only then.
-    if fm.artifact_type != ArtifactType::Variables
-        && fm.index != Some(true)
-        && a.layout.payload == PayloadKind::Fence
-        && a.blocks.is_empty()
-        && !DocumentParser::new().has_code_fence(content)
-        && refusal != Some(DefaultsRefusal::Unbound)
-    {
-        return Err(OpError::new(error::ARTIFACT_NO_PAYLOAD).with("path", path));
-    }
-    if DocumentParser::new().markdown_fence(a) {
-        return Err(OpError::new(error::ARTIFACT_MARKDOWN_FENCE).with("path", path));
-    }
-    match refusal {
-        Some(DefaultsRefusal::Unbound) => {
-            Err(OpError::new(error::ARTIFACT_DEFAULTS_UNBOUND).with("path", path))
-        }
-        Some(DefaultsRefusal::Duplicate) => {
-            Err(OpError::new(error::ARTIFACT_DEFAULTS_DUPLICATE).with("path", path))
-        }
+    match LoadRefusal::new().first(content, a) {
+        Some(code) => Err(OpError::new(code).with("path", path)),
         None => Ok(()),
     }
 }

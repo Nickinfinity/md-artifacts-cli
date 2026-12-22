@@ -52,6 +52,8 @@ impl PrefillSource {
 
 /// `artifact.prefill` params.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```

@@ -5,6 +5,8 @@ use mda_core::registry::ArtifactType;
 
 /// `artifact.read` params: a vault-relative POSIX path `<TypeDir>/<rel>.md`.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -33,6 +35,8 @@ impl crate::command::OpRun for ReadRequest {
 }
 
 /// `artifact.tree` params: a type and an optional sub-directory of its type directory.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -67,6 +71,8 @@ impl crate::command::OpRun for TreeRequest {
 /// `artifact.read` response: the parsed file plus the SHA-256 `hash` of the exact bytes parsed —
 /// the hash a client sends back with its next write (W-9).
 ///
+/// Pattern: DTO (response).
+///
 /// # Examples
 ///
 /// ```
@@ -88,6 +94,8 @@ pub struct ReadResponse {
 
 /// One level of a type directory: sub-directory names, then files.
 ///
+/// Pattern: DTO (response).
+///
 /// # Examples
 ///
 /// ```
@@ -101,6 +109,8 @@ pub struct TreeResponse {
 }
 
 /// One `.md` file in a listing; `error` set (and the parsed fields `None`) when it failed to read.
+///
+/// Pattern: DTO (response row).
 ///
 /// # Examples
 ///
@@ -128,6 +138,8 @@ pub struct TreeFile {
 
 /// The LeetCode fields of a tree row.
 ///
+/// Pattern: DTO (response row).
+///
 /// # Examples
 ///
 /// ```
@@ -149,6 +161,8 @@ pub struct LeetCodeTree {
 }
 
 /// Why one listed file could not be read.
+///
+/// Pattern: DTO (response row).
 ///
 /// # Examples
 ///

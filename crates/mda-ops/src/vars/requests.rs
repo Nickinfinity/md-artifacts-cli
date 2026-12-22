@@ -10,6 +10,8 @@ fn empty_value() -> VksValue {
 /// `vars.file.new` params: a blank Variables file `<dir>/<slug(title)>.md` (`dir` defaults to
 /// `Variables`, must be it or under it).
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -30,6 +32,8 @@ pub struct NewFileRequest {
 
 /// `vars.meta.tags` params: replace the file's tags (`[]` clears them).
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -47,6 +51,8 @@ pub struct TagsRequest {
 
 /// `vars.subset.add` params: append an empty sub-set `heading`.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -63,6 +69,8 @@ pub struct SubsetAddRequest {
 }
 
 /// `vars.subset.rename` params: give `subset` the new `heading`.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -82,6 +90,8 @@ pub struct SubsetRenameRequest {
 
 /// `vars.subset.describe` params: set (`""` removes) the description of `subset`.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -100,6 +110,8 @@ pub struct SubsetDescribeRequest {
 
 /// `vars.subset.delete` params: delete `subset`.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -116,6 +128,8 @@ pub struct SubsetDeleteRequest {
 }
 
 /// `vars.var.add` params: add `name` (value defaults to `""`) to `subset` (absent = untitled block).
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -138,6 +152,8 @@ pub struct VarAddRequest {
 
 /// `vars.var.rename` params: rename `name` to `newName`, keeping its value.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -158,6 +174,8 @@ pub struct VarRenameRequest {
 
 /// `vars.var.set` params: set `name` to `value` (a string, list or record).
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -177,6 +195,8 @@ pub struct VarSetRequest {
 }
 
 /// `vars.var.delete` params: delete every var named `name`.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///

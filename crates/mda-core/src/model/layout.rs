@@ -41,6 +41,8 @@ impl PayloadKind {
 /// One flagged region's surroundings: its flag name, the notes before its start flag and whether
 /// it is wrapped in `***` visual rules.
 ///
+/// Pattern: Value Object (layout carrier).
+///
 /// # Examples
 ///
 /// ```
@@ -64,6 +66,8 @@ pub struct RegionLayout {
 }
 
 /// The payload's layout. Default (fenced, nothing else) is omitted from every JSON shape.
+///
+/// Pattern: Value Object (layout carrier).
 ///
 /// # Examples
 ///

@@ -156,6 +156,8 @@ impl Limit {
 /// A rejected `vks` fence: a code plus string params, `line` always present (1-based within the
 /// fence body; `0` for the body-size limit). Same JSON shape as `OpError`.
 ///
+/// Pattern: Value Object (error).
+///
 /// # Examples
 ///
 /// ```

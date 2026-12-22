@@ -18,6 +18,8 @@ use crate::{OpError, error};
 
 /// `varsets.match` params: the artifact and an optional block index.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -33,6 +35,8 @@ pub struct MatchRequest {
 }
 
 /// `varsets.apply` params: the Variables file, an optional sub-set, the client's current values.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -51,6 +55,8 @@ pub struct ApplyRequest {
 }
 
 /// `varsets.save` params: a new Variables file's title, description, tags, values and folder.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -74,6 +80,8 @@ pub struct SaveRequest {
 
 /// The ranking: the artifact's variables once, each candidate file path once, the ordered matches.
 ///
+/// Pattern: DTO (response).
+///
 /// # Examples
 ///
 /// ```
@@ -89,6 +97,8 @@ pub struct MatchResponse {
 }
 
 /// One ranked sub-set: `pathIndex` into `paths`, its address, its label and its score.
+///
+/// Pattern: DTO (response row).
 ///
 /// # Examples
 ///

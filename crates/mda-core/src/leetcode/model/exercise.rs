@@ -61,6 +61,8 @@ pub enum LeetCodeStatus {
 
 /// One named parameter of the candidate function.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -79,6 +81,8 @@ pub struct ParamDef {
 /// One parsed exercise, as clients receive it. Optionals are absent when undeclared;
 /// `warnings` and `unimplementedKinds` are always arrays. [`Default`] is the one authority
 /// for an undeclared exercise: the parser starts from it.
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///

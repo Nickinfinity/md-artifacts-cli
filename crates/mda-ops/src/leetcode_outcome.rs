@@ -21,6 +21,8 @@ impl OpRun for RecordOutcomeRequest {
 
 /// `leetcode.record_outcome` params.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -44,6 +46,8 @@ pub struct RecordOutcomeRequest {
 
 /// `solved`: when and how long; no `duration` writes no meta (Q-43).
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -60,6 +64,8 @@ pub struct SolvedRequest {
 }
 
 /// `attempt`: one run, prepended under `# Attempts` / `## <Language>`.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///

@@ -21,6 +21,7 @@ pub mod ports;
 pub mod properties;
 pub mod registry;
 pub mod render;
+pub mod validate;
 pub mod variables;
 pub mod varset;
 pub mod vks;

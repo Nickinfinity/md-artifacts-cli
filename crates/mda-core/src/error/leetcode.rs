@@ -141,6 +141,8 @@ pub const LEETCODE_NOT_SERIALIZABLE: &str = "leetcode.not_serializable";
 /// A `leetcode.not_serializable` refusal that may name the top-level exercise key that differs
 /// (wire key only, never a value). Params `reason` and, when known, `field`.
 ///
+/// Pattern: Value Object (error).
+///
 /// # Examples
 ///
 /// ```

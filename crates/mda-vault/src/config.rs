@@ -25,6 +25,8 @@ pub const VAULT_FILE: &str = ".mda/config.toml";
 /// The machine file: `default`, `vaults`, every other key kept in `rest`, and the hash of the bytes
 /// read (`None` when there was no file).
 ///
+/// Pattern: DTO (machine config file).
+///
 /// # Examples
 ///
 /// ```
@@ -40,6 +42,8 @@ pub struct MachineConfig {
 }
 
 /// The vault file: the whole table (unknown keys kept) and the hash of the bytes read.
+///
+/// Pattern: DTO (vault config file).
 ///
 /// # Examples
 ///

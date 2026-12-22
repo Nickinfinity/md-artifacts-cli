@@ -8,6 +8,8 @@ use crate::parse::text::js_trim;
 
 /// What [`SkeletonBuilder`] needs; the op validates every field first (`validate_scalar`, `validate_tag`).
 ///
+/// Pattern: DTO (skeleton request).
+///
 /// # Examples
 ///
 /// ```

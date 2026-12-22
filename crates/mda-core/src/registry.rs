@@ -45,6 +45,8 @@ pub enum LanguageMode {
 }
 
 /// A type's fence-language behaviour.
+///
+/// Pattern: Value Object (wire enum).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct Language {
     pub mode: LanguageMode,

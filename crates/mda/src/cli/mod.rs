@@ -30,6 +30,8 @@ mod varsets;
 mod vault;
 
 /// Global flags and the subcommand.
+///
+/// Pattern: DTO (CLI arguments).
 #[derive(clap::Parser)]
 #[command(name = "mda", version)]
 pub struct Cli {

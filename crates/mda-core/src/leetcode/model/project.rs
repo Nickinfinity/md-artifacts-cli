@@ -22,6 +22,8 @@ pub enum FileRole {
 
 /// One file of a project tree. `path` is untrusted author input; containment is the writer's job.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -52,6 +54,8 @@ pub type LibSpec = OrderedMap<Vec<String>>;
 
 /// Fields every check carries, flattened into each kind.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -71,6 +75,8 @@ pub struct CheckBase {
 
 /// Grades one exported function (`kind: "call"`).
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -88,6 +94,8 @@ pub struct FunctionCheck {
 }
 
 /// Passes when a declared argv exits 0 (`kind: "build"`).
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///
@@ -109,6 +117,8 @@ pub struct BuildCheck {
 
 /// Mounts a component and asserts the DOM (`kind: "dom-assert"`).
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -129,6 +139,8 @@ pub struct DomAssertCheck {
 
 /// Asserts declared style only (`kind: "css-assert"`).
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -147,6 +159,8 @@ pub struct CssAssertCheck {
 }
 
 /// Sends requests to a booted package (`kind: "http"`).
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///
@@ -224,6 +238,8 @@ impl Serialize for ProjectCheck {
 }
 
 /// One `packages:` entry: a process the stack boots.
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///

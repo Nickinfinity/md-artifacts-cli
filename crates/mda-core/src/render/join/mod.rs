@@ -138,6 +138,8 @@ impl UnjoinReason {
 /// A refused join: the 1-based rendered-output line (`0` for a multi-line value), the reason, and
 /// the variable for `MultilineValue`.
 ///
+/// Pattern: Value Object (error).
+///
 /// # Examples
 ///
 /// ```

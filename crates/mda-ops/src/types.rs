@@ -54,11 +54,15 @@ impl OpRun for SetLocationRequest {
 }
 
 /// `types.list` request (no fields).
+///
+/// Pattern: DTO (request).
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ListTypesRequest {}
 
 /// One type in the session vault.
+///
+/// Pattern: DTO (response row).
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TypeRow {
@@ -80,6 +84,8 @@ pub struct TypeRow {
 }
 
 /// `types.set_enabled` request: the exact type spelling and the new state.
+///
+/// Pattern: DTO (request).
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct SetEnabledRequest {
@@ -89,6 +95,8 @@ pub struct SetEnabledRequest {
 }
 
 /// `types.set_enabled` response: `created` when enabling made the directory.
+///
+/// Pattern: DTO (response).
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SetEnabledResponse {
@@ -193,6 +201,8 @@ pub fn set_enabled(
 
 /// `types.set_location` request: the type and the fields of a `LocationSpec` (spelled out: serde
 /// cannot combine `flatten` with `deny_unknown_fields`). No location field resets to the default.
+///
+/// Pattern: DTO (request).
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SetLocationRequest {
@@ -204,6 +214,8 @@ pub struct SetLocationRequest {
 }
 
 /// `types.set_location` response: where the type now lives.
+///
+/// Pattern: DTO (response).
 #[derive(Debug, serde::Serialize)]
 pub struct SetLocationResponse {
     pub location: LocationView,

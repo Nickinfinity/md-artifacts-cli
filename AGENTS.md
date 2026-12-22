@@ -3,6 +3,13 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-21): W12 seam of plan `refactoring-reformat` (MAC-44) — behaviour-neutral**: `vault.validate`'s checks are
+> `ValidationRule`s (Strategy) in a `RuleSet` (Composite) gated by `ValidationSpec`s (Specification; `AndSpec` / `OrSpec` / `NotSpec`,
+> `SpecExt`, `IsKind`, `IsLeetCode`, `HasParsed`) — `mda-core/src/validate/` (pure rules) + ops `validate/rules.rs` (`TitleRule`, `StemRule`,
+> `LeetCodeRule`); `validate` is a shell (R0 read errors, one `RuleSet` per call); `LoadRefusal` the one owner of the load refusals
+> (`refuse_no_payload` = `first`, `LoadRefusalRule` = `all` minus `no_payload`); `Severity` and 8 codes moved to core (`error/validate.rs`,
+> ops re-exports); `crates/mda/tests/architecture.rs` (every `pub struct` / `pub trait` names its `Pattern:` — 152 docs added; dependency
+> direction; no interior-mutable statics but `TMP_COUNTER`, D-173) over `tests/source_scan/` (the three scanner copies merged); protocol 3.0 (unreleased).
 > **Status (2026-12-21): W11 format of plan `refactoring-reformat` (MAC-43) — breaking**: LeetCode exercises on the
 > design note's format: own keys `LeetCode_Type|Difficulty|Status|Algorithm` (+ `MDArtifact_SugDir`, `tags`; `LeetCodeProperties::KEYS`,
 > read only from the frontmatter, a fence-set one warned `leetcode.config.key_in_frontmatter` and ignored, D-159); title = the H1 = the
@@ -361,7 +368,8 @@ md-artifacts-cli/
 │   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7) ; guard/ LeetCodeRoundTripGuard (mod.rs write, outcome.rs), skeleton.rs SkeletonBuilder (W11)
 │   │       ├── hash.rs        # ContentHash (SHA-256 hex; W4a)
 │   │       ├── ports/         # storage ports (W4a): mod.rs traits · error.rs StoreError · types.rs · budget.rs WalkBudget · rel.rs normal_only · memory/ fakes · contract/ suites (feature `test-fakes`)
-│   │       └── error.rs       # vks.* code constants + VarsError
+│   │       ├── validate/      # vault.validate's checks (W12): spec.rs (ValidationSpec, AndSpec/OrSpec/NotSpec, SpecExt, IsKind, IsLeetCode, HasParsed), subject.rs, finding.rs (Finding, Severity), rule.rs (ValidationRule), rule_set.rs (RuleSet), refusal.rs (LoadRefusal), rules/ (VarsErrorRule, LoadRefusalRule, MixedVariablesRule, TemplateExtensionRule, IndexCalloutRule, SugDirDuplicateRule)
+│   │       └── error.rs       # code constants by family (error/{vks,naming,render,leetcode,path,validate}.rs) + VarsError
 │   ├── mda-vault/             # ALL filesystem access
 │   │   └── src/
 │   │       ├── lib.rs
@@ -393,7 +401,7 @@ md-artifacts-cli/
 │   │       ├── vars.rs        # vars.file/meta/subset/var edits (W5); vars/{requests,list,scan}.rs (W5b: list, search, the walk collector)
 │   │       ├── varsets.rs     # varsets.match / apply / save (W5b)
 │   │       ├── scope.rs       # THE shared walk over every type dir (`scope`), `FileRef`, `MAX_APPLY_FILES` (W3a)
-│   │       └── validate.rs    # vault.validate (W6)
+│   │       └── validate/      # vault.validate (W6; W12: mod.rs a shell over one RuleSet per call, rules.rs TitleRule, StemRule, LeetCodeRule)
 │   ├── mda/                   # lib + bin: `mda`
 │   │   └── src/
 │   │       ├── main.rs        # 3 lines: `mda::cli::run()`
@@ -522,7 +530,10 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | Token substitution, directives, expansion limits | `mda-core/src/render/` (tokenizes only through `TOKEN_PATTERN`) |
 | Joining a Command into one line (techniques, the refusal scanner) | `mda-core/src/render/join/` (`JoinStrategy` per technique, `JoinRefusalScanner`) |
 | The terminal-control rule (`containsEscape`) | `mda-core/src/render/safety.rs` (`TerminalSafety`) |
-| Which defaults fence binds to which block, and the unbound / duplicate refusals | `mda-core/src/payload/scope.rs` (`VarScope`: `FileScope`, `BlockScope`, via `ArtifactKind::var_scope`; `refusal`) · ops `artifact/load.rs` (`refuse_no_payload`) |
+| Which defaults fence binds to which block | `mda-core/src/payload/scope.rs` (`VarScope`: `FileScope`, `BlockScope`, via `ArtifactKind::var_scope`; `refusal`) |
+| The load refusals (`no_payload` → `markdown_fence` → `defaults_unbound|duplicate`) | `mda-core/src/validate/refusal.rs` (`LoadRefusal`: `first` for the loaders via ops `artifact/load.rs` `refuse_no_payload`, `all` for validate) |
+| `vault.validate`'s checks and their order | `mda-core/src/validate/` (`ValidationRule`s in a `RuleSet`; pure rules `rules/`) · ops `validate/rules.rs` (title, stem, LeetCode) · registration in ops `validate/mod.rs` |
+| Architecture rules (`Pattern:` docs, dependency direction, no interior-mutable statics) | `crates/mda/tests/architecture.rs` over the shared scanner `crates/mda/tests/source_scan/` |
 | An empty artifact model (prefill, new Variables file, index) | `mda-core/src/document/builder.rs` (`DocumentBuilder`) |
 | The vks codec · walks over a value (emit, limits, search text) | `mda-core/src/vks/` · `vks/visit.rs` (`VarValueVisitor`) |
 | `vks.*` codes | `mda-core/src/error.rs` (listed in `mda-ops` `ALL_CODES`) |

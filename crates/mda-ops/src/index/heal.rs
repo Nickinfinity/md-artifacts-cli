@@ -19,6 +19,8 @@ use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
 /// `index.heal` params: the index, the hash last read, and whether members found nowhere lose their
 /// line (never by default: a sync in progress must not delete a line).
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -66,6 +68,8 @@ pub struct Ambiguous {
 
 /// `index.heal` response: the index's path and hash (unchanged when nothing healed), what moved,
 /// what is ambiguous, and the members found nowhere (their lines gone when `removeMissing`).
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///

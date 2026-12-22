@@ -18,6 +18,8 @@ use crate::{OpError, error};
 /// `artifact.write_file` params. `workspaceRoot` is absolute; `destDir` is workspace-relative POSIX
 /// (`""` = the root). No `expectedHash` → create (never clobbers); a hash → replace that file.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -57,6 +59,8 @@ impl crate::command::OpRun for WriteFileRequest {
 
 /// What `artifact.write_file` wrote: the workspace-relative path, the written bytes' hash, the
 /// render warnings and whether the bytes hold a terminal control (`TerminalSafety::contains_control`).
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///

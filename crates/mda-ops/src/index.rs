@@ -24,6 +24,8 @@ pub const MAX_STEPS: usize = 1_000;
 
 /// `index.plan` params: the index path and the folder the run starts from (`""` = workspace root).
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -44,6 +46,8 @@ pub struct PlanRequest {
 /// One planned step: the raw link, its normalised path and dir, the offered destinations, why it
 /// would be skipped (if it would), where a missing member went (`heal`), and the
 /// `index.output_conflict` its default destination hits (if it does).
+///
+/// Pattern: DTO (response row).
 ///
 /// # Examples
 ///
@@ -68,6 +72,8 @@ pub struct PlanStep {
 
 /// A link target `safe_rel_path` rejected, with its `path.*` code.
 ///
+/// Pattern: Value Object.
+///
 /// # Examples
 ///
 /// ```
@@ -81,6 +87,8 @@ pub struct Rejected {
 }
 
 /// `index.plan` response.
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///
@@ -96,6 +104,8 @@ pub struct PlanResponse {
 
 /// One `index.run` step: the linked path (as planned), the workspace-relative destination folder, and an
 /// optional output file name.
+///
+/// Pattern: DTO (response row).
 ///
 /// # Examples
 ///
@@ -113,6 +123,8 @@ pub struct RunStep {
 }
 
 /// `index.run` params: the index, the client's workspace root (absolute), the steps and one values map.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -197,6 +209,8 @@ impl StepResult {
 }
 
 /// A batch response: every step's result in order, plus the two counts.
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///
@@ -287,6 +301,8 @@ pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse,
 }
 
 /// What `index.run` needs beyond the plan (D-144): the workspace root, the steps and the values.
+///
+/// Pattern: Value Object.
 ///
 /// # Examples
 ///

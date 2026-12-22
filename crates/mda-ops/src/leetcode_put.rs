@@ -26,6 +26,8 @@ impl OpRun for WriteRequest {
 /// verbatim; its `warnings`/`unimplementedKinds` are ignored, Q-71); `layout` the carrier, used as-is
 /// on create only.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```

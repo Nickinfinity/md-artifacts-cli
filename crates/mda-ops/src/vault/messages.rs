@@ -5,6 +5,8 @@ use mda_core::ports::DirState;
 use crate::{ArtifactType, OpError, Source};
 
 /// `vault.inspect` request: an absolute folder path.
+///
+/// Pattern: DTO (request).
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct InspectRequest {
@@ -12,6 +14,8 @@ pub struct InspectRequest {
 }
 
 /// One type directory of an inspected folder.
+///
+/// Pattern: DTO (response row).
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DirRow {
@@ -23,6 +27,8 @@ pub struct DirRow {
 
 /// `vault.inspect` response: the canonical path, whether it is a vault, every type dir's state,
 /// and the default-enabled types whose dir is missing.
+///
+/// Pattern: DTO (response).
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectResponse {
@@ -37,6 +43,8 @@ fn yes() -> bool {
 }
 
 /// `vault.select` request: `createDefaults` (default `true`) creates missing default type dirs.
+///
+/// Pattern: DTO (request).
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct SelectRequest {
@@ -46,6 +54,8 @@ pub struct SelectRequest {
 }
 
 /// `vault.select` response: the canonical vault path and the type dirs created.
+///
+/// Pattern: DTO (response).
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SelectResponse {
@@ -54,11 +64,15 @@ pub struct SelectResponse {
 }
 
 /// `vault.list` request (no fields).
+///
+/// Pattern: DTO (request).
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ListRequest {}
 
 /// One known vault and whether it still validates.
+///
+/// Pattern: DTO (response row).
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KnownVault {
@@ -67,6 +81,8 @@ pub struct KnownVault {
 }
 
 /// `vault.list` response.
+///
+/// Pattern: DTO (response).
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListResponse {
@@ -76,6 +92,8 @@ pub struct ListResponse {
 }
 
 /// `vault.use` request: a known vault's path.
+///
+/// Pattern: DTO (request).
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct UseRequest {
@@ -83,6 +101,8 @@ pub struct UseRequest {
 }
 
 /// `vault.use` response: the canonical path now in use.
+///
+/// Pattern: DTO (response).
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UseResponse {
@@ -90,11 +110,15 @@ pub struct UseResponse {
 }
 
 /// `config.get` request (no fields).
+///
+/// Pattern: DTO (request).
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ConfigGetRequest {}
 
 /// `config.get` response: session state only (no I/O).
+///
+/// Pattern: DTO (response).
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigGetResponse {

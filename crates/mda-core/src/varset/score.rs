@@ -8,6 +8,8 @@ use crate::vks::VksValue;
 
 /// An artifact's side of a match, built once per call: names → first position, tag → count, tag total.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -50,6 +52,8 @@ impl Profile {
 
 /// One candidate's score against a [`Profile`].
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -84,6 +88,8 @@ pub enum Action {
 
 /// One variable's change.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -101,6 +107,8 @@ pub struct Change {
 }
 
 /// The merged values and the per-variable changes, in name order.
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///

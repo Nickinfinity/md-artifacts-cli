@@ -3,11 +3,12 @@
 use std::collections::BTreeMap;
 
 pub use mda_core::error::{
-    ARTIFACT_UNREPRESENTABLE, LEETCODE_CHECKS_BUILD_NEEDS_ARGV,
-    LEETCODE_CHECKS_CALL_NEEDS_FUNCTION, LEETCODE_CHECKS_FENCE_UNBOUND,
-    LEETCODE_CHECKS_FENCE_UNKNOWN_CHECK, LEETCODE_CHECKS_HTTP_NEEDS_PACKAGE,
-    LEETCODE_CHECKS_NEEDS_FILE, LEETCODE_CHECKS_NOT_A_LIST, LEETCODE_CHECKS_RESERVED_KIND,
-    LEETCODE_CHECKS_UNKNOWN_KIND, LEETCODE_CONFIG_DUPLICATE_KEY,
+    ARTIFACT_DEFAULTS_DUPLICATE, ARTIFACT_DEFAULTS_UNBOUND, ARTIFACT_MARKDOWN_FENCE,
+    ARTIFACT_NO_PAYLOAD, ARTIFACT_UNREPRESENTABLE, INDEX_SECOND_CALLOUT,
+    LEETCODE_CHECKS_BUILD_NEEDS_ARGV, LEETCODE_CHECKS_CALL_NEEDS_FUNCTION,
+    LEETCODE_CHECKS_FENCE_UNBOUND, LEETCODE_CHECKS_FENCE_UNKNOWN_CHECK,
+    LEETCODE_CHECKS_HTTP_NEEDS_PACKAGE, LEETCODE_CHECKS_NEEDS_FILE, LEETCODE_CHECKS_NOT_A_LIST,
+    LEETCODE_CHECKS_RESERVED_KIND, LEETCODE_CHECKS_UNKNOWN_KIND, LEETCODE_CONFIG_DUPLICATE_KEY,
     LEETCODE_CONFIG_HIDDEN_BY_OPEN_FENCE, LEETCODE_CONFIG_INDENTED,
     LEETCODE_CONFIG_KEY_IN_FRONTMATTER, LEETCODE_CONFIG_UNKNOWN_KEY,
     LEETCODE_CONFIG_UNTERMINATED_FENCE, LEETCODE_FILES_UNKNOWN_ROLE, LEETCODE_LIBS_NO_REGISTRY,
@@ -25,12 +26,15 @@ pub use mda_core::error::{
     PATH_ABSOLUTE, PATH_BACKSLASH, PATH_CODES, PATH_CONTROL_CHAR, PATH_DRIVE_OR_SCHEME, PATH_EMPTY,
     PATH_PARENT_SEGMENT, RENDER_EACH_NOT_LIST, RENDER_JOIN_EMPTY, RENDER_JOIN_RECORD,
     RENDER_NOT_SCALAR, RENDER_SELF_NESTED, RENDER_UNKNOWN_VAR, RENDER_UNMATCHED_END,
-    RENDER_UNTERMINATED, RENDER_WARNING_CODES, VKS_BAD_KEY, VKS_CONTROL_CHAR, VKS_DUPLICATE_KEY,
-    VKS_INDENT, VKS_INLINE_COMMENT, VKS_LIMIT, VKS_MIXED_LIST, VKS_SYNTAX, VKS_UNREPRESENTABLE,
+    RENDER_UNTERMINATED, RENDER_WARNING_CODES, SUGDIR_DUPLICATE, TEMPLATE_EXTENSION_MISMATCH,
+    VARS_MIXED_FILE, VKS_BAD_KEY, VKS_CONTROL_CHAR, VKS_DUPLICATE_KEY, VKS_INDENT,
+    VKS_INLINE_COMMENT, VKS_LIMIT, VKS_MIXED_LIST, VKS_SYNTAX, VKS_UNREPRESENTABLE,
     VKS_UNSUPPORTED,
 };
 
 /// The only error shape clients see: a stable code plus string parameters, never prose.
+///
+/// Pattern: Value Object.
 ///
 /// # Examples
 ///
@@ -126,9 +130,6 @@ pub const INDEX_LINK_FORM: &str = "index.link_form";
 /// Two steps would write one workspace path: `index.plan` reports it per step, `index.run` refuses
 /// before any write. Params `path`, `members` (relPaths, one per line).
 pub const INDEX_OUTPUT_CONFLICT: &str = "index.output_conflict";
-/// An index note holds a second `> [!example] Index:` callout (validate warning; only the first
-/// counts). Params `path`.
-pub const INDEX_SECOND_CALLOUT: &str = "index.second_callout";
 
 /// Not an Obsidian vault: no `.obsidian/` directory (spec §12.1). Param `path`.
 pub const VAULT_NOT_OBSIDIAN: &str = "vault.not_obsidian";
@@ -164,8 +165,6 @@ pub const VARS_BAD_TITLE: &str = "vars.bad_title";
 /// A folder walk hit a cap (spec §11, §13.2; renamed from `vars.limit` in W6, M-2). Params `limit`
 /// (`depth` | `files` | `bytes`), `max`.
 pub const WALK_LIMIT: &str = "walk.limit";
-/// Validate warning: a Variables fence sits before the first `## ` section (spec §13.1). No params.
-pub const VARS_MIXED_FILE: &str = "vars.mixed_file";
 /// `artifact.rename` warning: a template index links the old path (spec §14.3). Params `index` (its vault
 /// path), `link` (the raw link text).
 pub const RENAME_INDEX_LINK: &str = "rename.index_link";
@@ -178,28 +177,9 @@ pub const RENAME_LINKS_UNCHECKED: &str = "rename.links_unchecked";
 pub const RENAME_LINK_UPDATE_FAILED: &str = "rename.link_update_failed";
 /// A generic content op on a type with its own format (spec §15; LeetCode exercises, D-22). Param `type`.
 pub const ARTIFACT_UNSUPPORTED_TYPE: &str = "artifact.unsupported_type";
-/// A non-index, non-Variables note with neither a code fence nor `%%` flags: it has no payload and every
-/// op that loads it refuses it (spec §7, D-12, D-22). Param `path`.
-pub const ARTIFACT_NO_PAYLOAD: &str = "artifact.no_payload";
-/// `artifact.markdown_fence{path}`: D-118, the payload is a fence whose info string is Markdown
-/// (`markdown`, `md`); a Markdown payload is `%%MD:` flags, so the note is refused, never read.
-pub const ARTIFACT_MARKDOWN_FENCE: &str = "artifact.markdown_fence";
-/// `artifact.defaults_unbound{path}`: W9 (D-122, D-130), a `yaml VKs` fence that binds to no block of a
-/// Fragment note (before the first `##` or region, before a code fence, or a block with no code of its own).
-pub const ARTIFACT_DEFAULTS_UNBOUND: &str = "artifact.defaults_unbound";
-/// `artifact.defaults_duplicate{path}`: W9 (D-122, D-130), a second `yaml VKs` fence where one is allowed (one
-/// block's gap in a Fragment, anywhere in a WholeFile or index note).
-pub const ARTIFACT_DEFAULTS_DUPLICATE: &str = "artifact.defaults_duplicate";
 /// A note's H1 is not its file stem (spec §1.5, D-90, D-91): a read warning, a write error. Params `h1`
 /// (`""` when absent), `stem`.
 pub const ARTIFACT_TITLE_MISMATCH: &str = "artifact.title_mismatch";
-/// A Template's `Template_Extension` names a different extension than its fence language does, both
-/// normalised (W10 F10.5; a `vault.validate` warning, the extension wins). Params `extension`,
-/// `language`.
-pub const TEMPLATE_EXTENSION_MISMATCH: &str = "template.extension_mismatch";
-/// A note's `MDArtifact_SugDir` repeats an entry, compared after normalisation (W10 F10.2; a
-/// `vault.validate` warning). Param `entry`, the repeat as written.
-pub const SUGDIR_DUPLICATE: &str = "sugdir.duplicate";
 /// A `.md` under `LeetCode/` without `MDArtifact_Type: LeetCode` (a tree row's `error`, D-25). Param `path`.
 pub const LEETCODE_NOT_EXERCISE: &str = "leetcode.not_exercise";
 /// `types.move.apply`: a target file already exists; nothing is clobbered (spec §15). Param `path`

@@ -10,6 +10,8 @@ use crate::artifact::TreeError;
 
 /// `vars.list` params: none.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -21,6 +23,8 @@ use crate::artifact::TreeError;
 pub struct ListRequest {}
 
 /// `vars.search` params: the query text.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -36,6 +40,8 @@ pub struct SearchRequest {
 
 /// The listed (or matching) Variables files, in walk order.
 ///
+/// Pattern: DTO (response).
+///
 /// # Examples
 ///
 /// ```
@@ -49,6 +55,8 @@ pub struct ListResponse {
 
 /// One file: parsed fields + shape + sub-sets, or (read failure) only `path`, `name`, `subsets: []`,
 /// `error`.
+///
+/// Pattern: DTO (response row).
 ///
 /// # Examples
 ///

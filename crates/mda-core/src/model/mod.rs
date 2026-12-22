@@ -11,6 +11,8 @@ use crate::vks::VksValue;
 
 /// Frontmatter keys the parser recognises; every other key is ignored.
 ///
+/// Pattern: DTO (frontmatter fields).
+///
 /// # Examples
 ///
 /// ```
@@ -78,6 +80,8 @@ impl Frontmatter {
 /// value is structured (clients read `value ?? defaultValue`); `defaultValue` is derived, so the
 /// two can never disagree (D-3).
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -120,6 +124,8 @@ impl serde::Serialize for ParsedVar {
 
 /// One `## heading` block of a multi-block artifact (or one sub-set of a Variables file).
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -143,6 +149,8 @@ pub struct ParsedBlock {
 
 /// A parsed artifact file. `file_path` is vault-relative POSIX; `relative_path` is relative to the
 /// type directory.
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///
@@ -169,6 +177,8 @@ pub struct ParsedArtifact {
 
 /// The serializer's input and the `artifact.create`/`artifact.update` request body (W-10). Shape
 /// errors are serde errors; the semantic vks checks run in [`crate::vks::check_vars`].
+///
+/// Pattern: DTO (the domain model).
 ///
 /// # Examples
 ///
@@ -225,6 +235,8 @@ fn is_false(b: &bool) -> bool {
 }
 
 /// One block of an [`ArtifactModel`]: a `##` section, a Variables sub-set, or the single body.
+///
+/// Pattern: DTO (a model block).
 ///
 /// # Examples
 ///

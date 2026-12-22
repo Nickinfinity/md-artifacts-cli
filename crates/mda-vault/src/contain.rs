@@ -9,6 +9,8 @@ pub const MAX_PATH_BYTES: usize = 4096;
 
 /// A canonicalized directory that writes and reads are contained to.
 ///
+/// Pattern: Value Object.
+///
 /// # Examples
 ///
 /// ```

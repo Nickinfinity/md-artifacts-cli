@@ -38,6 +38,8 @@ pub type Values = BTreeMap<String, crate::vks::VksValue>;
 /// `path`) or from [`crate::error::LEETCODE_WARNING_CODES`] (built as a `Warning { code, params }`
 /// literal: no `line`). String params; same JSON shape as an error.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -70,6 +72,8 @@ impl Warning {
 /// A successful render: the text, its warnings, whether the text holds a terminal control
 /// (see [`TerminalSafety::contains_control`]; terminal clients refuse it), and whether it was joined into one
 /// line ([`join_lines`]; `joined` is absent from the JSON unless true).
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///

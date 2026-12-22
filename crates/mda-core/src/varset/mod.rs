@@ -51,6 +51,8 @@ pub fn shape(p: &ParsedArtifact) -> Shape {
 
 /// One listed sub-set; `index`/`heading` are the X-10 address (`{0, ""}` = a flat file's untitled block).
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -104,6 +106,8 @@ pub fn subsets(p: &ParsedArtifact) -> Vec<Subset> {
 }
 
 /// A search query: trimmed and lowercased; `None` when empty (empty query = everything).
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///

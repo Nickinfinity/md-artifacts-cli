@@ -7,12 +7,14 @@ mod leetcode;
 mod naming;
 mod path;
 mod render;
+mod validate;
 mod vks;
 
 pub use leetcode::*;
 pub use naming::*;
 pub use path::*;
 pub use render::*;
+pub use validate::*;
 pub use vks::*;
 
 /// The `reason` vocabulary of `artifact.unrepresentable`.
@@ -66,6 +68,8 @@ impl Refusal {
 }
 
 /// A value the emitter refused: the top-level var it belongs to and why.
+///
+/// Pattern: Value Object (error).
 ///
 /// # Examples
 ///

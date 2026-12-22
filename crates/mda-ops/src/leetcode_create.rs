@@ -25,6 +25,8 @@ impl OpRun for CreateRequest {
 
 /// `leetcode.create` params.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```

@@ -11,6 +11,8 @@ use crate::command::ExecutionContext;
 /// type directory; with `model`, the moved file's content is that model, serialized as `artifact.update`
 /// would.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -46,6 +48,8 @@ impl crate::command::OpRun for RenameRequest {
 
 /// One index rewritten by `updateLinks`: its vault path and the hash of its new bytes.
 ///
+/// Pattern: DTO (response row).
+///
 /// # Examples
 ///
 /// ```
@@ -61,6 +65,8 @@ pub struct UpdatedIndex {
 
 /// `artifact.rename` response: the new path, the hash of its bytes, the `rename.*` warnings, and with
 /// `updateLinks` the indexes rewritten.
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///

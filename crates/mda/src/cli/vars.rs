@@ -30,6 +30,8 @@ pub enum VarsCmd {
 }
 
 /// Optional sub-set reference (absent = the untitled block).
+///
+/// Pattern: DTO (CLI arguments).
 #[derive(clap::Args)]
 pub struct At {
     /// Sub-set index (as `artifact show` lists blocks); needs `--heading`.
@@ -41,6 +43,8 @@ pub struct At {
 }
 
 /// Required sub-set reference.
+///
+/// Pattern: DTO (CLI arguments).
 #[derive(clap::Args)]
 pub struct AtReq {
     /// Sub-set index (as `artifact show` lists blocks).

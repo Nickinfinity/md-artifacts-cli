@@ -37,6 +37,8 @@ pub(crate) mod shared;
 
 /// `types.move.plan` request: the type and where it would go (`{}` = the default location).
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -55,6 +57,8 @@ pub struct PlanRequest {
 /// `types.move.plan` response: the files a move would copy (virtual path + hash), the targets that
 /// already exist or cannot be written (virtual paths), their total size, and the warnings.
 ///
+/// Pattern: DTO (response).
+///
 /// # Examples
 ///
 /// ```
@@ -70,6 +74,8 @@ pub struct PlanResponse {
 }
 
 /// `types.move.apply` request: the plan's `files` are the contract; a changed set is refused.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -88,6 +94,8 @@ pub struct ApplyRequest {
 }
 
 /// `types.move.apply` response: how many files moved, the new location, the warnings.
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///

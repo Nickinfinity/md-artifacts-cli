@@ -27,6 +27,8 @@ pub enum TestTypeId {
 /// The `test:` block. Undeclared: `{ type: "call", timeoutMs: 5000 }`. No `rawType`: the wire
 /// carries the collapsed value only.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -72,6 +74,8 @@ pub enum PracticeOptionId {
 /// The `practice:` block. The fence key `timeLimit` is the wire's `timeLimitMinutes`.
 /// Undeclared: options `[noCompletion, noAiAgents]`, no limit, unlocked.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -116,6 +120,8 @@ pub enum ProgramChannel {
 }
 
 /// The `program:` block; absent from the wire when undeclared.
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///

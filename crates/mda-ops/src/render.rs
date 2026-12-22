@@ -14,6 +14,8 @@ use crate::{OpError, error};
 /// `artifact.render` params: the artifact path, an optional block index, optional unsaved code for
 /// that block, and the client's values by full variable name.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -137,6 +139,8 @@ fn finish(r: Rendered, join: Option<JoinTechnique>) -> Result<Rendered, OpError>
 }
 
 /// `render.text` params: free text and the client's values (no artifact, no vault).
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///

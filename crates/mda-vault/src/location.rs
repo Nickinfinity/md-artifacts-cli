@@ -30,6 +30,8 @@ pub enum Where {
 
 /// One type's configured location. `vault: None` = the session vault (D-4).
 ///
+/// Pattern: Value Object.
+///
 /// # Examples
 ///
 /// ```

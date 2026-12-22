@@ -10,6 +10,7 @@ use mda_core::leetcode::{
     frontmatter_rules, is_exercise, layout, validate_scalar, validate_tag,
 };
 use mda_core::parse::decode;
+use mda_core::validate::{Finding, Severity};
 
 use crate::artifact::{leetcode_path, locate, read_at};
 use crate::artifact_write::{WriteResponse, too_large, written};
@@ -17,7 +18,6 @@ use crate::command::ExecutionContext;
 use crate::leetcode::{ReadRequest, ReadResponse};
 use crate::leetcode_create::{CreateRequest, check_new_path};
 use crate::services::artifact::{CaseCollisionRule, TitleCheck};
-use crate::validate::{Issue, Severity, issue};
 use crate::{OpError, error};
 
 mod write;
@@ -125,7 +125,7 @@ impl LeetCodeService {
         is_exercise(src).then(|| leetcode::summary(src))
     }
 
-    /// The `vault.validate` issues of an exercise file: no generic `vars.*` checks. `Other` is
+    /// The `vault.validate` findings of an exercise file: no generic `vars.*` checks. `Other` is
     /// rule 3 from `frontmatter_rules`, `Absent` is not an exercise.
     ///
     /// # Examples
@@ -134,15 +134,19 @@ impl LeetCodeService {
     /// let s = mda_ops::services::leetcode::LeetCodeService::new();
     /// assert_eq!(s.issues("LeetCode/a.md", "# a\n")[0].code, "leetcode.not_exercise");
     /// ```
-    pub fn issues(&self, path: &str, content: &str) -> Vec<Issue> {
-        let (mut v, w) = (Vec::new(), |c: &'static str, p| {
-            issue(path, c, p, Severity::Warning)
-        });
+    pub fn issues(&self, path: &str, content: &str) -> Vec<Finding> {
+        let f = |code, params, severity| Finding {
+            code,
+            severity,
+            params,
+        };
+        let w = |c: &'static str, p| f(c, p, Severity::Warning);
+        let mut v = Vec::new();
         match discriminator(content) {
             Discriminator::Absent => v.push(w(error::LEETCODE_NOT_EXERCISE, BTreeMap::new())),
             Discriminator::Other(_) | Discriminator::Exact => {
                 for r in frontmatter_rules(content) {
-                    v.push(issue(path, r.code, r.params, Severity::Error));
+                    v.push(f(r.code, r.params, Severity::Error));
                 }
                 // Q-17: the parser's warnings; the H1 is the stem (a missing H1 reads as "").
                 let ex = leetcode::parse(content);

@@ -12,6 +12,8 @@ pub use crate::edit::EditError;
 /// Which sub-set an edit targets: its index in the model's blocks and its heading; both must
 /// match (X-10). `{index: 0, heading: ""}` is a flat file's untitled block.
 ///
+/// Pattern: Value Object (sub-set address).
+///
 /// # Examples
 ///
 /// ```

@@ -20,6 +20,8 @@ pub(super) type MetaOf<'a> = (&'a String, &'a Option<String>, &'a Option<String>
 
 /// What the write was asked to change.
 ///
+/// Pattern: Value Object (expected outcome).
+///
 /// # Examples
 ///
 /// ```

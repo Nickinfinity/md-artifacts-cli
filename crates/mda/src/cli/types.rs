@@ -38,6 +38,8 @@ pub enum TypesCmd {
 }
 
 /// A location on the command line (`--at`, never `--vault`: that is the global session flag).
+///
+/// Pattern: DTO (CLI arguments).
 #[derive(clap::Args)]
 pub struct LocationArgs {
     /// The vault (absolute after resolving); omitted = the session vault.

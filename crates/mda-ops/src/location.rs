@@ -26,6 +26,8 @@ pub use resolver::TypeLocation as Place;
 /// One virtual path resolved: its type, place, physical vault-relative path and the virtual path
 /// as the client sent it (D-15).
 ///
+/// Pattern: Value Object.
+///
 /// # Examples
 ///
 /// ```

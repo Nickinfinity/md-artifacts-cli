@@ -6,6 +6,8 @@ use mda_core::model::ArtifactModel;
 
 /// `artifact.create` params: the new file's vault-relative path and its model.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -35,6 +37,8 @@ impl crate::command::OpRun for CreateRequest {
 }
 
 /// `artifact.update` params: rewrite the file at `path` from `model`.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -66,6 +70,8 @@ impl crate::command::OpRun for UpdateRequest {
 }
 
 /// `artifact.patch` params: one in-place edit of the file at `path`.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -127,6 +133,8 @@ pub enum PatchEdit {
 
 /// `artifact.delete` params.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -158,6 +166,8 @@ impl crate::command::OpRun for DeleteRequest {
 /// A successful create/update/patch: the path (the new one after a title patch renamed the note)
 /// and the hash of the bytes written, plus the warnings of a rename (omitted when empty).
 ///
+/// Pattern: DTO (response).
+///
 /// # Examples
 ///
 /// ```
@@ -173,6 +183,8 @@ pub struct WriteResponse {
 }
 
 /// A successful delete.
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///

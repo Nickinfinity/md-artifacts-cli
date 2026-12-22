@@ -17,6 +17,8 @@ use mda_core::render::{Values, check_values};
 /// `naming.check` params: `fileName` (a stem, without `.md`) is checked as given; absent, the default
 /// stem is derived from `title`. `type` is validated and does not change the rule today.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -51,6 +53,8 @@ impl crate::command::OpRun for CheckRequest {
 
 /// `naming.check` response: the stem checked, whether a write would accept it, and if not the
 /// `{code, params}` it would return.
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///
@@ -96,6 +100,8 @@ pub fn check(_cx: &ExecutionContext<'_>, req: CheckRequest) -> Result<CheckRespo
 
 /// `naming.output` params: a whole-file artifact and the name the user typed, if any.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -130,6 +136,8 @@ impl crate::command::OpRun for OutputRequest {
 
 /// `naming.output` response: the output file name and the destination candidates (the note's
 /// SugDir entries, then the anchor `""`; workspace-relative).
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///

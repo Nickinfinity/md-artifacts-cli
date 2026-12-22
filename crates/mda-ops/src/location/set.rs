@@ -16,6 +16,8 @@ use crate::error::{self, shown};
 
 /// A location as clients see it (D-7): the absolute vault, then `dir` or `root: true`.
 ///
+/// Pattern: DTO (response row).
+///
 /// # Examples
 ///
 /// ```
@@ -56,6 +58,8 @@ impl LocationView {
 
 /// A requested location (`types.set_location` fields, `types.move.*` `to`). `{}` resets to the
 /// default; `vault` absent = the session vault (D-4, D-32).
+///
+/// Pattern: Value Object.
 ///
 /// # Examples
 ///

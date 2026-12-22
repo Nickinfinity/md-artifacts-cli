@@ -20,6 +20,8 @@ impl OpRun for ReadRequest {
 
 /// `leetcode.read` params: a virtual path `LeetCode/<rel>.md`; `layout: true` adds the layout (Q-72).
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -37,6 +39,8 @@ pub struct ReadRequest {
 
 /// `leetcode.read` response: the parsed exercise (warnings live inside it, D-24) and the content
 /// hash of the raw bytes, which writes must send back.
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///
