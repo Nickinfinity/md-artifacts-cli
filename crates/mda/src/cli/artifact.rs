@@ -8,6 +8,17 @@ use serde_json::{Value, json};
 
 use super::input::{self, WriteFileArgs, bad_request, patch_edit, read_input};
 
+/// The `--model` long help: every `ArtifactModel` field, so a client can write one from the help alone.
+const MODEL_HELP: &str = "The `ArtifactModel` JSON file, or `-` for stdin. Fields (camelCase; unknown fields are refused):
+  `artifactType` (required); `title` (the H1, = the file stem); `description`; `tags` [..];
+  `blocks` [{`heading`, `description`, `language`, `code`, `vars` [{`name`, `value`}]}]: one block = the body, else
+  `##` sections (a Variables file: its sub-sets); a var's `value` is a string or structured JSON (lists, maps)
+  (`artifact show --json` gives `defaultValue`, and `value` too when structured);
+  `layout` {`payload`: fence | flags | index, `regions` [{`name`, `notes`, `rule`}], `notes`} (format spec §7.6);
+  `index` (true on an index note); `sugDir` [..] (Template, AIAgentsInstructions);
+  `extension`, `outputFileName` (Template); `provider`, `model`, `version`, `target` (AIAgentsInstructions);
+  `env` (Command). `artifact prefill --json` builds a starting model from text.";
+
 /// `mda artifact …`
 #[derive(clap::Subcommand)]
 pub enum ArtifactCmd {
@@ -32,7 +43,7 @@ pub enum ArtifactCmd {
         /// Vault-relative path, `<TypeDir>/<rel>.md`.
         path: String,
         /// The `ArtifactModel` JSON file, or `-` for stdin.
-        #[arg(long)]
+        #[arg(long, long_help = MODEL_HELP)]
         model: String,
     },
     /// Rewrite an artifact file from a model, when its hash is `--hash`.
@@ -40,7 +51,7 @@ pub enum ArtifactCmd {
         /// Vault-relative path.
         path: String,
         /// The `ArtifactModel` JSON file, or `-` for stdin.
-        #[arg(long)]
+        #[arg(long, long_help = MODEL_HELP)]
         model: String,
         /// The content hash last read (`artifact show --json`).
         #[arg(long)]
@@ -139,8 +150,8 @@ pub enum ArtifactCmd {
         /// The editor language id.
         #[arg(long = "language-id")]
         language_id: Option<String>,
-        /// The source file name (`file` source).
-        #[arg(long = "file-name")]
+        /// The source file name (required with `--source file`).
+        #[arg(long = "file-name", required_if_eq("source", "file"))]
         file_name: Option<String>,
     },
     /// Move an artifact file to a new name in its type directory, when its hash is `--hash`; never
@@ -154,7 +165,7 @@ pub enum ArtifactCmd {
         #[arg(long)]
         hash: String,
         /// An `ArtifactModel` JSON file (`-` = stdin) to write at the new path.
-        #[arg(long)]
+        #[arg(long, long_help = MODEL_HELP)]
         model: Option<String>,
         /// Also rewrite the links in the template indexes that point at the old path.
         #[arg(long)]

@@ -68,7 +68,9 @@ pub enum LeetcodeCmd {
     Write {
         /// Vault-relative path, `LeetCode/<rel>.md`.
         path: String,
-        /// The `{exercise, layout?}` JSON file (its `hash` is ignored), `-` = stdin.
+        /// The `{exercise, layout?}` JSON file (its `hash` is ignored), `-` = stdin: `exercise` as in
+        /// LeetCode spec §10; `layout` (§10.5, from `leetcode read --layout`) keeps author text such as
+        /// HTML comments that the exercise has no field for.
         #[arg(long)]
         file: String,
         /// Replace: the content hash last read.

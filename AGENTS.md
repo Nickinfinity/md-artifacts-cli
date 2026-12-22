@@ -10,7 +10,8 @@ disagree, and fix this file in the same change.
 > `mda index create --dir` help: vault-relative, type folder included (`Templates/gen`); ARTIFACT §7.6
 > reconciled with §7.3 (a Fragment's defaults fence after each `%%MD:end%%`, a WholeFile's one fence under `vars:`).
 > CLI gaps (D-185): `index.create` names members with case kept (`StemTitle::from_typed`, every derived segment's leading dots dropped, links
-> unique case-folded; `slugify` and `index.unsluggable` gone; `IndexBuilder::member_link`).
+> unique case-folded; `slugify` and `index.unsluggable` gone; `IndexBuilder::member_link`); `--model` help lists every model field (`MODEL_HELP`),
+> `leetcode write --file` points at LEETCODE §10 / §10.5, `artifact prefill --source file` needs `--file-name` (`tests/cli_help.rs`).
 > **Status (2026-12-21): engine `0.17.0` — plan `refactoring-reformat` complete (W1–W12, MAC-33…MAC-44)**: the release is engine
 > **0.17.0** with protocol **3.0** (user ruling: not 1.0.0; D-8 amended, D-182); PR `feature/refactoring-reformat` → `develop`, tag
 > `v0.17.0` after the merge; the extension cutovers (D-6) follow in their repos.
