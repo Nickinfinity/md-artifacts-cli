@@ -3,8 +3,9 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
-> **Status (2026-12-22): W13 of plan `refactoring-reformat` (MAC-45) — CLI recreation trials**: 19 real notes (every type, an index, LeetCode)
-> rebuilt through `mda` CLI subcommands only in an empty vault, judged by a local oracle (bytes, else equal read / render / naming); fixes:
+> **Status (2026-12-22): W13 of plan `refactoring-reformat` (MAC-45) — CLI recreation trials, done**: 19 real notes (every type, an index, LeetCode)
+> rebuilt through `mda` CLI subcommands only in an empty vault, judged by a local oracle (bytes, else equal read / render / naming): 11 byte-exact,
+> 8 functional (canonical form), 0 open; no CLI gap; gate 2361 / 0 / 3; parity and real-vault validate unchanged; fixes:
 > `leetcode write` over a `leetcode new` skeleton fills the skeleton's empty config fence instead of leaving it (`emit/assemble/cfg.rs`, LEETCODE §3.9);
 > `mda index create --dir` help: vault-relative, type folder included (`Templates/gen`); ARTIFACT §7.6
 > reconciled with §7.3 (a Fragment's defaults fence after each `%%MD:end%%`, a WholeFile's one fence under `vars:`).
