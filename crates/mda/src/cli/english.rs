@@ -131,6 +131,11 @@ pub fn english(code: &str) -> Option<&'static str> {
             "defaults fence binds to no block: put it after the block's code fence"
         }
         ARTIFACT_DEFAULTS_DUPLICATE => "a second defaults fence where one is allowed",
+        ARTIFACT_PAYLOAD_SHAPE => {
+            "payload shape: the writer would emit this payload in another form"
+        }
+        ARTIFACT_TYPE_MISMATCH => "type mismatch: MDArtifact_Type differs from the folder's type",
+        ARTIFACT_UNKNOWN_TYPE => "unknown type: MDArtifact_Type names no known artifact type",
         ARTIFACT_NO_PAYLOAD => "no payload: the note has neither a code fence nor %% flags",
         LEETCODE_NOT_EXERCISE => "not a LeetCode exercise (no MDArtifact_Type: LeetCode)",
         LEETCODE_RULE_KEY_ORDER => "frontmatter key out of canonical order",

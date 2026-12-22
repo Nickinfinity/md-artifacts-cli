@@ -4,7 +4,8 @@ use crate::document::DocumentParser;
 use crate::error::VARS_MIXED_FILE;
 use crate::registry::ArtifactType;
 use crate::validate::{
-    AndSpec, Finding, HasParsed, IsKind, Severity, Subject, ValidationRule, ValidationSpec,
+    AndSpec, Finding, HasParsed, IsKind, IsRefused, NotSpec, Severity, Subject, ValidationRule,
+    ValidationSpec,
 };
 use crate::variables::{EditError, model_of};
 
@@ -22,7 +23,10 @@ pub struct MixedVariablesRule;
 
 impl ValidationRule for MixedVariablesRule {
     fn applies(&self) -> &dyn ValidationSpec {
-        &AndSpec(HasParsed, IsKind(ArtifactType::Variables))
+        &AndSpec(
+            AndSpec(HasParsed, NotSpec(IsRefused)),
+            IsKind(ArtifactType::Variables),
+        )
     }
 
     fn check(&self, s: &Subject<'_>) -> Vec<Finding> {

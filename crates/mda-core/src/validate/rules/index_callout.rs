@@ -4,7 +4,10 @@ use std::collections::BTreeMap;
 
 use crate::error::INDEX_SECOND_CALLOUT;
 use crate::index::{DeliverableFactory, LinkResolver};
-use crate::validate::{Finding, HasParsed, Severity, Subject, ValidationRule, ValidationSpec};
+use crate::validate::{
+    AndSpec, Finding, HasParsed, IsRefused, NotSpec, Severity, Subject, ValidationRule,
+    ValidationSpec,
+};
 
 /// R7: an index note with a second member callout (`index.second_callout`, warning).
 ///
@@ -20,7 +23,7 @@ pub struct IndexCalloutRule;
 
 impl ValidationRule for IndexCalloutRule {
     fn applies(&self) -> &dyn ValidationSpec {
-        &HasParsed
+        &AndSpec(HasParsed, NotSpec(IsRefused))
     }
 
     fn check(&self, s: &Subject<'_>) -> Vec<Finding> {

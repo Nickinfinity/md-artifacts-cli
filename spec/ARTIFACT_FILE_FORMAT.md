@@ -1021,14 +1021,23 @@ checks the current format only.
   stay exact). A block's `varsError` carries `block` in its params and is not repeated when it equals
   the file-level one.
 - **Errors:** a read failure (`file.too_large`, `file.not_regular`, `io.failed`, `path.outside_root`), a note the
-  loaders refuse (`artifact.markdown_fence`, `artifact.defaults_unbound`, `artifact.defaults_duplicate`),
+  loaders refuse (`artifact.no_payload`, `artifact.markdown_fence`, `artifact.defaults_unbound`, `artifact.defaults_duplicate`;
+  W12: exactly the one refusal the loaders give, in that order, and **nothing else** for that file),
   a file/block `varsError`, and the LeetCode structural rules (`leetcode.rule.key_order`,
   `leetcode.rule.discriminator`). **Warnings:** a mixed Variables file (§13.1), a `LeetCode/` note that
   is not an exercise (`leetcode.not_exercise`), the LeetCode parse warnings, a note whose H1 is not its stem
   (`artifact.title_mismatch{h1, stem}`, §1.5; LeetCode exercises included, W11), a note whose stem breaks the stem rule (the
   `naming.*` code of §14.1), a Template whose `Template_Extension` and fence language disagree
   (`template.extension_mismatch{extension, language}`, §5.1), a repeated SugDir entry (`sugdir.duplicate{entry}`,
-  §8.5) and an index with a second member callout (`index.second_callout{path}`, §8.2).
+  §8.5), an index with a second member callout (`index.second_callout{path}`, §8.2), and (W12) a payload the writer
+  would emit in another form (`artifact.payload_shape{path, expected}`: a Command fence other than `bash` or a flagged
+  Command → `bash`; a Template with more than one block → `one_block`; a Variables fence other than ```` ```yaml VKs ```` →
+  `yaml_vks`; never for Snippets, AIPrompts, AIAgentsInstructions or index notes, §1 table), a note whose `MDArtifact_Type`
+  is not its folder's type (`artifact.type_mismatch{path, type, dir}`) and a `MDArtifact_Type` value that names no type
+  (`artifact.unknown_type{path, found}`; the note is read as its folder's type).
+- **The checks** are `ValidationRule`s run in a fixed order per file (`mda-core/src/validate/`): variable errors, the load
+  refusal, mixed Variables file, Template extension, second index callout, SugDir repeats, payload shape, type vs folder,
+  unknown type, title, stem; a `LeetCode/` file gets only the LeetCode rules. Issues are listed in walk order, then rule order.
 - `mda vault validate` exits 1 when `errors > 0`, else 0.
 
 ## 12. Engine configuration files *(ruled — engine-port W4 Role A pass 1, 2026-10-11)*

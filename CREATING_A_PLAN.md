@@ -128,9 +128,15 @@ wrong platform: it compiles, passes clippy, and corrupts a vault on Windows.
 >   value (`Ok(vec![])`, `String::new()`), watch the named assertion fail, then implement.
 > - **DRY.** One authority per fact. Find the existing function, type or table before writing a
 >   sibling. Extending an authority beats creating one.
-> - **KISS / ponytail.** The smallest thing that passes. No trait with one implementation, no
->   generic with one instantiation, no builder for a struct with three fields, no feature flag
->   for a constant.
+> - **OOP design, patterns, SOLID.** The plan's class map is the design: build every trait and struct
+>   it names; never replace a class with an enum, table or free function to save code. A trait with
+>   one implementation is correct when it is a named seam (port, strategy, command, proxy subject).
+>   Every `pub` trait / struct doc says `Pattern: <name> (<role>)` (plain data: `Value Object` / `DTO`;
+>   guarded by `crates/mda/tests/architecture.rs`). Constructor injection from one Composition Root,
+>   no Service Locator, no global mutable state (immutable statics only).
+> - **KISS / ponytail — inside a class body only.** The smallest correct body for the class the plan
+>   names; no builder for a struct with three fields, no feature flag for a constant, no speculative
+>   option. Ponytail never shrinks the design.
 > - **Types are the design tool.** Enums over strings and bools, newtypes for validated values
 >   (`VaultPath`, `VarName`), `#[serde(deny_unknown_fields)]` on every inbound message, `TryFrom`
 >   for validation at the boundary. A value that crossed the boundary is already valid.
@@ -330,8 +336,9 @@ records the version; until then, the gate is §6 exactly.
 
 - **DRY.** Before a plan proposes a new table, enum or helper, it states which existing one it
   extends. A parallel list is rejected at review.
-- **KISS / YAGNI.** No trait with one implementation, no generic with one instantiation, no config
-  for a value that never changes. Speculative extension points are cut, not deferred.
+- **OOP / SOLID / KISS.** The class map names every trait and struct with its pattern; a trait with one
+  implementation is a named seam, not waste. KISS / YAGNI apply inside a class body: no config for a
+  value that never changes, no speculative option or extension point beyond the class map (cut, not deferred).
 - **TDD.** Every task names its test file (or `#[cfg(test)] mod tests` location) and its first
   failing assertion **in the plan**. Code reachable only by a human at a terminal names its
   **manual run path** (§6.2).

@@ -4,7 +4,10 @@ use std::collections::BTreeMap;
 
 use crate::error::TEMPLATE_EXTENSION_MISMATCH;
 use crate::naming::policy::extension_mismatch;
-use crate::validate::{Finding, HasParsed, Severity, Subject, ValidationRule, ValidationSpec};
+use crate::validate::{
+    AndSpec, Finding, HasParsed, IsRefused, NotSpec, Severity, Subject, ValidationRule,
+    ValidationSpec,
+};
 
 /// R6: a Template whose extension and fence language disagree (`template.extension_mismatch`, warning).
 ///
@@ -20,7 +23,7 @@ pub struct TemplateExtensionRule;
 
 impl ValidationRule for TemplateExtensionRule {
     fn applies(&self) -> &dyn ValidationSpec {
-        &HasParsed
+        &AndSpec(HasParsed, NotSpec(IsRefused))
     }
 
     fn check(&self, s: &Subject<'_>) -> Vec<Finding> {

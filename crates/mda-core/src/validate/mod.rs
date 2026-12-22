@@ -15,5 +15,7 @@ pub use finding::{Finding, Severity};
 pub use refusal::LoadRefusal;
 pub use rule::ValidationRule;
 pub use rule_set::RuleSet;
-pub use spec::{AndSpec, HasParsed, IsKind, IsLeetCode, NotSpec, OrSpec, SpecExt, ValidationSpec};
+pub use spec::{
+    AndSpec, HasParsed, IsKind, IsLeetCode, IsRefused, NotSpec, OrSpec, SpecExt, ValidationSpec,
+};
 pub use subject::Subject;

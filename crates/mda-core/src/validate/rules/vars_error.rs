@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 
 use crate::document::DocumentParser;
-use crate::validate::{Finding, HasParsed, Severity, Subject, ValidationRule, ValidationSpec};
+use crate::validate::{
+    AndSpec, Finding, HasParsed, IsRefused, NotSpec, Severity, Subject, ValidationRule,
+    ValidationSpec,
+};
 
 /// R1+R2: the file's `varsError`, then each block's (param `block`), the file fence's block skipped by position.
 ///
@@ -19,7 +22,7 @@ pub struct VarsErrorRule;
 
 impl ValidationRule for VarsErrorRule {
     fn applies(&self) -> &dyn ValidationSpec {
-        &HasParsed
+        &AndSpec(HasParsed, NotSpec(IsRefused))
     }
 
     fn check(&self, s: &Subject<'_>) -> Vec<Finding> {

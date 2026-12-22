@@ -1,6 +1,6 @@
 //! Applicability specifications and their combinators (D-166).
 
-use super::Subject;
+use super::{LoadRefusal, Subject};
 use crate::registry::{ArtifactType, type_for_dir};
 
 /// Whether a rule applies to a subject.
@@ -94,6 +94,25 @@ pub struct IsLeetCode;
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct HasParsed;
+
+/// The note earns a load refusal (`LoadRefusal::first`): the one finding a refused file reports.
+///
+/// Pattern: Specification (leaf).
+///
+/// # Examples
+///
+/// ```
+/// let _ = mda_core::validate::IsRefused;
+/// ```
+#[derive(Debug, Clone, Copy)]
+pub struct IsRefused;
+
+impl ValidationSpec for IsRefused {
+    fn is_satisfied_by(&self, s: &Subject<'_>) -> bool {
+        s.parsed
+            .is_some_and(|a| LoadRefusal::new().first(s.content, a).is_some())
+    }
+}
 
 impl<A: ValidationSpec, B: ValidationSpec> ValidationSpec for AndSpec<A, B> {
     fn is_satisfied_by(&self, s: &Subject<'_>) -> bool {
@@ -206,5 +225,22 @@ mod tests {
         assert!(!HasParsed.is_satisfied_by(&bare("Snippets/x.md")));
         assert!(!IsKind(ArtifactType::Snippet).is_satisfied_by(&bare("Snippets/x.md")));
         assert!(IsKind(a.frontmatter.artifact_type).is_satisfied_by(&s));
+    }
+
+    #[test]
+    fn refused_is_the_first_load_refusal() {
+        let run = |note: &str| {
+            let a = DocumentParser::new().parse(note, "Snippets/x.md");
+            IsRefused.is_satisfied_by(&Subject {
+                path: "Snippets/x.md",
+                content: note,
+                parsed: Some(&a),
+            })
+        };
+        assert!(run("---\nMDArtifact_Type: Snippet\n---\n# x\n"));
+        assert!(!run(
+            "---\nMDArtifact_Type: Snippet\n---\n# x\n\n```bash\nls\n```\n"
+        ));
+        assert!(!IsRefused.is_satisfied_by(&bare("Snippets/x.md")));
     }
 }

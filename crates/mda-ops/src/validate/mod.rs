@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use mda_core::document::DocumentParser;
 use mda_core::parse::decode;
 use mda_core::validate::rules::{
-    IndexCalloutRule, LoadRefusalRule, MixedVariablesRule, SugDirDuplicateRule,
-    TemplateExtensionRule, VarsErrorRule,
+    IndexCalloutRule, LoadRefusalRule, MixedVariablesRule, PayloadShapeRule, SugDirDuplicateRule,
+    TemplateExtensionRule, TypeFolderRule, UnknownTypeRule, VarsErrorRule,
 };
 use mda_core::validate::{IsLeetCode, RuleSet, Subject, ValidationSpec};
 
@@ -117,6 +117,9 @@ fn rule_set(lc: &LeetCodeService) -> RuleSet<'_> {
         Box::new(TemplateExtensionRule),
         Box::new(IndexCalloutRule),
         Box::new(SugDirDuplicateRule),
+        Box::new(PayloadShapeRule),
+        Box::new(TypeFolderRule),
+        Box::new(UnknownTypeRule),
         Box::new(TitleRule),
         Box::new(StemRule),
         Box::new(LeetCodeRule::new(lc)),

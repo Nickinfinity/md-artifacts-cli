@@ -25,3 +25,11 @@ pub const TEMPLATE_EXTENSION_MISMATCH: &str = "template.extension_mismatch";
 /// A note's `MDArtifact_SugDir` repeats an entry, compared after normalisation (W10 F10.2; a
 /// `vault.validate` warning). Param `entry`, the repeat as written.
 pub const SUGDIR_DUPLICATE: &str = "sugdir.duplicate";
+/// Validate warning: the payload is in a form the writer would emit differently (W12, D-181). Params
+/// `path`, `expected` (`bash` | `one_block` | `yaml_vks`).
+pub const ARTIFACT_PAYLOAD_SHAPE: &str = "artifact.payload_shape";
+/// Validate warning: the note's `MDArtifact_Type` differs from the type of its folder (W12). Params
+/// `path`, `type` (the parsed one), `dir` (the first path segment as written).
+pub const ARTIFACT_TYPE_MISMATCH: &str = "artifact.type_mismatch";
+/// Validate warning: `MDArtifact_Type` names no known type (W12). Params `path`, `found`.
+pub const ARTIFACT_UNKNOWN_TYPE: &str = "artifact.unknown_type";

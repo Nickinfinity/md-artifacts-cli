@@ -3,7 +3,8 @@
 use mda_core::naming::rules::STEM_RULES;
 use mda_core::naming::stem::StemTitle;
 use mda_core::validate::{
-    Finding, HasParsed, IsLeetCode, Severity, Subject, ValidationRule, ValidationSpec,
+    AndSpec, Finding, HasParsed, IsLeetCode, IsRefused, NotSpec, Severity, Subject, ValidationRule,
+    ValidationSpec,
 };
 
 use crate::OpError;
@@ -68,7 +69,7 @@ fn warning(e: OpError) -> Finding {
 
 impl ValidationRule for TitleRule {
     fn applies(&self) -> &dyn ValidationSpec {
-        &HasParsed
+        &AndSpec(HasParsed, NotSpec(IsRefused))
     }
 
     fn check(&self, s: &Subject<'_>) -> Vec<Finding> {
@@ -82,7 +83,7 @@ impl ValidationRule for TitleRule {
 
 impl ValidationRule for StemRule {
     fn applies(&self) -> &dyn ValidationSpec {
-        &HasParsed
+        &AndSpec(HasParsed, NotSpec(IsRefused))
     }
 
     fn check(&self, s: &Subject<'_>) -> Vec<Finding> {

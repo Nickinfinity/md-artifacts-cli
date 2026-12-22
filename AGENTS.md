@@ -3,6 +3,13 @@
 Guidance for AI agents working in this repository. **Trust the tree over this file** where they
 disagree, and fix this file in the same change.
 
+> **Status (2026-12-21): W12 format of plan `refactoring-reformat` (MAC-44) — breaking**: `vault.validate` reports a refused note with
+> exactly the loaders' one refusal (`LoadRefusalRule` = `LoadRefusal::first`, `artifact.no_payload` now an error; spec `IsRefused` gates every
+> other generic rule, D-181) and warns `artifact.payload_shape{path, expected: bash|one_block|yaml_vks}` (`PayloadShapeRule`, `ShapeVisitor`
+> over `DocumentMapper::model_of`), `artifact.type_mismatch{path, type, dir}` (`TypeFolderRule`), `artifact.unknown_type{path, found}`
+> (`UnknownTypeRule`, raw `MDArtifact_Type`); `rename.link_update_failed{reason: unlinkable}` kept and pinned (D-171); fixture
+> `vault_validate_w12/`; `CREATING_A_PLAN.md` Block B / §4 carry the OOP rules (D-175); release (engine 1.0.0, tag) is W12r, gated on the
+> extension cutovers (D-6, D-172); protocol 3.0 (unreleased).
 > **Status (2026-12-21): W12 seam of plan `refactoring-reformat` (MAC-44) — behaviour-neutral**: `vault.validate`'s checks are
 > `ValidationRule`s (Strategy) in a `RuleSet` (Composite) gated by `ValidationSpec`s (Specification; `AndSpec` / `OrSpec` / `NotSpec`,
 > `SpecExt`, `IsKind`, `IsLeetCode`, `HasParsed`) — `mda-core/src/validate/` (pure rules) + ops `validate/rules.rs` (`TitleRule`, `StemRule`,
@@ -368,7 +375,7 @@ md-artifacts-cli/
 │   │       ├── leetcode/      # LeetCode exercises: model/ (the §10 wire types + layout carrier), the parser (W4), layout/ (block producer, W7), emit/ (canonical emitters + assembler, W7) ; guard/ LeetCodeRoundTripGuard (mod.rs write, outcome.rs), skeleton.rs SkeletonBuilder (W11)
 │   │       ├── hash.rs        # ContentHash (SHA-256 hex; W4a)
 │   │       ├── ports/         # storage ports (W4a): mod.rs traits · error.rs StoreError · types.rs · budget.rs WalkBudget · rel.rs normal_only · memory/ fakes · contract/ suites (feature `test-fakes`)
-│   │       ├── validate/      # vault.validate's checks (W12): spec.rs (ValidationSpec, AndSpec/OrSpec/NotSpec, SpecExt, IsKind, IsLeetCode, HasParsed), subject.rs, finding.rs (Finding, Severity), rule.rs (ValidationRule), rule_set.rs (RuleSet), refusal.rs (LoadRefusal), rules/ (VarsErrorRule, LoadRefusalRule, MixedVariablesRule, TemplateExtensionRule, IndexCalloutRule, SugDirDuplicateRule)
+│   │       ├── validate/      # vault.validate's checks (W12): spec.rs (ValidationSpec, AndSpec/OrSpec/NotSpec, SpecExt, IsKind, IsLeetCode, HasParsed, IsRefused), subject.rs, finding.rs (Finding, Severity), rule.rs (ValidationRule), rule_set.rs (RuleSet), refusal.rs (LoadRefusal), rules/ (VarsErrorRule, LoadRefusalRule, MixedVariablesRule, TemplateExtensionRule, IndexCalloutRule, SugDirDuplicateRule, PayloadShapeRule, TypeFolderRule, UnknownTypeRule)
 │   │       └── error.rs       # code constants by family (error/{vks,naming,render,leetcode,path,validate}.rs) + VarsError
 │   ├── mda-vault/             # ALL filesystem access
 │   │   └── src/

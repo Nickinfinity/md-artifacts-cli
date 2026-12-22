@@ -4,7 +4,10 @@ use std::collections::BTreeMap;
 
 use crate::delivery::DestinationResolver;
 use crate::error::SUGDIR_DUPLICATE;
-use crate::validate::{Finding, HasParsed, Severity, Subject, ValidationRule, ValidationSpec};
+use crate::validate::{
+    AndSpec, Finding, HasParsed, IsRefused, NotSpec, Severity, Subject, ValidationRule,
+    ValidationSpec,
+};
 
 /// R8: a repeated `MDArtifact_SugDir` entry (`sugdir.duplicate`, warning).
 ///
@@ -20,7 +23,7 @@ pub struct SugDirDuplicateRule;
 
 impl ValidationRule for SugDirDuplicateRule {
     fn applies(&self) -> &dyn ValidationSpec {
-        &HasParsed
+        &AndSpec(HasParsed, NotSpec(IsRefused))
     }
 
     fn check(&self, s: &Subject<'_>) -> Vec<Finding> {

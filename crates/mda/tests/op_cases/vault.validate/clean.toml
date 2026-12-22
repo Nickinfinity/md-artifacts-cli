@@ -1,9 +1,12 @@
+# W12 format (D-181): `Variables/note.md` is a Snippet in the Variables folder, a type mismatch.
 vault = "vault_vars"
 params = {}
 
 [expect]
 files = 6
 errors = 0
-warnings = 0
+warnings = 1
 truncated = false
-issues = []
+issues = [
+  { path = "Variables/note.md", code = "artifact.type_mismatch", severity = "warning", params = {path = "Variables/note.md", type = "Snippet", dir = "Variables"} },
+]
