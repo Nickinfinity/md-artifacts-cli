@@ -10,7 +10,7 @@ pub mod link_resolver;
 pub mod wiki_link;
 
 pub use artifact_index::{ArtifactIndex, OutputConflict};
-pub use builder::{IndexBuilder, SlugLink, Unsluggable};
+pub use builder::{IndexBuilder, MemberLink};
 pub use deliverable::{Deliverable, WholeFileArtifact};
 pub use factory::DeliverableFactory;
 pub use healer::{Heal, LinkHealer};

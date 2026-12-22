@@ -10,9 +10,7 @@ use crate::error::{
 pub mod policy;
 mod reserved;
 pub mod rules;
-mod slug;
 pub mod stem;
-pub use slug::slugify;
 
 /// Longest output file name, in bytes.
 pub const MAX_NAME_BYTES: usize = 255;

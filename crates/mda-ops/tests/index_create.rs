@@ -83,17 +83,17 @@ fn error_params_are_exact() {
     assert_eq!(err.code, "path.parent_segment");
     assert_eq!(err.params.len(), 1);
     assert_eq!(err.params["path"], "../x");
-    let err = run(&e, "Templates/g", &["!!!/b.ts".into()]).unwrap_err();
-    assert_eq!(err.code, "index.unsluggable");
+    let err = run(&e, "Templates/g", &["a/ /b.ts".into()]).unwrap_err();
+    assert_eq!(err.code, "naming.empty");
     assert_eq!(err.params.len(), 1);
-    assert_eq!(err.params["segment"], "!!!");
+    assert_eq!(err.params["segment"], " ");
     assert_eq!(names(&e.vault.join("Templates")), 0);
 }
 
 #[test]
 fn hostile_paths_carry_no_machine_path() {
     let e = env("hostile");
-    for p in ["../x", "/etc/passwd", "a\\b", "C:/x", "!!!"] {
+    for p in ["../x", "/etc/passwd", "a\\b", "C:/x", "..."] {
         let err = run(&e, "Templates/g", &[p.into()]).unwrap_err();
         assert_no_abs(&e, &err);
     }

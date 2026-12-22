@@ -1,7 +1,7 @@
 //! `index.create` (spec §8): scaffold a template index plus one empty sibling artifact per path, every
 //! check done before the first write, collisions skipped (never overwritten).
 
-use mda_core::index::{IndexBuilder, SlugLink};
+use mda_core::index::{IndexBuilder, MemberLink};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -10,7 +10,7 @@ use mda_core::hash::ContentHash;
 use mda_core::index::LinkResolver;
 use mda_core::kinds::KindRegistry;
 use mda_core::naming::rules::STEM_RULES;
-use mda_core::naming::{MAX_NAME_BYTES, NameError};
+use mda_core::naming::{MAX_NAME_BYTES, NameError, case_fold};
 use mda_core::registry::ArtifactType;
 
 use crate::artifact::{bad_path, check_dirs, generic_type, no_dot_below_root, segments};
@@ -140,8 +140,9 @@ pub fn create(
     Ok(BatchResponse::new(results))
 }
 
-/// The slugged link for a normalised input path, unique within `used`: the pure slug part is
-/// `IndexBuilder::slug_link`, then `check_dirs` (I/O), `TooLong`, `STEM_RULES`.
+/// The member link for a normalised input path, unique (case-folded) within `used`: the pure part is
+/// `IndexBuilder::member_link`, then the rules judge, never fix (W13): an empty derived segment
+/// (`naming.empty{segment}`), `check_dirs` (I/O), `TooLong`, `STEM_RULES`.
 fn derive_link(
     cx: &ExecutionContext<'_>,
     place: &Place,
@@ -150,13 +151,20 @@ fn derive_link(
     used: &mut HashSet<String>,
     builder: &IndexBuilder,
 ) -> Result<String, OpError> {
-    let SlugLink { link, slugs } = builder
-        .slug_link(norm, used)
-        .map_err(|u| OpError::new(error::INDEX_UNSLUGGABLE).with("segment", u.segment.as_str()))?;
-    // Every dir slug is a directory name; the last (with its suffix and `.md`) is the file name.
+    let MemberLink { link, segments } = builder.member_link(norm, used);
+    // Every dir segment is a directory name; the last (with its suffix and `.md`) is the file name.
     let file = link.rsplit('/').next().unwrap_or_default();
-    // D-28: the request dir's segments, then the derived dir slugs (`too_long` included).
-    let derived = slugs.split_last().map_or(&[][..], |(_, d)| d);
+    let derived = segments.split_last().map_or(&[][..], |(_, d)| d);
+    // A dir empty after from_typed + leading dots (`" "`, `" .."`, `.`) would join to `a//b` or link
+    // `[[../b]]`; `check_dirs` passes it under a present parent, so refuse it here, before any write.
+    if let Some(raw) = derived
+        .iter()
+        .zip(norm.split('/'))
+        .find_map(|(d, raw)| d.is_empty().then_some(raw))
+    {
+        return Err(OpError::from(NameError::Empty).with("segment", raw));
+    }
+    // D-28: the request dir's segments, then the derived dirs (`too_long` included).
     let dirs: Vec<&str> = below
         .iter()
         .copied()
@@ -167,7 +175,7 @@ fn derive_link(
         return Err(NameError::TooLong.into());
     }
     STEM_RULES.judge(file)?;
-    used.insert(link.clone());
+    used.insert(case_fold(&link));
     Ok(link)
 }
 

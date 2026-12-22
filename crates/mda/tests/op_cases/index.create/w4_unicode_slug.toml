@@ -1,4 +1,0 @@
-vault = "vault"
-params = { type = "Template", dir = "Templates/gen", paths = ["src/Café.ts"] }
-expect = { results = [{ status = "written", relPath = "src/Café.ts", path = "Templates/gen/src/café.md", hash = "572aca6fe21f9c39dedf3edbf4a15e8a6e0cb3c089be8fd3ae899511af6c294f", warnings = [], containsEscape = false }, { status = "written", relPath = "", path = "Templates/gen/MDA_Index.md", hash = "693fabf0b1b20b1ea2853290c80365047f945a486497ed4ea781c0f29deadebf", warnings = [], containsEscape = false }], written = 2, skipped = 0 }
-expect_files = { "Templates/gen/src/caf\u00e9.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - src\nTemplate_Extension: ts\n---\n# café\n\n```\n```\n" }

@@ -282,29 +282,20 @@ fn no_old_names_anywhere() {
     assert!(report.is_empty(), "old FT-01 names:\n{}", report.join("\n"));
 }
 
-/// W8 (D-93, D-106): `default_stem` is gone from `crates/*/src` and `slugify` is called only by
-/// `naming.rs` / `naming/` (its owner) and `index/builder.rs` (`IndexBuilder::slug_link`, the index link paths; W10).
+/// W8 (D-93, D-106; W13): `default_stem` and `slugify` are gone from `crates/*/src` (`index.create` names
+/// its members with `StemTitle::from_typed` since W13).
 /// Scans `.rs` comment-stripped, whole words.
-fn w8_name_hits(rel: &str, text: &[u8]) -> Vec<usize> {
+fn w8_name_hits(text: &[u8]) -> Vec<usize> {
     let code = without_line_comments(text);
     let mut hits = words(&code, "default_stem");
-    let slug_ok = rel.starts_with("crates/mda-core/src/naming/")
-        || rel == "crates/mda-core/src/naming.rs"
-        || rel == "crates/mda-core/src/index/builder.rs";
-    if !slug_ok {
-        hits.extend(words(&code, "slugify"));
-    }
+    hits.extend(words(&code, "slugify"));
     hits
 }
 
 #[test]
 fn w8_scanner_flags_old_stem_and_stray_slugify() {
     let src = b"let a = default_stem(t); // default_stem\nlet b = slugify(t);\nlet c = default_stem_rule;";
-    assert_eq!(w8_name_hits("crates/mda-ops/src/x.rs", src).len(), 2);
-    assert_eq!(
-        w8_name_hits("crates/mda-core/src/index/builder.rs", src).len(),
-        1
-    );
+    assert_eq!(w8_name_hits(src).len(), 2);
 }
 
 #[test]
@@ -323,7 +314,7 @@ fn no_default_stem_and_no_stray_slugify() {
             .replace('\\', "/");
         let text = std::fs::read(f).unwrap();
         report.extend(
-            w8_name_hits(&r, &text)
+            w8_name_hits(&text)
                 .into_iter()
                 .map(|at| format!("{r}:{}", line_of(&text, at))),
         );

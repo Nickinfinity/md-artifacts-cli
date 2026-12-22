@@ -1,0 +1,5 @@
+# W13: names are judged, never normalised: an NFD file name is refused `naming.not_nfc`, nothing written.
+vault = "vault"
+params = { type = "Template", dir = "Templates/gen", paths = ["Cafe\u0301.ts"] }
+expect_error = "naming.not_nfc"
+expect_files = { "Templates/gen/Cafe\u0301.md" = false, "Templates/gen/MDA_Index.md" = false }

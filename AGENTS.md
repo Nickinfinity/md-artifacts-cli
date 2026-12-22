@@ -9,6 +9,8 @@ disagree, and fix this file in the same change.
 > `leetcode write` over a `leetcode new` skeleton fills the skeleton's empty config fence instead of leaving it (`emit/assemble/cfg.rs`, LEETCODE §3.9);
 > `mda index create --dir` help: vault-relative, type folder included (`Templates/gen`); ARTIFACT §7.6
 > reconciled with §7.3 (a Fragment's defaults fence after each `%%MD:end%%`, a WholeFile's one fence under `vars:`).
+> CLI gaps (D-185): `index.create` names members with case kept (`StemTitle::from_typed`, every derived segment's leading dots dropped, links
+> unique case-folded; `slugify` and `index.unsluggable` gone; `IndexBuilder::member_link`).
 > **Status (2026-12-21): engine `0.17.0` — plan `refactoring-reformat` complete (W1–W12, MAC-33…MAC-44)**: the release is engine
 > **0.17.0** with protocol **3.0** (user ruling: not 1.0.0; D-8 amended, D-182); PR `feature/refactoring-reformat` → `develop`, tag
 > `v0.17.0` after the merge; the extension cutovers (D-6) follow in their repos.
@@ -375,7 +377,7 @@ md-artifacts-cli/
 │   │       ├── render/        # token substitution + the directive engine (paths, each/end, join, limits); interp/ (W9: DirectiveNode nodes over RenderContext, build.rs), join/ (W9: JoinStrategy, one struct per technique, scanner.rs JoinRefusalScanner), safety.rs (TerminalSafety)
 │   │       ├── names/         # THE name catalogue: types.rs (type / folder names), keys.rs (frontmatter disk keys), mod.rs (prefixes, `prop_key`) (W1; split W6)
 │   │       ├── properties/    # THE frontmatter keys (W6): PropertyKey (disk, wire, shape, read/write binding), PropertySchema, SharedProperties, CompositeSchema, per-kind schemas, UnionProperties (seam-only)
-│   │       ├── naming.rs      # NameError, NameField, default stem (§14.1); naming/{slug,reserved}.rs; naming/rules/ (W8: NameRule structs, NameChain statics STEM_RULES / SEGMENT_RULES / OUTPUT_RULES); naming/stem.rs (StemTitle); naming/policy.rs (OutputNamePolicy: TemplateNaming, AgentTargetNaming, `output_name`)
+│   │       ├── naming.rs      # NameError, NameField, `case_fold`, `node_stem` (§14.1); naming/reserved.rs; naming/rules/ (W8: NameRule structs, NameChain statics STEM_RULES / SEGMENT_RULES / OUTPUT_RULES); naming/stem.rs (StemTitle); naming/policy.rs (OutputNamePolicy: TemplateNaming, AgentTargetNaming, `output_name`)
 │   │       ├── edit/          # THE edits (W8): DocumentEdit (mode + apply → Edited), EditContext, EditError; artifact.rs (UpdateDocument, PatchField, SetTags), vars.rs (the 8 Variables edits), title.rs (RepairTitle), blocks.rs (AddBlock, DeleteBlock); heal.rs (HealLinks, W10) ; leetcode.rs (W11: RecordOutcome, ReplaceExercise)
 │   │       ├── delivery/      # THE delivery (W10): Delivery Strategy (whole_file.rs, fragment.rs, none.rs), plan.rs (DeliveryPlan, DeliveryRequest, DeliveryPlanBuilder), destinations.rs (WorkspaceAnchor, DestinationResolver: candidates, destDir rule)
 │   │       ├── index/         # indexes (W10): wiki_link.rs (WikiLink, LinkForm, Member, MemberScan, RelPathError, LinkPlan), link_resolver.rs (LinkResolver: scan, members (the callout), plan_members, safe_rel_path, plan, rewrite), deliverable.rs (Deliverable, WholeFileArtifact), artifact_index.rs (ArtifactIndex, OutputConflict), factory.rs (DeliverableFactory), builder.rs (IndexBuilder), healer.rs (LinkHealer, Heal)
@@ -554,7 +556,7 @@ Each fact lives in exactly one place. Re-implementing one is the regression this
 | The vks codec · walks over a value (emit, limits, search text) | `mda-core/src/vks/` · `vks/visit.rs` (`VarValueVisitor`) |
 | `vks.*` codes | `mda-core/src/error.rs` (listed in `mda-ops` `ALL_CODES`) |
 | JS trim / line split / decoding | `mda-core/src/parse/text.rs` |
-| Slugs, file names, the vault stem rule | `mda-core/src/naming/rules/` (`STEM_RULES`, `SEGMENT_RULES`, `OUTPUT_RULES`) · `naming/stem.rs` (`StemTitle`) (`from_typed`: typed title → stem) · `naming.rs` (`slugify`, index.create only) |
+| File names, the vault stem rule | `mda-core/src/naming/rules/` (`STEM_RULES`, `SEGMENT_RULES`, `OUTPUT_RULES`) · `naming/stem.rs` (`StemTitle`) (`from_typed`: typed title → stem; also `index.create`'s member names, W13, via `IndexBuilder::member_link`) |
 | H1 = stem (`artifact.title_mismatch`: warn on read, refuse on write) | `mda-ops/src/services/artifact/title.rs` (`TitleCheck`) over `naming/stem.rs` (`StemTitle`) |
 | Case collisions (NFC + lower-case fold) | `mda-ops/src/services/artifact/collision.rs` (`CaseCollisionRule`) |
 | Output file names per kind | `mda-core/src/naming/policy.rs` (`OutputNamePolicy` via `ArtifactKind::output_name`) |

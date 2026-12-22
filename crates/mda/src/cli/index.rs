@@ -54,7 +54,8 @@ pub enum IndexCmd {
         /// The vault folder to create in, vault-relative and including the type folder (`Templates/gen`).
         #[arg(long)]
         dir: String,
-        /// The paths the siblings stand for (e.g. `src/Button.tsx`).
+        /// The paths the siblings stand for (e.g. `src/Button.tsx`); each sibling keeps the name, case kept
+        /// (`claude/CLAUDE.md` → note `claude/CLAUDE.md`, H1 `CLAUDE`; a dotfile loses its leading dot).
         #[arg(required = true)]
         paths: Vec<String>,
     },

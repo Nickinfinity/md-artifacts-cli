@@ -1,7 +1,6 @@
 use mda_core::naming::{
     ACCEPTED_STEMS, NameError as E,
     rules::{OUTPUT_RULES, SEGMENT_RULES, STEM_RULES},
-    slugify,
     stem::StemTitle,
 };
 
@@ -79,20 +78,6 @@ fn wikilink_whitespace_and_edge_underscore() {
         assert_eq!(OUTPUT_RULES.judge(r), Ok(()), "{r:?}");
     }
     assert_eq!(OUTPUT_RULES.judge("_x_"), Ok(()));
-}
-
-#[test]
-fn slug_unicode() {
-    assert_eq!(slugify("Caf\u{e9} notes"), "caf\u{e9}-notes");
-    assert_eq!(slugify("Cafe\u{301}"), "caf\u{e9}");
-    assert_eq!(slugify("日本語 メモ"), "日本語-メモ");
-    assert_eq!(slugify("\u{130}stanbul"), "i\u{307}stanbul");
-    assert_eq!(slugify("--A--"), "a");
-    assert_eq!(slugify("!!!"), "");
-    assert_eq!(slugify("\u{663}"), "\u{663}");
-    assert_eq!(slugify("\u{212a}elvin"), "kelvin");
-    let long = slugify(&"a".repeat(10_000));
-    assert_eq!(long.len(), 1024);
 }
 
 #[test]

@@ -194,10 +194,7 @@ fn w3b_codes_exact_json() {
             serde_json::json!({"code": *c, "params": {"path": "x"}})
         );
     }
-    let cases = [
-        (INDEX_NOT_INDEX, "path", "index.not_index"),
-        (INDEX_UNSLUGGABLE, "segment", "index.unsluggable"),
-    ];
+    let cases = [(INDEX_NOT_INDEX, "path", "index.not_index")];
     for (code, key, want) in cases {
         assert_eq!(
             serde_json::to_value(OpError::new(code).with(key, "x")).unwrap(),
@@ -429,7 +426,7 @@ fn w6_codes_exact_json() {
         assert!(ALL_CODES.contains(&e.code), "{} not in ALL_CODES", e.code);
         assert_eq!(serde_json::to_value(e).unwrap(), want);
     }
-    assert_eq!(ALL_CODES.len(), 101);
+    assert_eq!(ALL_CODES.len(), 100);
     assert_eq!(
         ARTIFACT_UNREPRESENTABLE,
         mda_core::error::ARTIFACT_UNREPRESENTABLE

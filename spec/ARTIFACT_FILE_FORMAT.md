@@ -35,7 +35,7 @@ client (CLI, VS Code extension, TUI, MCP) sees vault content only through the en
 | Emission | `mda-core/src/serialize/` (`mod.rs`; flags `payload.rs`; the round-trip guard `guard.rs`) |
 | Artifact types, directories, per-type properties | `mda-core/src/registry.rs` |
 | Language names, fence aliases, file extensions | `mda-core/src/language.rs` |
-| Output file names (whole-file types), vault file-name stems, the default slug (§14) | `mda-core/src/naming.rs` |
+| Output file names (whole-file types), vault file-name stems, the typed-title stem (§14) | `mda-core/src/naming.rs` |
 | Index links and vault-authored relative paths | `mda-core/src/index/` (`LinkResolver::safe_rel_path`, `WikiLink`) |
 | Index members (the callout), output conflicts, link healing (§8.2, §8.5, §8.8) | `mda-core/src/index/` (`LinkResolver::members`, `ArtifactIndex::conflicts`, `LinkHealer`), `mda-core/src/edit/heal.rs` (`HealLinks`) |
 | Destinations: SugDir candidates, the folder rule (§8.5) | `mda-core/src/delivery/destinations.rs` (`DestinationResolver`) |
@@ -750,9 +750,11 @@ is in-memory and per run; nothing is written to the vault.
 (§1.5) written before the member callout.
 
 `index.create` (protocol 3.0, W10) names the index **`MDA_Index.md`** (`MDA_Index-2.md`, … when a sibling link has
-that name, ASCII case folded), writes the `> [!example] Index:` callout with one `> - [[link]]` line per sibling (no
+that name, case-folded as in §14.1b), writes the `> [!example] Index:` callout with one `> - [[link]]` line per sibling (no
 display text), and gives each sibling one `MDArtifact_SugDir` entry: the folder of the path it stands for
-(`src/Button.tsx` → `src`, `CLAUDE.md` → `.`).
+(`src/Button.tsx` → `src`, `CLAUDE.md` → `.`). Each sibling's link is its source path with the names kept (§14.1, W13:
+`claude/CLAUDE.md` → `[[claude/CLAUDE]]`), its H1 the link's last segment; links are unique within one call **case-folded**
+(NFC, lower case, §14.1b) by a `-2`, `-3`, … suffix (`a.ts, A.md` → `a`, `A-2`; `a.ts, a.md, a-2.ts` → `a`, `a-2`, `a-2-2`).
 
 ### 8.8 Healing broken member links *(protocol 3.0, W10)*
 
@@ -1174,15 +1176,21 @@ reserved list follows Microsoft's "Naming Files, Paths, and Namespaces" and appl
 one `_`; nothing else changes (case kept, no slugging, no truncation, no fallback): `Button Group` → `Button_Group`, `Café notes` →
 `Café_notes`, `!!!` → `!!!`. The stem must then pass the rule; a failure is reported, never altered (`Con` →
 `naming.reserved`, an empty title → `naming.empty`, over 252 bytes → `naming.too_long`). `vars.file.new` and `varsets.save` name
-their file this way and write that stem as the H1. `index.create`'s derived files and directories keep the slug (`slugify`: NFC,
-lower-cased, letters and digits of any script kept, other runs → `-`). `naming.check` answers both questions without a vault: a
+their file this way and write that stem as the H1. `index.create` *(W13)* names what it derives the same way, case kept: each
+directory segment of a source path, and the file's name minus its extension, is `from_typed(segment)` with its **leading dots
+dropped** (a dot only hides a name, and Obsidian ignores hidden files and folders: `.github` → `github`, `.cursorrules` →
+`cursorrules`, `.env.example` → `env`); `claude/CLAUDE.md` → `claude/CLAUDE.md` with H1 `CLAUDE`. A segment left empty is
+refused `naming.empty{segment}` (`segment` the source segment as given: `" .."`, `.`), a stem left empty `naming.empty`; then
+§14.1a judges the directories and this rule the stem, rejecting, never fixing (`__init__.py` → `naming.edge_underscore`,
+`Cafe\u0301.ts` (NFD) → `naming.not_nfc`). The member's `MDArtifact_SugDir` keeps the source folder as given (`.github`). `naming.check` answers both questions without a vault: a
 given `fileName` is checked as given; without one the stem of `title` is derived and checked.
 
 ### 14.1a Directory segments
 
 Each **new** directory segment below the type directory of a name-creating write — the path of `artifact.create`, the `newPath`
 of `artifact.rename`, the `dir` of `index.create` and the directories it derives, the `dir` of `vars.file.new` /
-`varsets.save` — passes the stem rule without `md_extension` and with a leading dot allowed: `too_long` (255 bytes), `empty`,
+`varsets.save` — passes the stem rule without `md_extension` and with a leading dot allowed (a typed segment; the directories
+`index.create` derives have lost theirs already, §14.1): `too_long` (255 bytes), `empty`,
 `edge_space`, `edge_dot` (trailing only), `edge_underscore`, `illegal_char`, `control_char`, `not_nfc`, `reserved`. A refusal carries the param
 `segment`; the W8 rules (edge `_`, `# ^ [ ]`, inner white space) apply to new segments too; the check runs before anything is created, so a refusal creates no directory. A segment whose directory **already
 exists** is accepted even if it fails a rule (a Finder-made NFD folder keeps working) — except a **reserved** name, which is

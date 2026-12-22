@@ -1,6 +1,6 @@
-# A member path spelled like the index name slugs to `mda-index`: no clash with `MDA_Index.md`
-# (the `-2` suffix is unit-tested in `IndexBuilder::name`).
+# W13: a member path spelled like the index name keeps its stem `mda_index`, which folds equal to
+# `MDA_Index`: the index steps aside to `MDA_Index-2` (one file on macOS and Windows).
 vault = "vault"
 params = { type = "Template", dir = "Templates/x", paths = ["mda_index.ts"] }
-expect = { results = [{ status = "written", relPath = "mda_index.ts", path = "Templates/x/mda-index.md", hash = "2e37e1a626a8d22b3c39c48baf44630d16743233ffd91957fd570b7deb656490", warnings = [], containsEscape = false }, { status = "written", relPath = "", path = "Templates/x/MDA_Index.md", hash = "dbc9c95ad3c5fe28e21adbeb85b618953fa65fa220c02ce88f4c40ac4ed14f10", warnings = [], containsEscape = false }], written = 2, skipped = 0 }
-expect_files = { "Templates/x/mda-index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - .\nTemplate_Extension: ts\n---\n# mda-index\n\n```\n```\n", "Templates/x/MDA_Index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# MDA_Index\n\n> [!example] Index:\n> - [[mda-index]]\n", "Templates/x/MDA_Index-2.md" = false }
+expect = { results = [{ status = "written", relPath = "mda_index.ts", path = "Templates/x/mda_index.md", hash = "fa9f0eedaaf18710b7a161263f03ba92a4cf865dd4e136e3ec24778350d7fb21", warnings = [], containsEscape = false }, { status = "written", relPath = "", path = "Templates/x/MDA_Index-2.md", hash = "d58f221a10f297d20ae983fcd31a8b81b0afade90c92b3199e4e45a967fe74b5", warnings = [], containsEscape = false }], written = 2, skipped = 0 }
+expect_files = { "Templates/x/mda_index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - .\nTemplate_Extension: ts\n---\n# mda_index\n\n```\n```\n", "Templates/x/MDA_Index-2.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# MDA_Index-2\n\n> [!example] Index:\n> - [[mda_index]]\n", "Templates/x/MDA_Index.md" = false }

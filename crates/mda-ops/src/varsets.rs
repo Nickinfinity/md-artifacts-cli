@@ -208,7 +208,7 @@ pub fn apply(cx: &ExecutionContext<'_>, req: ApplyRequest) -> Result<Applied, Op
     Ok(SetApplier::new().apply(&req.values, vars))
 }
 
-/// `varsets.save`: values as a new Variables file `<dir>/<slug(title)>.md`; never overwrites.
+/// `varsets.save`: values as a new Variables file `<dir>/<stem(title)>.md`; never overwrites.
 ///
 /// # Examples
 ///

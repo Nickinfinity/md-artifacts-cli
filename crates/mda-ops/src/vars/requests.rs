@@ -7,7 +7,7 @@ fn empty_value() -> VksValue {
     VksValue::Str(String::new())
 }
 
-/// `vars.file.new` params: a blank Variables file `<dir>/<slug(title)>.md` (`dir` defaults to
+/// `vars.file.new` params: a blank Variables file `<dir>/<stem(title)>.md` (`dir` defaults to
 /// `Variables`, must be it or under it).
 ///
 /// Pattern: DTO (request).

@@ -200,7 +200,6 @@ pub fn english(code: &str) -> Option<&'static str> {
         INDEX_NOT_INDEX => {
             "not a template index (index: true on a Template or AIAgentsInstructions)"
         }
-        INDEX_UNSLUGGABLE => "a path segment has no letters or digits to name a file",
         INDEX_LIMIT => "the index exceeds a size limit",
         INDEX_LINK_FORM => "only [[path]] and [[path|text]] links in the Index callout are members",
         INDEX_OUTPUT_CONFLICT => "two steps would write the same file",

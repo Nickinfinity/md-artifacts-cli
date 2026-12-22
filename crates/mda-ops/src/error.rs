@@ -121,8 +121,6 @@ pub const ARTIFACT_IS_INDEX: &str = "artifact.is_index";
 
 /// `index.plan`/`index.run` on a file that is not a template index. Param `path`.
 pub const INDEX_NOT_INDEX: &str = "index.not_index";
-/// `index.create`: a path segment with no letters or digits to slug. Param `segment`.
-pub const INDEX_UNSLUGGABLE: &str = "index.unsluggable";
 /// An index size limit (spec §8.2). Params `limit` (`links` | `steps` | `sug_dir`), `max`.
 pub const INDEX_LIMIT: &str = "index.limit";
 /// A member link inside the index callout is not a plain wikilink (heading, block, embed or
@@ -265,7 +263,6 @@ pub const ALL_CODES: &[&str] = &[
     PATH_ABSOLUTE,
     PATH_PARENT_SEGMENT,
     INDEX_NOT_INDEX,
-    INDEX_UNSLUGGABLE,
     INDEX_LIMIT,
     INDEX_LINK_FORM,
     INDEX_OUTPUT_CONFLICT,

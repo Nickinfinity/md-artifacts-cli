@@ -1,0 +1,5 @@
+# W13: links are unique case-folded (NFC + lower case, §14.1b): `A` folds to the taken `a`, so `A-2`.
+vault = "vault"
+params = { type = "Template", dir = "Templates/d", paths = ["a.ts", "A.md"] }
+expect = { results = [{ status = "written", relPath = "a.ts", path = "Templates/d/a.md", hash = "ce86ede0da987acfeb867e458ed708fc411bea3d2fae84a11bb412097293de78", warnings = [], containsEscape = false }, { status = "written", relPath = "A.md", path = "Templates/d/A-2.md", hash = "f02d1fc5eafbfeabf33d6ca0ade2baa301cc2856aecf04fff953ccc06dfda500", warnings = [], containsEscape = false }, { status = "written", relPath = "", path = "Templates/d/MDA_Index.md", hash = "e01710feb809c558f111796f52faeaf5f683c85449d28ee1047ef34153d18075", warnings = [], containsEscape = false }], written = 3, skipped = 0 }
+expect_files = { "Templates/d/A-2.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - .\nTemplate_Extension: md\n---\n# A-2\n\n%%MD:start%%\n\n%%MD:end%%\n", "Templates/d/MDA_Index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# MDA_Index\n\n> [!example] Index:\n> - [[a]]\n> - [[A-2]]\n" }

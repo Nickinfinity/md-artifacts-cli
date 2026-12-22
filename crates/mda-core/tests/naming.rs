@@ -265,51 +265,6 @@ fn fuzz_ok_names_are_safe() {
 }
 
 #[test]
-fn slugify_cases() {
-    use mda_core::naming::slugify;
-    for (i, o) in [
-        ("Hello World", "hello-world"),
-        ("Hello World!!", "hello-world"),
-        ("foo   bar___baz", "foo-bar-baz"),
-        ("---hello---", "hello"),
-        ("   ", ""),
-        ("Phase 0.5", "phase-0-5"),
-        ("caf\u{e9}", "caf\u{e9}"),
-        ("My Snippet Title", "my-snippet-title"),
-        ("Hello, World!", "hello-world"),
-        ("  Trim  Me  ", "trim-me"),
-        ("\u{212a}elvin", "kelvin"),
-        ("\u{130}", "i\u{307}"),
-        ("!!!", ""),
-        ("a__b", "a-b"),
-    ] {
-        assert_eq!(slugify(i), o, "{i:?}");
-    }
-    let frags = [
-        "a", "Z", "9", " ", "-", "_", "!", "e", "\u{301}", "\u{e9}", "日", "本", "\u{200b}",
-        "\u{202e}", "\u{130}",
-    ];
-    let mut r = common::XorShift(0x1DE7);
-    for i in 0..2_000 {
-        // Every 10th input is long, so the 252-byte cut runs on non-ASCII text.
-        let n = if i % 10 == 0 {
-            100 + r.next_u64() % 200
-        } else {
-            r.next_u64() % 20
-        };
-        let x: String = (0..n as usize)
-            .map(|_| frags[(r.next_u64() % frags.len() as u64) as usize])
-            .collect();
-        let s = slugify(&x);
-        assert!(unicode_normalization::is_nfc(&s), "{x:?} {s:?}");
-        assert!(
-            !s.contains("--") && !s.starts_with('-') && !s.ends_with('-'),
-            "{x:?} {s:?}"
-        );
-    }
-}
-
-#[test]
 fn node_stem_cases() {
     use mda_core::naming::node_stem;
     for (i, o) in [
