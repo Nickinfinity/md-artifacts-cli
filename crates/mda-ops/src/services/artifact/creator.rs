@@ -38,7 +38,7 @@ impl ArtifactCreator {
         // D-7/D-8: only the last segment's stem is name-checked, and only on a new name; new
         // directory segments (D-28) are checked first.
         let segs = segments(virt).map_err(|()| bad_path(virt))?;
-        check_dirs(cx, &r.place, mid_dirs(&segs))?;
+        check_dirs(cx, &r.place, r.ty.info().dir, mid_dirs(&segs))?;
         let file = virt.rsplit('/').next().unwrap_or_default();
         mda_core::naming::rules::STEM_RULES.judge(file.strip_suffix(".md").unwrap_or(file))?;
         let text = DocumentWriter::new()

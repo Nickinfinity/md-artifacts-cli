@@ -1,0 +1,7 @@
+# 🔒 W13 (D-186): two derived folders of one call that fold equal (`claude`, `Claude`) would be one folder on macOS /
+# Windows: refused (the first spelling is `path`), never rewritten; nothing is written.
+vault = "vault"
+params = { type = "Template", dir = "Templates/d", paths = ["claude/x.md", "Claude/y.md"] }
+expect_error = "file.exists"
+expect_error_params = { path = "Templates/d/claude" }
+expect_files = { "Templates/d/claude/x.md" = false, "Templates/d/Claude/y.md" = false, "Templates/d/MDA_Index.md" = false }

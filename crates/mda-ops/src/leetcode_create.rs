@@ -71,7 +71,7 @@ pub(crate) fn check_new_path(
     path: &str,
 ) -> Result<(), OpError> {
     let segs = segments(path).map_err(|()| bad_path(path))?;
-    check_dirs(cx, &r.place, mid_dirs(&segs))?;
+    check_dirs(cx, &r.place, r.ty.info().dir, mid_dirs(&segs))?;
     let file = path.rsplit('/').next().unwrap_or_default();
     STEM_RULES.judge(file.strip_suffix(".md").unwrap_or(file))?;
     Ok(())

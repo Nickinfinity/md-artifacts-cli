@@ -1195,7 +1195,8 @@ of `artifact.rename`, the `dir` of `index.create` and the directories it derives
 `segment`; the W8 rules (edge `_`, `# ^ [ ]`, inner white space) apply to new segments too; the check runs before anything is created, so a refusal creates no directory. A segment whose directory **already
 exists** is accepted even if it fails a rule (a Finder-made NFD folder keeps working) — except a **reserved** name, which is
 always refused. `index.create` therefore refuses a source path with a directory named like a device (`aux/x.ts`). Directory
-segments are checked before the stem.
+segments are checked before the stem. A segment that is not already a folder under exactly its name is also judged by the
+case rule of §14.1b (W13).
 
 ### 14.1b Across operating systems
 
@@ -1203,7 +1204,16 @@ The rules are the union of what Windows, macOS and Linux refuse, so a vault that
 NTFS and APFS fold case (`Café.md` and `CAFÉ.md` are one file there). Since W8 the engine refuses on **every** OS a new
 name that folds equal (NFC, then lower case) to another entry in its folder: `file.exists{path, actual}`, `path` naming the
 existing file — for `artifact.create`, `artifact.rename`, a title patch, a block promotion, `vars.file.new`, `varsets.save`,
-`index.create`, `leetcode.create` and `leetcode.write`; never an overwrite. Every accepted name in the engine's test list (`a_b`, Unicode, a 252-byte stem) is created and read
+`index.create`, `leetcode.create` and `leetcode.write`; never an overwrite. Since W13 the same holds for every **new directory
+segment** of those writes (§14.1a): a segment that is not a folder under exactly its name and folds equal to another entry of
+its parent (`Snippets/Claude/x.md` beside `Snippets/claude/`) is `file.exists{path}`, `path` the existing folder (no `actual`:
+a folder has no hash), nothing created. The comparison is on exact names, not the file system's lookup, so the answer is the
+same on every OS. A folder already present under its exact name is used, never judged (a vault that holds both `a/` and `A/`
+keeps working). For a type located at the vault root (§15) the parent's entries include other types' folders; `path` is then
+the colliding entry re-rooted under the type folder. Clients send folder names exactly as `artifact.tree` lists them (a
+`Gen/` request beside `gen/` is refused on macOS and Windows too). Within one `index.create` the folders it derives are folded against each other too: `claude/x.md` and
+`Claude/y.md` in one request are refused `file.exists{path}`, `path` the first spelling's folder under `dir`; never rewritten,
+nothing written. Every accepted name in the engine's test list (`a_b`, Unicode, a 252-byte stem) is created and read
 back on each OS in CI.
 
 ### 14.2 Rename

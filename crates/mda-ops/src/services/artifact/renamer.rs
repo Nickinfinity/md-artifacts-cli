@@ -169,7 +169,7 @@ impl ArtifactRenamer {
         let new_rel = map(t, &r.place, new)?;
         no_dot_below_root(cx, &r.place, &new_rel, new)?;
         let new_segs = segments(new).map_err(|()| bad_path(new))?;
-        check_dirs(cx, &r.place, mid_dirs(&new_segs))?;
+        check_dirs(cx, &r.place, t.info().dir, mid_dirs(&new_segs))?;
         let stem = new.rsplit('/').next().and_then(|f| f.strip_suffix(".md"));
         mda_core::naming::rules::STEM_RULES.judge(stem.unwrap_or_default())?;
         if new == path {

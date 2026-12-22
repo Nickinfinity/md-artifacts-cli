@@ -2,7 +2,7 @@
 //! check done before the first write, collisions skipped (never overwritten).
 
 use mda_core::index::{IndexBuilder, MemberLink};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use mda_core::document::DocumentWriter;
@@ -73,7 +73,7 @@ pub fn create(
     let r = physical(cx, &req.dir)?;
     let (place, root) = (&r.place, &r.place.root);
     no_dot_below_root(cx, place, &r.rel, &req.dir)?;
-    check_dirs(cx, place, below)?;
+    check_dirs(cx, place, info.dir, below)?;
     cx.services
         .stores
         .store(root)
@@ -83,6 +83,7 @@ pub fn create(
     // Derive, build and serialize every file before the first write: a late rejection leaves nothing.
     let builder = IndexBuilder::new(t);
     let mut used = HashSet::new();
+    let mut folders = HashMap::new();
     let mut files: Vec<(String, String, String)> = Vec::new(); // (result relPath, vault path, bytes)
     let mut links = Vec::new();
     for raw in &req.paths {
@@ -90,6 +91,7 @@ pub fn create(
             .safe_rel_path(raw)
             .map_err(|e| path_error(e, raw))?;
         let link = derive_link(cx, place, below, &norm, &mut used, &builder)?;
+        one_spelling(&req.dir, &link, &mut folders)?;
         let model = builder.sibling(&link, &norm);
         let path = format!("{}/{link}.md", req.dir);
         let text = DocumentWriter::new()
@@ -140,6 +142,29 @@ pub fn create(
     Ok(BatchResponse::new(results))
 }
 
+/// W13 (D-186): the folders one call derives must not fold equal to each other (`claude/x`,
+/// `Claude/y` would be one folder on macOS / Windows): `folders` maps each folded folder prefix of
+/// the links so far to its first spelling; a later differing spelling is `file.exists{path}`, `path`
+/// the first spelling's folder under `dir`. Refused, never rewritten; before any write.
+fn one_spelling(
+    dir: &str,
+    link: &str,
+    folders: &mut HashMap<String, String>,
+) -> Result<(), OpError> {
+    let mut ends = link.match_indices('/').map(|(i, _)| i);
+    ends.try_for_each(|i| {
+        let prefix = link.get(..i).unwrap_or_default();
+        let first = folders
+            .entry(case_fold(prefix))
+            .or_insert_with(|| prefix.to_owned());
+        if first == prefix {
+            Ok(())
+        } else {
+            Err(OpError::new(error::FILE_EXISTS).with("path", format!("{dir}/{first}")))
+        }
+    })
+}
+
 /// The member link for a normalised input path, unique (case-folded) within `used`: the pure part is
 /// `IndexBuilder::member_link`, then the rules judge, never fix (W13): an empty derived segment
 /// (`naming.empty{segment}`), `check_dirs` (I/O), `TooLong`, `STEM_RULES`.
@@ -170,7 +195,7 @@ fn derive_link(
         .copied()
         .chain(derived.iter().map(String::as_str))
         .collect();
-    check_dirs(cx, place, &dirs)?;
+    check_dirs(cx, place, builder.t.info().dir, &dirs)?;
     if file.len() + ".md".len() > MAX_NAME_BYTES {
         return Err(NameError::TooLong.into());
     }

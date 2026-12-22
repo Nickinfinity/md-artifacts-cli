@@ -1,0 +1,6 @@
+# 🔒 W13 (D-186): `dir` names a new folder `Sub` beside the existing `sub`: refused, nothing created.
+vault = "vault"
+params = { "title" = "X", "dir" = "Variables/Sub" }
+expect_error = "file.exists"
+expect_error_params = { path = "Variables/sub" }
+expect_files = { "Variables/Sub/X.md" = false, "Variables/sub/X.md" = false }

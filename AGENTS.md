@@ -12,6 +12,8 @@ disagree, and fix this file in the same change.
 > CLI gaps (D-185): `index.create` names members with case kept (`StemTitle::from_typed`, every derived segment's leading dots dropped, links
 > unique case-folded; `slugify` and `index.unsluggable` gone; `IndexBuilder::member_link`); `--model` help lists every model field (`MODEL_HELP`),
 > `leetcode write --file` points at LEETCODE §10 / §10.5, `artifact prefill --source file` needs `--file-name` (`tests/cli_help.rs`).
+> D-186: a new directory segment folding equal to a sibling entry is refused `file.exists{path}` on every OS (`CaseCollisionRule::judge_dir_at` from
+> `check_dirs`; `index.create` also folds its derived folders within one call).
 > **Status (2026-12-21): engine `0.17.0` — plan `refactoring-reformat` complete (W1–W12, MAC-33…MAC-44)**: the release is engine
 > **0.17.0** with protocol **3.0** (user ruling: not 1.0.0; D-8 amended, D-182); PR `feature/refactoring-reformat` → `develop`, tag
 > `v0.17.0` after the merge; the extension cutovers (D-6) follow in their repos.
