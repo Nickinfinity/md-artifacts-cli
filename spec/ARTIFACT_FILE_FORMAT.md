@@ -571,9 +571,9 @@ the same object back. Absent (the default) means **fenced** (§1–§2).
 |---|---|
 | `payload` | `fence` (default, omitted) · `flags` (§7) · `index` (an index note, §8: the body is the member list) |
 | `regions[i].name` | the flag name; with two or more regions it is block `i`'s heading |
-| `regions[i].notes` | the text between the previous region (or the frontmatter) and this start flag; omitted when empty |
+| `regions[i].notes` | the text between the previous region (or the frontmatter) and this start flag, **minus** the first ```` ```yaml VKs ```` fence in it and a `vars:` label just above that fence (a Fragment's region i−1 fence, §7.3); omitted when empty |
 | `regions[i].rule` | the region's first and last lines are `***` visual rules (chrome); omitted when false |
-| `notes` | the text after the last region, **minus** the defaults section: the first ```` ```yaml VKs ```` fence outside the regions and the `vars:` label just above it |
+| `notes` | the text after the last region, **minus** the first ```` ```yaml VKs ```` fence in it and a `vars:` label just above that fence (a WholeFile note's one defaults fence; a Fragment's last region's fence, §7.3) |
 
 - **Notes** are verbatim text with whole blank lines trimmed at both ends; they are never payload.
 - **Canonical flagged layout**, written by the emitter:
@@ -593,20 +593,26 @@ the same object back. Absent (the default) means **fenced** (§1–§2).
 ***
 %%MD:end%%
 
-<regions[1].notes, then region 1 …>
+```yaml VKs
+<Fragment only: region 0's valued defaults>
+```
+
+<regions[1].notes, then region 1 and (Fragment) its fence …>
 
 <notes>
 
 vars:
 ```yaml VKs
-<every valued default>
+<WholeFile only: every valued default>
 ```
 ~~~
 
   The title and description (§1.5) are written only with a title; without one the frontmatter is
   followed by a blank line. Blank lines separate the parts; an empty part is left out with its blank line; `***` lines only
-  when `rule` is true. The defaults fence is file-level (§7.3) and holds **every valued var of every
-  block** (the reader gives every region every default, so blocks that disagree on a value are refused).
+  when `rule` is true. Defaults follow §7.3: a **Fragment** region's fence is written right after its
+  `%%MD:end%%`, with no `vars:` label, and holds that region's valued vars; a **WholeFile** note has one fence after
+  `<notes>`, below a `vars:` label, holding **every valued var of every block** (the reader gives every region every
+  default, so blocks that disagree on a value are refused).
 - **Normalisations** (the round-trip guard applies them to both sides, nothing else): notes and
   payload trimmed as the reader trims them; missing `regions` entries are default; with several
   regions the name is the heading; the payload language defaults to `markdown`.
