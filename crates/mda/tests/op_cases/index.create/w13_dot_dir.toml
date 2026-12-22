@@ -1,0 +1,7 @@
+# W13 🔒: a derived segment loses its leading dots after `from_typed` trims it, so `" .."` is empty:
+# refused `naming.empty{segment}` before any write (never a `[[../b]]` link, never a hidden folder).
+vault = "vault"
+params = { type = "Template", dir = "Templates/gen", paths = ["a.ts", " ../b.ts"] }
+expect_error = "naming.empty"
+expect_error_params = { segment = " .." }
+expect_files = { "Templates/gen/a.md" = false, "Templates/gen/MDA_Index.md" = false }

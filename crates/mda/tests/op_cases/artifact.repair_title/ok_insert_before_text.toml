@@ -1,0 +1,6 @@
+# A note with no H1 whose first body line is text gets its file name as the H1 and a blank line
+# after it, so that line stays body text (it is not turned into the description).
+vault = "vault_titles"
+params = { path = "Snippets/Bare.md", expectedHash = "11a4d311acf422578ef02b7eac75ee7f217cfeb9a0d97f192467edcd1791949d" }
+expect = { path = "Snippets/Bare.md", hash = "300df569a48ee605cc3c4102820c02aafbedb8f8f2981584ad50868360e0dbe0" }
+expect_files = { "Snippets/Bare.md" = "---\nMDArtifact_Type: Snippet\n---\n# Bare\n\nA line that is not a description yet\n\n```sh\necho hi\n```\n" }

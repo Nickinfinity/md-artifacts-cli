@@ -1,0 +1,8 @@
+# 🔒 F10.4 two steps that would write one path refuse the whole run before any write (sink: the
+# workspace stays empty, the clear first step included).
+vault = "vault_delivery"
+params = { path = "Templates/idx_clash.md", workspaceRoot = "$WORKSPACE", steps = [{ relPath = "plain.md", destDir = "" }, { relPath = "clash_a.md", destDir = "" }, { relPath = "clash_b.md", destDir = "" }] }
+expect_error = "index.output_conflict"
+expect_error_params = { members = "clash_a.md\nclash_b.md", path = "out.txt" }
+workspace = "workspace"
+expect_workspace_files = { "out.txt" = false, "plain.txt" = false }

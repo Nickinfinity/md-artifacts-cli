@@ -1,0 +1,5 @@
+# F10.4 two members whose default destination (first candidate + own output name) is one path:
+# each step reports `index.output_conflict`; the third step is clear.
+vault = "vault_delivery"
+params = { path = "Templates/idx_clash.md" }
+expect = { steps = [{ raw = "clash_a", relPath = "clash_a.md", relDir = "", candidates = [""], conflict = { code = "index.output_conflict", params = { members = "clash_a.md\nclash_b.md", path = "out.txt" } } }, { raw = "clash_b", relPath = "clash_b.md", relDir = "", candidates = [""], conflict = { code = "index.output_conflict", params = { members = "clash_a.md\nclash_b.md", path = "out.txt" } } }, { raw = "plain", relPath = "plain.md", relDir = "", candidates = [""] }], rejected = [] }

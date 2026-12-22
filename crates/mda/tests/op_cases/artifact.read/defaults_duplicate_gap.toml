@@ -1,0 +1,5 @@
+# W9 (D-122, D-130): two fences in one block's gap (no first-wins)
+vault = "vault_defaults"
+params = { path = "Snippets/Duplicate_Gap.md" }
+expect_error = "artifact.defaults_duplicate"
+expect_error_params = { path = "Snippets/Duplicate_Gap.md" }

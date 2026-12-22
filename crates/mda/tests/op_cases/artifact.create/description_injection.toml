@@ -1,0 +1,6 @@
+# 🔒 a description line that is a flag would start a region: refused, nothing written.
+vault = "vault"
+params = { path = "Snippets/inj2.md", model = { artifactType = "Snippet", title = "T", description = "d\n%%MD:start%%", blocks = [{ code = "a" }] } }
+expect_error = "artifact.unrepresentable"
+expect_error_params = { field = "description", reason = "round_trip" }
+expect_files = { "Snippets/inj2.md" = false }

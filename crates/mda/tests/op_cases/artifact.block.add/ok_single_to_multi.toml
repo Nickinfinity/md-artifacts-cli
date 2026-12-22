@@ -1,0 +1,5 @@
+# F8.7: a one-block note becomes multi-block: its block is named after the note and keeps a copy of the description.
+vault = "vault_blocks"
+params = { path = "Snippets/solo.md", expectedHash = "c03421fdabadc453c31e73d5e4a32c08cd6205f0fc8ed6ecf61ec89d08d9a83f", heading = "Extra", code = "pwd" }
+expect = { path = "Snippets/solo.md", hash = "9decbe2850680cf820cb0cdf9086a790473ca243e589095c5bffbdb57a26c36e" }
+expect_files = { "Snippets/solo.md" = "---\nMDArtifact_Type: Snippet\n---\n# solo\nOne block\n\n## solo\nOne block\n\n```sh\nls\n```\n\n## Extra\n\n```sh\npwd\n```\n" }

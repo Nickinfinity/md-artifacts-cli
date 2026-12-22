@@ -1,7 +1,8 @@
 ---
-artifactType: Template
-title: Nested
-index: true
+MDArtifact_Type: Template
+MDArtifact_Index: true
 ---
+# nested-index
 
-[[widget]]
+> [!example] Index:
+> - [[widget]]

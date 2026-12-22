@@ -11,14 +11,14 @@ fn select_then_tree_then_config_get() {
     let _ = std::fs::remove_dir_all(&base);
     let (vault, cfg) = (base.join("v"), base.join("cfg"));
     std::fs::create_dir_all(vault.join(".obsidian")).unwrap();
-    let vault = mda_ops::plain_path(&vault.canonicalize().unwrap());
+    let vault = mda_ops::Containment::plain(&vault.canonicalize().unwrap());
     std::fs::create_dir_all(&cfg).unwrap();
     let cfg = cfg.canonicalize().unwrap();
     let req = |id: u32, m: &str, p: serde_json::Value| {
         json!({"jsonrpc":"2.0","id":id,"method":m,"params":p}).to_string()
     };
     let lines = [
-        req(1, "initialize", json!({"protocol": "2.0"})),
+        req(1, "initialize", json!({"protocol": "3.0"})),
         req(2, "vault.select", json!({"path": vault})),
         req(3, "artifact.tree", json!({"type": "Snippet"})),
         req(4, "config.get", json!({})),

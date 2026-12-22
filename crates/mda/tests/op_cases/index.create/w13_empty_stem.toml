@@ -1,0 +1,6 @@
+# W13: a file name that is only dots has an empty stem once its leading dots are dropped: refused
+# `naming.empty` before any write (reject, never fix).
+vault = "vault"
+params = { type = "Template", dir = "Templates/gen", paths = ["a.ts", "..."] }
+expect_error = "naming.empty"
+expect_files = { "Templates/gen/a.md" = false, "Templates/gen/MDA_Index.md" = false }

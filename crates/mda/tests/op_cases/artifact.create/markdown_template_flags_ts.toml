@@ -1,0 +1,6 @@
+# 🔒 D-118: a flags layout of a non-Markdown Template is refused, never written as a markdown fence.
+vault = "vault"
+params = { path = "Templates/flts.md", model = { artifactType = "Template", title = "flts", extension = "ts", blocks = [{ code = "x" }], layout = { payload = "flags" } } }
+expect_error = "artifact.unrepresentable"
+expect_error_params = { field = "layout", reason = "round_trip" }
+expect_files = { "Templates/flts.md" = false }

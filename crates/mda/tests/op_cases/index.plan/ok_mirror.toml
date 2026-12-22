@@ -1,9 +1,3 @@
 vault = "vault"
 params = { path = "Templates/index.md", mirrorFrom = "./src//app" }
-expect = { steps = [
-  { raw = "edit", relPath = "edit.md", relDir = "", candidates = ["src/app", "src/components"] },
-  { raw = "sub/widget.md", relPath = "sub/widget.md", relDir = "sub", candidates = ["src/app/sub", "src/components"] },
-  { raw = "edit", relPath = "edit.md", relDir = "", candidates = ["src/app", "src/components"] },
-  { raw = "sub/snip", relPath = "sub/snip.md", relDir = "sub", candidates = ["src/app/sub", "src/components"], skip = { code = "artifact.not_whole_file", params = { type = "Snippet" } } },
-  { raw = "sub/nested-index", relPath = "sub/nested-index.md", relDir = "sub", candidates = ["src/app/sub", "src/components"], skip = { code = "artifact.is_index", params = {} } },
-], rejected = [{ raw = "../x", code = "path.parent_segment" }] }
+expect = { steps = [{ raw = "edit", relPath = "edit.md", relDir = "", candidates = ["src/app"] }, { raw = "sub/widget.md", relPath = "sub/widget.md", relDir = "sub", candidates = ["src/app/sub"], skip = { code = "index.link_form", params = { form = "markdown" } } }, { raw = "edit", relPath = "edit.md", relDir = "", candidates = ["src/app"], skip = { code = "index.link_form", params = { form = "heading" } } }, { raw = "esc", relPath = "esc.md", relDir = "", candidates = ["src/app"], skip = { code = "index.link_form", params = { form = "embed" } } }, { raw = "sub/snip", relPath = "sub/snip.md", relDir = "sub", candidates = ["src/app/sub"], skip = { code = "artifact.not_whole_file", params = { type = "Snippet" } } }, { raw = "sub/nested-index", relPath = "sub/nested-index.md", relDir = "sub", candidates = ["src/app/sub"], skip = { code = "artifact.is_index", params = {} } }], rejected = [{ raw = "../x", code = "path.parent_segment" }] }

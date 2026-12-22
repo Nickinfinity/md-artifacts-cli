@@ -1,0 +1,6 @@
+# 🔒 F8.7: a Variables file is refused before ANY write. `Dev.md` exists, so a rename-first implementation would answer `file.exists`; the refusal is `artifact.unrepresentable` and both files keep their bytes.
+vault = "vault_blocks"
+params = { path = "Variables/two.md", expectedHash = "5de163f7a97c3364324aad407d4ba5367464c0c3b283667c95354b0be1bc4d90", index = 0 }
+expect_error = "artifact.unrepresentable"
+expect_error_params = { field = "blocks", reason = "multi_block" }
+expect_files = { "Variables/two.md" = "---\nMDArtifact_Type: Variables\n---\n# two\n\n## Ops\n\n```yaml VKs\nVK-a: x\n```\n\n## Dev\n\n```yaml VKs\nVK-b: y\n```\n", "Variables/Dev.md" = "---\nMDArtifact_Type: Variables\n---\n# Dev\n\n```yaml VKs\nVK-c: z\n```\n" }

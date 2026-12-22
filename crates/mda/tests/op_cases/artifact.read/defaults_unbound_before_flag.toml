@@ -1,0 +1,5 @@
+# W9 (D-122, D-130): a fence before the first MD:start of a flagged Fragment binds to no region
+vault = "vault_defaults"
+params = { path = "AIPrompts/Before_Flag.md" }
+expect_error = "artifact.defaults_unbound"
+expect_error_params = { path = "AIPrompts/Before_Flag.md" }

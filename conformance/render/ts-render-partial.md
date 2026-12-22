@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: ts-render-partial
+MDArtifact_Type: Snippet
 ---
+# ts-render-partial
 
 ```text
 Bearer <VK-token> for <VK-user>

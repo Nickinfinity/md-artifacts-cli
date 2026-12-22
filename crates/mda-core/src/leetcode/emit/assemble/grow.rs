@@ -12,9 +12,9 @@ const SECS: [&str; 7] = [
     "## Tests",
     "## Final Tests",
     "## Files",
-    "# Setup",
-    "# Solutions",
-    "# Attempts",
+    "## Setup",
+    "## Solutions",
+    "## Attempts",
 ];
 
 fn tail<T>(v: &[T], old_len: usize) -> &[T] {
@@ -189,7 +189,7 @@ impl Asm<'_> {
         Ok(())
     }
 
-    /// The `# Attempts` section re-emitted whole through `prepend_attempt` (ruling 3): attempts
+    /// The `## Attempts` section re-emitted whole through `prepend_attempt` (ruling 3): attempts
     /// shift on prepend, so any change counts every attempt as changed.
     pub(super) fn attempts(&mut self) -> Res {
         if !self.diff.key_changed("attempts") {
@@ -197,7 +197,7 @@ impl Asm<'_> {
         }
         let section = at(self.attempts_text(), "attempts")?;
         let blocks = self.blocks;
-        let Some(start) = self.head("# Attempts") else {
+        let Some(start) = self.head("## Attempts") else {
             if let Some(t) = section {
                 self.put(blocks.len(), &format!("\n{t}"));
             }
@@ -207,7 +207,7 @@ impl Asm<'_> {
             .iter()
             .enumerate()
             .skip(start + 1)
-            .find(|(_, b)| b.kind == K::Heading && b.raw.starts_with("# "))
+            .find(|(_, b)| b.kind == K::Heading && b.raw.starts_with("## "))
             .map_or(blocks.len(), |(i, _)| i);
         for j in start..end {
             let config = blocks.get(j).is_some_and(|b| {
@@ -252,38 +252,39 @@ impl Asm<'_> {
         Ok((!sec.is_empty()).then_some(sec))
     }
 
-    /// A `##`/`###` heading whose fences all went (dropped, or re-emitted under a heading of their
-    /// own) and none stayed guards nothing: it goes with them.
+    /// A section (`##`), language (`###`) or label (`####`) heading whose fences all went (dropped,
+    /// or re-emitted under a heading of their own) and none stayed guards nothing: it goes with
+    /// them. `## Setup` / `## Solutions` / `## Attempts` stay: they are not guards of their fences.
     pub(super) fn orphans(&mut self) {
-        // (heading block, a fence under it went, a fence under it stayed)
+        // per level 2..=4: (heading block, a fence under it went, a fence under it stayed)
         type Span = Option<(usize, bool, bool)>;
-        let (mut h2, mut h3): (Span, Span) = (None, None);
+        let mut spans: [Span; 3] = [None, None, None];
         let mut doomed = vec![];
-        let close = |s: Span, doomed: &mut Vec<usize>| {
-            if let Some((i, true, false)) = s {
-                doomed.push(i);
+        let mut close = |spans: &mut [Span; 3], from: usize| {
+            for s in spans.iter_mut().skip(from) {
+                if let Some((i, true, false)) = s.take() {
+                    doomed.push(i);
+                }
             }
         };
         for (j, b) in self.blocks.iter().enumerate() {
             match b.kind {
                 K::Heading => {
                     let level = b.raw.bytes().take_while(|&c| c == b'#').count();
-                    if level <= 3 {
-                        close(h3.take(), &mut doomed);
-                    }
-                    if level <= 2 {
-                        close(h2.take(), &mut doomed);
-                    }
+                    close(&mut spans, level.saturating_sub(2));
                     let kept = matches!(self.acts.get(j), Some(Act::Keep));
-                    match level {
-                        2 if kept => h2 = Some((j, false, false)),
-                        3 if kept => h3 = Some((j, false, false)),
-                        _ => {}
+                    let track = level != 2 || !SECS[4..].iter().any(|n| b.raw.trim_end() == *n);
+                    if let (true, true, Some(slot)) = (
+                        kept,
+                        track,
+                        level.checked_sub(2).and_then(|i| spans.get_mut(i)),
+                    ) {
+                        *slot = Some((j, false, false));
                     }
                 }
                 K::CodeFence | K::Comment | K::FileFence | K::CaseFence => {
                     let gone = matches!(self.acts.get(j), Some(Act::Drop | Act::Replace(_, true)));
-                    for s in [h2.as_mut(), h3.as_mut()].into_iter().flatten() {
+                    for s in spans.iter_mut().flatten() {
                         s.1 |= gone;
                         s.2 |= !gone;
                     }
@@ -291,8 +292,7 @@ impl Asm<'_> {
                 _ => {}
             }
         }
-        close(h3, &mut doomed);
-        close(h2, &mut doomed);
+        close(&mut spans, 0);
         for j in doomed {
             self.set(j, Act::Drop);
         }
@@ -304,17 +304,16 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::super::super::assemble;
-    use crate::leetcode::{LeetCodeExercise, layout, parse, write_guard};
+    use crate::leetcode::{LeetCodeExercise, LeetCodeRoundTripGuard, layout, parse};
 
     const MULTI: &str = "---
-artifactType: LeetCode
-leetcodeType: package
-title: Case
-difficulty: easy
-status: unsolved
+MDArtifact_Type: LeetCode
+LeetCode_Type: package
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
 tags: [leetcode]
 ---
-
+# Case
 ```yaml leetcode
 test:
   checks:
@@ -403,7 +402,11 @@ test:
         for (edits, want) in table {
             let y = grown(edits);
             let out = assemble(&y, Some(&blocks)).unwrap_or_else(|e| panic!("{edits:?}: {e:?}"));
-            assert_eq!(write_guard(&y, &out), Ok(()), "{edits:?}\n{out}");
+            assert_eq!(
+                LeetCodeRoundTripGuard.check_write(&y, &out),
+                Ok(()),
+                "{edits:?}\n{out}"
+            );
             assert_eq!(counts(&out), want, "{edits:?}\n{out}");
         }
     }
@@ -416,6 +419,8 @@ test:
         let y: LeetCodeExercise = serde_json::from_value(v).unwrap();
         // the old `check=b` fences name nothing now: the guard catches the mismatch
         let r = assemble(&y, Some(&blocks));
-        assert!(r.map_or(true, |out| write_guard(&y, &out).is_err()));
+        assert!(r.map_or(true, |out| {
+            LeetCodeRoundTripGuard.check_write(&y, &out).is_err()
+        }));
     }
 }

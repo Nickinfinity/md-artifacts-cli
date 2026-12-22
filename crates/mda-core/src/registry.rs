@@ -2,7 +2,10 @@
 //! `constants.ts:21-121` rows and `artifact-type-config.service.ts:327-330`. `initialize` sends it to
 //! clients verbatim.
 
-/// The seven artifact types. Serialized as the exact frontmatter spelling (`artifactType: Snippet`).
+use crate::kinds::{KindDescriptor, KindRegistry};
+use crate::names;
+
+/// The seven artifact types. Serialized as the exact frontmatter spelling (`MDArtifact_Type: Snippet`).
 ///
 /// # Examples
 ///
@@ -14,7 +17,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ArtifactType {
     Snippet,
-    AIAgentsConfig,
+    AIAgentsInstructions,
     Command,
     Template,
     Variables,
@@ -42,6 +45,8 @@ pub enum LanguageMode {
 }
 
 /// A type's fence-language behaviour.
+///
+/// Pattern: Value Object (wire enum).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct Language {
     pub mode: LanguageMode,
@@ -80,142 +85,10 @@ impl Format {
     }
 }
 
-/// One registry row.
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TypeInfo {
-    #[serde(rename = "type")]
-    pub artifact_type: ArtifactType,
-    pub dir: &'static str,
-    pub contexts: &'static [Context],
-    pub default_enabled: bool,
-    pub writes_file: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub output_name_key: Option<OutputNameKey>,
-    pub multi_block: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub language: Option<Language>,
-    #[serde(skip_serializing_if = "Format::is_default")]
-    pub format: Format,
-}
-
-/// Every type, in the extension's order.
-///
-/// # Examples
-///
-/// ```
-/// assert_eq!(mda_core::registry::TYPES.len(), 7);
-/// assert_eq!(mda_core::registry::TYPES[0].dir, "Snippets");
-/// ```
-pub static TYPES: [TypeInfo; 7] = [
-    TypeInfo {
-        artifact_type: ArtifactType::Snippet,
-        dir: "Snippets",
-        contexts: &[Context::Editor],
-        default_enabled: true,
-        writes_file: false,
-        output_name_key: None,
-        multi_block: true,
-        language: Some(Language {
-            mode: LanguageMode::Free,
-            default: "",
-        }),
-        format: Format::Artifact,
-    },
-    TypeInfo {
-        artifact_type: ArtifactType::AIAgentsConfig,
-        dir: "AIAgentsConf",
-        contexts: &[Context::Explorer],
-        default_enabled: true,
-        writes_file: true,
-        output_name_key: Some(OutputNameKey::Target),
-        multi_block: true,
-        language: Some(Language {
-            mode: LanguageMode::Free,
-            default: "",
-        }),
-        format: Format::Artifact,
-    },
-    TypeInfo {
-        artifact_type: ArtifactType::Command,
-        dir: "Commands",
-        contexts: &[Context::Terminal],
-        default_enabled: false,
-        writes_file: false,
-        output_name_key: None,
-        multi_block: true,
-        language: Some(Language {
-            mode: LanguageMode::Locked,
-            default: "bash",
-        }),
-        format: Format::Artifact,
-    },
-    TypeInfo {
-        artifact_type: ArtifactType::Template,
-        dir: "Templates",
-        contexts: &[Context::Explorer],
-        default_enabled: false,
-        writes_file: true,
-        output_name_key: Some(OutputNameKey::Extension),
-        multi_block: false,
-        language: Some(Language {
-            mode: LanguageMode::Free,
-            default: "",
-        }),
-        format: Format::Artifact,
-    },
-    // `multi_block` = sub-sets (spec §5); no fence language.
-    TypeInfo {
-        artifact_type: ArtifactType::Variables,
-        dir: "Variables",
-        contexts: &[Context::All],
-        default_enabled: false,
-        writes_file: false,
-        output_name_key: None,
-        multi_block: true,
-        language: None,
-        format: Format::Artifact,
-    },
-    TypeInfo {
-        artifact_type: ArtifactType::AIPrompt,
-        dir: "AIPrompts",
-        contexts: &[Context::Editor, Context::Terminal],
-        default_enabled: true,
-        writes_file: false,
-        output_name_key: None,
-        multi_block: true,
-        language: Some(Language {
-            mode: LanguageMode::Hidden,
-            default: "markdown",
-        }),
-        format: Format::Artifact,
-    },
-    // Exercises (D-20): their own format; no insertion context; disabled by default.
-    TypeInfo {
-        artifact_type: ArtifactType::LeetCode,
-        dir: "LeetCode",
-        contexts: &[],
-        default_enabled: false,
-        writes_file: false,
-        output_name_key: None,
-        multi_block: false,
-        language: None,
-        format: Format::LeetCode,
-    },
-];
-
 impl ArtifactType {
     /// This type's registry row.
-    pub fn info(self) -> &'static TypeInfo {
-        match self {
-            Self::Snippet => &TYPES[0],
-            Self::AIAgentsConfig => &TYPES[1],
-            Self::Command => &TYPES[2],
-            Self::Template => &TYPES[3],
-            Self::Variables => &TYPES[4],
-            Self::AIPrompt => &TYPES[5],
-            Self::LeetCode => &TYPES[6],
-        }
+    pub fn info(self) -> &'static KindDescriptor {
+        KindRegistry::of(self).descriptor()
     }
 
     /// The exact PascalCase name, the inverse of [`ArtifactType::from_name`].
@@ -223,34 +96,34 @@ impl ArtifactType {
     /// # Examples
     ///
     /// ```
-    /// use mda_core::registry::{ArtifactType, TYPES};
-    /// for t in &TYPES {
-    ///     let a = t.artifact_type;
+    /// use mda_core::{kinds::KindRegistry, registry::ArtifactType};
+    /// for k in KindRegistry::all() {
+    ///     let a = k.descriptor().artifact_type;
     ///     assert_eq!(ArtifactType::from_name(a.as_str()), Some(a));
     /// }
     /// ```
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Snippet => "Snippet",
-            Self::AIAgentsConfig => "AIAgentsConfig",
-            Self::Command => "Command",
-            Self::Template => "Template",
-            Self::Variables => "Variables",
-            Self::AIPrompt => "AIPrompt",
-            Self::LeetCode => "LeetCode",
+            Self::Snippet => names::TYPE_SNIPPET,
+            Self::AIAgentsInstructions => names::TYPE_AI_AGENTS_INSTRUCTIONS,
+            Self::Command => names::TYPE_COMMAND,
+            Self::Template => names::TYPE_TEMPLATE,
+            Self::Variables => names::TYPE_VARIABLES,
+            Self::AIPrompt => names::TYPE_AI_PROMPT,
+            Self::LeetCode => names::TYPE_LEETCODE,
         }
     }
 
     /// The type named exactly `s` (case-sensitive, as `parser.service.ts:12,160`).
     pub fn from_name(s: &str) -> Option<Self> {
         Some(match s {
-            "Snippet" => Self::Snippet,
-            "AIAgentsConfig" => Self::AIAgentsConfig,
-            "Command" => Self::Command,
-            "Template" => Self::Template,
-            "Variables" => Self::Variables,
-            "AIPrompt" => Self::AIPrompt,
-            "LeetCode" => Self::LeetCode,
+            names::TYPE_SNIPPET => Self::Snippet,
+            names::TYPE_AI_AGENTS_INSTRUCTIONS => Self::AIAgentsInstructions,
+            names::TYPE_COMMAND => Self::Command,
+            names::TYPE_TEMPLATE => Self::Template,
+            names::TYPE_VARIABLES => Self::Variables,
+            names::TYPE_AI_PROMPT => Self::AIPrompt,
+            names::TYPE_LEETCODE => Self::LeetCode,
             _ => return None,
         })
     }
@@ -266,8 +139,7 @@ impl ArtifactType {
 /// assert_eq!(type_for_dir("Other"), None);
 /// ```
 pub fn type_for_dir(dir: &str) -> Option<ArtifactType> {
-    TYPES
-        .iter()
-        .find(|t| t.dir.eq_ignore_ascii_case(dir))
-        .map(|t| t.artifact_type)
+    KindRegistry::descriptors()
+        .find(|d| d.dir.eq_ignore_ascii_case(dir))
+        .map(|d| d.artifact_type)
 }

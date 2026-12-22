@@ -1,0 +1,4 @@
+# 🔒 a path that climbs out of the type directory is refused; nothing outside is touched.
+vault = "vault_titles"
+params = { path = "Snippets/../Shout.md", expectedHash = "0000000000000000000000000000000000000000000000000000000000000000" }
+expect_error = "artifact.bad_path"

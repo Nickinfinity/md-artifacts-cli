@@ -1,0 +1,15 @@
+# F8.0 an untitled note reads, h1 "" in the warning (D-91).
+vault = "vault_titles"
+params = { path = "Snippets/Untitled.md" }
+[expect]
+filePath = "Snippets/Untitled.md"
+fileName = "Untitled"
+relativePath = "Untitled.md"
+code = "echo hi"
+vars = []
+blocks = []
+hash = "dcadfd46c3aaf7438974224c36c00510d1f2b30df1510b92dcbb6e725d2abcb2"
+warnings = [{ code = "artifact.title_mismatch", params = { h1 = "", stem = "Untitled" } }]
+[expect.frontmatter]
+artifactType = "Snippet"
+language = "sh"

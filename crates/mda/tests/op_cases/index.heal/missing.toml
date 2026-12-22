@@ -1,0 +1,5 @@
+# F10.6 `removeMissing` also drops the line of a member found nowhere; nothing else moves.
+vault = "vault_delivery"
+params = { path = "Templates/heal/idx_heal.md", expectedHash = "e391f07df64388269c958f3e313a10bc393629c88826c0113e88f60c0147ad90", removeMissing = true }
+expect = { path = "Templates/heal/idx_heal.md", hash = "8d40e94540fed5dca9b8e60bedf19d8e904db364bca7ff276174928da833a216", relocated = [{ from = "moved.md", to = "moved_dir/moved.md" }], ambiguous = [{ relPath = "twin.md", candidates = ["a/twin.md", "b/twin.md"] }], missing = ["gone.md"] }
+expect_files = { "Templates/heal/idx_heal.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# idx_heal\n\n> [!example] Index:\n> - [[moved_dir/moved|Moved one]]\n> - [[twin]]\n> - [[kept]]\n" }

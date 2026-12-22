@@ -1,19 +1,20 @@
 //! The error table's exact-JSON and listing tests (split from `error.rs` to keep it under ~400 lines).
 
 use super::*;
+use mda_vault::{Root, VaultError};
 
 #[test]
 fn vault_error_relativizes_paths() {
     let root = Root::new(&std::env::temp_dir()).unwrap();
     let abs = root.path().join("Snippets/x.md");
-    let e = vault_error(VaultError::NotFound { path: abs }, &root);
+    let e = ErrorTranslator.at_root(VaultError::NotFound { path: abs }, &root);
     assert_eq!(e.params["path"], "Snippets/x.md");
 }
 
 #[test]
 fn vault_error_echoes_outside_candidate() {
     let root = Root::new(&std::env::temp_dir()).unwrap();
-    let e = vault_error(
+    let e = ErrorTranslator.at_root(
         VaultError::OutsideRoot {
             path: "../etc/passwd".into(),
         },
@@ -26,7 +27,7 @@ fn vault_error_echoes_outside_candidate() {
 #[test]
 fn conflict_maps_relative_with_hashes() {
     let root = Root::new(&std::env::temp_dir()).unwrap();
-    let e = vault_error(
+    let e = ErrorTranslator.at_root(
         VaultError::Conflict {
             path: root.path().join("Templates/a.md"),
             expected: "a".into(),
@@ -44,7 +45,7 @@ fn conflict_maps_relative_with_hashes() {
 #[test]
 fn exists_maps_relative() {
     let root = Root::new(&std::env::temp_dir()).unwrap();
-    let e = vault_error(
+    let e = ErrorTranslator.at_root(
         VaultError::Exists {
             path: root.path().join("Templates/a.md"),
         },
@@ -107,6 +108,7 @@ fn w3_codes_exact_json() {
         (NAMING_EMPTY, "naming.empty"),
         (NAMING_EDGE_SPACE, "naming.edge_space"),
         (NAMING_EDGE_DOT, "naming.edge_dot"),
+        (NAMING_EDGE_UNDERSCORE, "naming.edge_underscore"),
         (NAMING_ILLEGAL_CHAR, "naming.illegal_char"),
         (NAMING_CONTROL_CHAR, "naming.control_char"),
         (NAMING_RESERVED, "naming.reserved"),
@@ -166,10 +168,6 @@ fn leetcode_rule_codes_listed_with_exact_json() {
         assert!(ALL_CODES.contains(c), "{c}");
     }
     assert_eq!(
-        serde_json::to_value(OpError::new(LEETCODE_RULE_LEGACY_TYPE)).unwrap(),
-        serde_json::json!({"code": "leetcode.rule.legacy_type", "params": {}})
-    );
-    assert_eq!(
         serde_json::to_value(
             OpError::new(LEETCODE_RULE_KEY_ORDER)
                 .with("key", "leetcodeType")
@@ -196,10 +194,7 @@ fn w3b_codes_exact_json() {
             serde_json::json!({"code": *c, "params": {"path": "x"}})
         );
     }
-    let cases = [
-        (INDEX_NOT_INDEX, "path", "index.not_index"),
-        (INDEX_UNSLUGGABLE, "segment", "index.unsluggable"),
-    ];
+    let cases = [(INDEX_NOT_INDEX, "path", "index.not_index")];
     for (code, key, want) in cases {
         assert_eq!(
             serde_json::to_value(OpError::new(code).with(key, "x")).unwrap(),
@@ -243,7 +238,7 @@ fn w4_codes_exact_json() {
 #[test]
 fn vault_error_maps_w4() {
     let root = Root::new(&std::env::temp_dir()).unwrap();
-    let e = vault_error(
+    let e = ErrorTranslator.at_root(
         VaultError::NotDir {
             path: root.path().join("Snippets"),
         },
@@ -253,7 +248,7 @@ fn vault_error_maps_w4() {
         (e.code, e.params["path"].as_str()),
         (PATH_NOT_DIR, "Snippets")
     );
-    let e = vault_error(
+    let e = ErrorTranslator.at_root(
         VaultError::ConfigInvalid {
             path: root.path().join(".mda/config.toml"),
         },
@@ -263,7 +258,7 @@ fn vault_error_maps_w4() {
         (e.code, e.params["path"].as_str()),
         (CONFIG_INVALID, ".mda/config.toml")
     );
-    let e = OpError::from(VaultError::NotObsidian { path: "/v".into() });
+    let e = ErrorTranslator.rootless(VaultError::NotObsidian { path: "/v".into() });
     assert_eq!(
         (e.code, e.params["path"].as_str()),
         (VAULT_NOT_OBSIDIAN, "/v")
@@ -369,9 +364,9 @@ fn vault_limit_maps() {
         (WalkLimit::Bytes, "bytes", 67_108_864),
     ] {
         let want = serde_json::json!({"code": "walk.limit", "params": {"limit": s, "max": max.to_string()}});
-        let e = vault_error(VaultError::Limit { limit: l, max }, &root);
+        let e = ErrorTranslator.at_root(VaultError::Limit { limit: l, max }, &root);
         assert_eq!(serde_json::to_value(e).unwrap(), want);
-        let e = OpError::from(VaultError::Limit { limit: l, max });
+        let e = ErrorTranslator.rootless(VaultError::Limit { limit: l, max });
         assert_eq!(serde_json::to_value(e).unwrap(), want);
     }
 }
@@ -380,32 +375,8 @@ fn vault_limit_maps() {
 fn w6_codes_exact_json() {
     let cases = [
         (
-            OpError::new(MIGRATE_UP_TO_DATE),
-            serde_json::json!({"code": "migrate.up_to_date", "params": {}}),
-        ),
-        (
-            OpError::new(MIGRATE_LEADING_BLANK),
-            serde_json::json!({"code": "migrate.leading_blank", "params": {}}),
-        ),
-        (
-            OpError::new(MIGRATE_QUOTED_TYPE).with("value", "\"template\""),
-            serde_json::json!({"code": "migrate.quoted_type", "params": {"value": "\"template\""}}),
-        ),
-        (
-            OpError::new(MIGRATE_PENDING).with("kind", "frontmatter"),
-            serde_json::json!({"code": "migrate.pending", "params": {"kind": "frontmatter"}}),
-        ),
-        (
-            OpError::new(VARS_FENCELESS_SECTION).with("heading", "Empty"),
-            serde_json::json!({"code": "vars.fenceless_section", "params": {"heading": "Empty"}}),
-        ),
-        (
             OpError::new(VARS_MIXED_FILE),
             serde_json::json!({"code": "vars.mixed_file", "params": {}}),
-        ),
-        (
-            OpError::new(VARS_UNTAGGED_DEFAULTS).with("info", "yaml"),
-            serde_json::json!({"code": "vars.untagged_defaults", "params": {"info": "yaml"}}),
         ),
         (
             OpError::new(RENDER_UNJOINABLE)
@@ -455,7 +426,7 @@ fn w6_codes_exact_json() {
         assert!(ALL_CODES.contains(&e.code), "{} not in ALL_CODES", e.code);
         assert_eq!(serde_json::to_value(e).unwrap(), want);
     }
-    assert_eq!(ALL_CODES.len(), 96);
+    assert_eq!(ALL_CODES.len(), 100);
     assert_eq!(
         ARTIFACT_UNREPRESENTABLE,
         mda_core::error::ARTIFACT_UNREPRESENTABLE
@@ -466,7 +437,7 @@ fn w6_codes_exact_json() {
 fn location_codes_exact_json() {
     assert!(ALL_CODES.contains(&CONFIG_LOCATION_CONFLICT));
     assert!(ALL_CODES.contains(&CONFIG_LOCATION_INVALID));
-    let e = OpError::from(VaultError::LocationInvalid {
+    let e = ErrorTranslator.rootless(VaultError::LocationInvalid {
         ty: "Snippet".into(),
         reason: "dir",
     });
@@ -495,8 +466,17 @@ fn move_codes_exact_json() {
         (MOVE_LEFT_BEHIND, "count", "2"),
         (MOVE_SOURCE_KEPT, "path", "Snippets/a.md"),
         (ARTIFACT_UNSUPPORTED_TYPE, "type", "LeetCode"),
+        (ARTIFACT_NO_PAYLOAD, "path", "Templates/n.md"),
+        (ARTIFACT_MARKDOWN_FENCE, "path", "Snippets/m.md"),
+        (ARTIFACT_DEFAULTS_UNBOUND, "path", "Snippets/u.md"),
+        (ARTIFACT_DEFAULTS_DUPLICATE, "path", "Templates/d.md"),
+        (ARTIFACT_TITLE_MISMATCH, "stem", "a"),
+        (TEMPLATE_EXTENSION_MISMATCH, "extension", "py"),
+        (SUGDIR_DUPLICATE, "entry", "a/"),
+        (INDEX_LINK_FORM, "form", "heading"),
+        (INDEX_OUTPUT_CONFLICT, "path", "out.txt"),
+        (INDEX_SECOND_CALLOUT, "path", "Templates/i.md"),
         (LEETCODE_NOT_EXERCISE, "path", "LeetCode/note.md"),
-        (LEETCODE_RULE_BODY_KEY, "keys", "function, params"),
         (LEETCODE_RULE_DISCRIMINATOR, "found", "Leetcode"),
         (LEETCODE_NOT_SERIALIZABLE, "reason", "fence"),
     ];

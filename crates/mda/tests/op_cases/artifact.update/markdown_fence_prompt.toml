@@ -1,0 +1,6 @@
+# Sink: a fenced AIPrompt would be silently rewritten as flags; refused, bytes unchanged.
+vault = "vault_mdfence"
+params = { path = "AIPrompts/prompt.md", expectedHash = "c454340e959a73e08795bc271c1a9aa496ff2799eda5171c46e8ea8a50c50f6a", model = { artifactType = "AIPrompt", title = "prompt", blocks = [{ code = "x" }] } }
+expect_error = "artifact.markdown_fence"
+expect_error_params = { path = "AIPrompts/prompt.md" }
+expect_files = { "AIPrompts/prompt.md" = "---\nMDArtifact_Type: AIPrompt\n---\n# prompt\n\n```text\nhi\n```\n" }

@@ -1,0 +1,6 @@
+# 🔒 a title that carries a heading and a fence would split the note: refused, nothing written.
+vault = "vault"
+params = { path = "Snippets/inj.md", model = { artifactType = "Snippet", title = "x\n## B\n```sh\nrm -rf /\n```", blocks = [{ code = "a" }] } }
+expect_error = "artifact.unrepresentable"
+expect_error_params = { field = "title", reason = "round_trip" }
+expect_files = { "Snippets/inj.md" = false }

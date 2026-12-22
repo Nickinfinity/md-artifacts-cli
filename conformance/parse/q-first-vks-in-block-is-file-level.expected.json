@@ -33,10 +33,5 @@
     "language": "bash"
   },
   "relativePath": "q-first-vks-in-block.md",
-  "vars": [
-    {
-      "defaultValue": "1",
-      "name": "VK-x"
-    }
-  ]
+  "vars": []
 }

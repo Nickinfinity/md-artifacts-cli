@@ -1,0 +1,12 @@
+# 🔒 A file in the destDir chain skips that step with path.not_dir; the run goes on.
+vault = "vault"
+workspace = "workspace"
+params = { path = "Templates/index.md", workspaceRoot = "$WORKSPACE", steps = [
+  { relPath = "edit.md", destDir = "out/component.tsx/x" },
+  { relPath = "edit.md", destDir = "ok" },
+] }
+expect = { results = [
+  { relPath = "edit.md", status = "skipped", code = "path.not_dir", params = { path = "out/component.tsx" } },
+  { relPath = "edit.md", status = "written", path = "ok/edit.ts", hash = "9318304ee24578464c4c627d3ed6c160387817376720c3363120f3f0b1bd6fd9", warnings = [], containsEscape = false, createdDirs = ["ok"] },
+], written = 1, skipped = 1 }
+expect_workspace_files = { "out/component.tsx" = "old\n", "ok/edit.ts" = "export const widget = 1;" }

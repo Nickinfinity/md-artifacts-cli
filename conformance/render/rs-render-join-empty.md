@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-join-empty
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-join-empty
 
 ```js
 <VK-join:users.missing>

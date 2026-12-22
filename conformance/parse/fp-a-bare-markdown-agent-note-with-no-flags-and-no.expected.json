@@ -1,22 +1,13 @@
 {
-  "blocks": [],
-  "code": "# Reviewer\n\nBe terse with <VK-repo_name>.",
+  "filePath": "AIAgentsInstructions/reviewer.md",
   "fileName": "reviewer",
-  "filePath": "AIAgentsConf/reviewer.md",
-  "frontmatter": {
-    "artifactType": "AIAgentsConfig",
-    "language": "markdown",
-    "target": "CLAUDE.md",
-    "title": "Reviewer"
-  },
-  "layout": {
-    "payload": "bare"
-  },
   "relativePath": "reviewer.md",
-  "vars": [
-    {
-      "defaultValue": "",
-      "name": "VK-repo_name"
-    }
-  ]
+  "frontmatter": {
+    "artifactType": "AIAgentsInstructions",
+    "title": "Reviewer",
+    "target": "CLAUDE.md"
+  },
+  "code": "",
+  "vars": [],
+  "blocks": []
 }

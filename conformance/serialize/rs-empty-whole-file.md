@@ -1,5 +1,8 @@
 ---
-artifactType: Template
-title: Blank
-extension: ts
+MDArtifact_Type: Template
+Template_Extension: ts
 ---
+# Blank
+
+```
+```

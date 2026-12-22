@@ -1,0 +1,6 @@
+# 🔒 D-118: Markdown and non-Markdown blocks in one note have no form: refused, nothing written.
+vault = "vault"
+params = { path = "AIAgentsInstructions/mix.md", model = { artifactType = "AIAgentsInstructions", title = "mix", blocks = [{ heading = "A", language = "markdown", code = "a" }, { heading = "B", language = "ts", code = "b" }] } }
+expect_error = "artifact.unrepresentable"
+expect_error_params = { field = "language", reason = "round_trip" }
+expect_files = { "AIAgentsInstructions/mix.md" = false }

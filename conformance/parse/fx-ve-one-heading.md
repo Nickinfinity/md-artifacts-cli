@@ -1,9 +1,9 @@
 ---
-artifactType: Variables
-title: Lonely Heading
-description: Exactly one heading, still a blocks-shaped file
+MDArtifact_Type: Variables
 tags: [edge]
 ---
+# Lonely Heading
+Exactly one heading, still a blocks-shaped file
 
 ## Only
 ```yaml VKs

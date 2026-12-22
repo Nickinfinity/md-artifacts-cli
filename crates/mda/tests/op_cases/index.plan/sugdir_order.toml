@@ -1,0 +1,7 @@
+# Candidates: the member's SugDir entries in order (anchor-relative, trailing `/` ok), then the mirrored folder.
+vault = "vault_delivery"
+params = { path = "Templates/idx_order.md", mirrorFrom = "base" }
+expect = { steps = [
+  { raw = "sug", relPath = "sug.md", relDir = "", candidates = ["base/out/a", "base/out/b", "base"] },
+  { raw = "plain", relPath = "plain.md", relDir = "", candidates = ["base"] },
+], rejected = [] }

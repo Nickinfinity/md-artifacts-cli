@@ -5,10 +5,12 @@
 
 mod common;
 
+use mda_core::document::DocumentParser;
+use mda_core::document::{DocumentMapper, DocumentWriter, SerializeError};
 use mda_core::error::FieldReason;
+use mda_core::kinds::KindRegistry;
 use mda_core::model::{ArtifactModel, ParsedArtifact};
-use mda_core::parse::parse_from_content;
-use mda_core::serialize::{FRONTMATTER_KEY_ORDER, SerializeError, from_parsed, serialize};
+use mda_core::registry::ArtifactType;
 use mda_core::vks::emit_body;
 use serde_json::{Value, json};
 
@@ -19,11 +21,11 @@ fn model(v: Value) -> ArtifactModel {
 }
 
 fn ser(v: Value) -> String {
-    serialize(&model(v), MAX).unwrap()
+    DocumentWriter::new().write(&model(v), MAX).unwrap()
 }
 
 fn refused(v: Value) -> (String, FieldReason) {
-    match serialize(&model(v), MAX) {
+    match DocumentWriter::new().write(&model(v), MAX) {
         Err(SerializeError::Field { field, reason }) => (field, reason),
         other => panic!("expected Field, got {other:?}"),
     }
@@ -48,11 +50,10 @@ fn snippet_minimal_is_byte_exact() {
         out,
         j(&[
             "---",
-            "artifactType: Snippet",
-            "title: Minimal Snippet",
-            "description: Smallest valid snippet.",
-            "language: javascript",
+            "MDArtifact_Type: Snippet",
             "---",
+            "# Minimal Snippet",
+            "Smallest valid snippet.",
             "",
             "```javascript",
             "console.log('hello');",
@@ -73,10 +74,10 @@ fn snippet_plain_text_omits_language_and_emits_a_bare_fence() {
         out,
         j(&[
             "---",
-            "artifactType: Snippet",
-            "title: Plain Text Snippet",
-            "description: Plain text with no language field and a bare code fence.",
+            "MDArtifact_Type: Snippet",
             "---",
+            "# Plain Text Snippet",
+            "Plain text with no language field and a bare code fence.",
             "",
             "```",
             "Some plain text content.",
@@ -100,14 +101,13 @@ fn quoted_default_emits_tags_and_a_vars_fence() {
         "{}\n```yaml VKs\n{}```\n",
         j(&[
             "---",
-            "artifactType: Snippet",
-            "title: Quoted Default Snippet",
-            "description: Tests verbatim default preservation with quoted strings.",
-            "language: javascript",
+            "MDArtifact_Type: Snippet",
             "tags:",
             "  - ui",
             "  - state",
             "---",
+            "# Quoted Default Snippet",
+            "Tests verbatim default preservation with quoted strings.",
             "",
             "```javascript",
             "element.className = <VK-x>;",
@@ -117,7 +117,7 @@ fn quoted_default_emits_tags_and_a_vars_fence() {
         ]),
         body(&m, 0)
     );
-    assert_eq!(serialize(&m, MAX).unwrap(), want);
+    assert_eq!(DocumentWriter::new().write(&m, MAX).unwrap(), want);
 }
 
 #[test]
@@ -130,13 +130,12 @@ fn command_locked_language_is_bash_regardless_of_the_block() {
         "{}\n```yaml VKs\n{}```\n",
         j(&[
             "---",
-            "artifactType: Command",
-            "title: Deploy Command",
-            "description: Deploy to a named environment and region.",
-            "language: bash",
+            "MDArtifact_Type: Command",
             "tags:",
             "  - deploy",
             "---",
+            "# Deploy Command",
+            "Deploy to a named environment and region.",
             "",
             "```bash",
             "./deploy.sh <VK-env> <VK-region>",
@@ -146,7 +145,7 @@ fn command_locked_language_is_bash_regardless_of_the_block() {
         ]),
         body(&m, 0)
     );
-    assert_eq!(serialize(&m, MAX).unwrap(), want);
+    assert_eq!(DocumentWriter::new().write(&m, MAX).unwrap(), want);
 }
 
 #[test]
@@ -160,13 +159,13 @@ fn multi_block_has_no_top_level_language_or_fence() {
            "code":"const baseUrl = 'https://api.<VK-DOMAIN>';","vars":[{"name":"VK-DOMAIN","value":"example.com"}]}]}));
     let head = j(&[
         "---",
-        "artifactType: Snippet",
-        "title: API URLs",
-        "description: Development and production API base URLs.",
+        "MDArtifact_Type: Snippet",
         "tags:",
         "  - api",
         "  - urls",
         "---",
+        "# API URLs",
+        "Development and production API base URLs.",
         "",
         "## Development",
         "Local development server URL.",
@@ -184,7 +183,7 @@ fn multi_block_has_no_top_level_language_or_fence() {
         body(&m, 0)
     );
     let want = format!("{head}{mid}{}```\n", body(&m, 1));
-    assert_eq!(serialize(&m, MAX).unwrap(), want);
+    assert_eq!(DocumentWriter::new().write(&m, MAX).unwrap(), want);
 }
 
 #[test]
@@ -194,43 +193,72 @@ fn orphan_default_is_emitted() {
         "blocks":[{"language":"javascript","code":"console.log('no tokens here');",
             "vars":[{"name":"VK-extra","value":"hello"}]}]}),
     );
-    let out = serialize(&m, MAX).unwrap();
+    let out = DocumentWriter::new().write(&m, MAX).unwrap();
     assert!(out.ends_with(&format!("```\n\nvars:\n```yaml VKs\n{}```\n", body(&m, 0))));
 }
 
 #[test]
+fn blank_scalar_emits_no_line() {
+    let m = model(json!({"artifactType":"Snippet","title":"","description":"",
+        "blocks":[{"heading":"","description":"","language":"javascript","code":"x","vars":[]}]}));
+    let out = DocumentWriter::new().write(&m, MAX).unwrap();
+    assert!(
+        !out.contains("# ") && !out.contains("title:") && !out.contains("description:"),
+        "{out}"
+    );
+}
+
+#[test]
 fn key_order_is_pinned() {
+    let keys: Vec<&str> = KindRegistry::of(ArtifactType::Template)
+        .props()
+        .keys()
+        .iter()
+        .map(|k| k.disk)
+        .collect();
     assert_eq!(
-        FRONTMATTER_KEY_ORDER,
+        keys,
         [
-            "artifactType",
-            "title",
-            "description",
-            "language",
-            "extension",
-            "provider",
-            "model",
-            "version",
-            "env",
-            "target",
+            "MDArtifact_Type",
+            "MDArtifact_SugDir",
+            "Template_Extension",
+            "Template_FileName",
+            "MDArtifact_Index",
             "tags"
         ]
     );
 }
 
+#[test]
+fn hostile_frontmatter_many_keys_last_duplicate_wins() {
+    use std::fmt::Write;
+    let mut fm = String::from("---\nMDArtifact_Type: Snippet\ntags:\n  - a\ntags: [x]\n");
+    for i in 0..10_000 {
+        let _ = writeln!(fm, "unknown{}: v", i % 5000);
+    }
+    fm.push_str("title: ignored\n---\n# first\n\n```js\nx\n```\n");
+    assert!(fm.len() < 1 << 20);
+    let p = DocumentParser::new().parse(&fm, "Snippets/h.md");
+    // `title:` in the frontmatter is an unknown key now; the H1 is the title (D-55).
+    assert_eq!(p.frontmatter.title.as_deref(), Some("first"));
+    assert_eq!(p.frontmatter.tags.as_deref(), Some(&["x".to_owned()][..]));
+}
+
 // ── Group B ──────────────────────────────────────────────────────────────────
 
-const MINIMAL: &str = "---\nartifactType: Snippet\ntitle: Minimal Snippet\ndescription: Smallest valid snippet.\nlanguage: javascript\n---\n<!-- c -->\n\n```javascript\nconsole.log('hello');\n```\n";
-const QUOTED: &str = "---\nartifactType: Snippet\ntitle: Q\nlanguage: javascript\ntags: [ui, state]\n---\n\n```javascript\nelement.className = <VK-x>;\n```\n\nvars:\n```yaml VKs\nVK-x: '\"active\"'\n```\n";
-const PLAIN: &str = "---\nartifactType: Snippet\ntitle: P\n---\n\n```\nSome plain text content.\nNo language highlight.\n```\n";
-const COMMAND: &str = "---\nartifactType: Command\ntitle: Deploy Command\ntags: [deploy]\n---\n\n```\n./deploy.sh <VK-env> <VK-region>\n```\n\nvars:\n```yaml VKs\nVK-env: staging\nVK-region: us-east-1\n```\n";
-const MULTI: &str = "---\nartifactType: Snippet\ntitle: API URLs\ntags: [api, urls]\n---\n\n## Development\nLocal development server URL.\n\n```javascript\nconst baseUrl = 'http://localhost:<VK-PORT>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-PORT: 3000\n```\n\n## Production\nProduction API base URL.\n\n```javascript\nconst baseUrl = 'https://api.<VK-DOMAIN>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-DOMAIN: example.com\n```\n";
-const ORPHAN: &str = "---\nartifactType: Snippet\ntitle: O\nlanguage: javascript\n---\n\n```javascript\nconsole.log('no tokens here');\n```\n\nvars:\n```yaml VKs\nVK-extra: hello\n```\n";
+const MINIMAL: &str = "---\nMDArtifact_Type: Snippet\n---\n# Minimal Snippet\nSmallest valid snippet.\n\n<!-- c -->\n\n```javascript\nconsole.log('hello');\n```\n";
+const QUOTED: &str = "---\nMDArtifact_Type: Snippet\ntags: [ui, state]\n---\n# Q\n\n```javascript\nelement.className = <VK-x>;\n```\n\nvars:\n```yaml VKs\nVK-x: '\"active\"'\n```\n";
+const PLAIN: &str = "---\nMDArtifact_Type: Snippet\n---\n# P\n\n```\nSome plain text content.\nNo language highlight.\n```\n";
+const COMMAND: &str = "---\nMDArtifact_Type: Command\ntags: [deploy]\n---\n# Deploy Command\n\n```\n./deploy.sh <VK-env> <VK-region>\n```\n\nvars:\n```yaml VKs\nVK-env: staging\nVK-region: us-east-1\n```\n";
+const MULTI: &str = "---\nMDArtifact_Type: Snippet\ntags: [api, urls]\n---\n# API URLs\n\n## Development\nLocal development server URL.\n\n```javascript\nconst baseUrl = 'http://localhost:<VK-PORT>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-PORT: 3000\n```\n\n## Production\nProduction API base URL.\n\n```javascript\nconst baseUrl = 'https://api.<VK-DOMAIN>';\n```\n\n### VKs:\n\n```yaml VKs\nVK-DOMAIN: example.com\n```\n";
+const ORPHAN: &str = "---\nMDArtifact_Type: Snippet\n---\n# O\n\n```javascript\nconsole.log('no tokens here');\n```\n\nvars:\n```yaml VKs\nVK-extra: hello\n```\n";
 
 fn round_trip(src: &str, path: &str) -> (ParsedArtifact, ParsedArtifact, String) {
-    let p1 = parse_from_content(src, path);
-    let out = serialize(&from_parsed(&p1), MAX).unwrap();
-    (p1, parse_from_content(&out, path), out)
+    let p1 = DocumentParser::new().parse(src, path);
+    let out = DocumentWriter::new()
+        .write(&DocumentMapper.model_of(&p1), MAX)
+        .unwrap();
+    (p1, DocumentParser::new().parse(&out, path), out)
 }
 
 #[test]
@@ -253,32 +281,91 @@ fn command_normalises_to_bash_and_is_idempotent() {
     assert_eq!(p2.frontmatter.language.as_deref(), Some("bash"));
     assert_eq!(p2.code, p1.code);
     assert_eq!(p2.vars, p1.vars);
-    assert_eq!(serialize(&from_parsed(&p2), MAX).unwrap(), out);
+    assert_eq!(
+        DocumentWriter::new()
+            .write(&DocumentMapper.model_of(&p2), MAX)
+            .unwrap(),
+        out
+    );
 }
 
 // ── YAML safety, sub-sets, agents ────────────────────────────────────────────
 
 fn fm_of(v: Value, path: &str) -> ParsedArtifact {
-    parse_from_content(&ser(v), path)
+    DocumentParser::new().parse(&ser(v), path)
 }
 
+// A title or description line break is refused, never collapsed (W7, D-76).
 #[test]
-fn newlines_in_title_and_description_become_spaces() {
+fn newlines_in_title_and_description_are_refused() {
+    let (f, r) = refused(
+        json!({"artifactType":"Snippet","title":"Foo\nBar","description":"Line1","blocks":[{"code":"x"}]}),
+    );
+    assert_eq!((f.as_str(), r), ("title", FieldReason::RoundTrip));
+    // Several lines are a description; a blank line inside it would end it early.
     let p = fm_of(
-        json!({"artifactType":"Snippet","title":"Foo\nBar","description":"Line1\nLine2","blocks":[{"code":"x"}]}),
+        json!({"artifactType":"Snippet","title":"Foo","description":"Line1\nLine2","blocks":[{"code":"x"}]}),
         "Snippets/p.md",
     );
-    assert_eq!(p.frontmatter.title.as_deref(), Some("Foo Bar"));
-    assert_eq!(p.frontmatter.description.as_deref(), Some("Line1 Line2"));
+    assert_eq!(p.frontmatter.description.as_deref(), Some("Line1\nLine2"));
+    let (f, _) = refused(
+        json!({"artifactType":"Snippet","title":"Foo","description":"Line1\n\nLine2","blocks":[{"code":"x"}]}),
+    );
+    assert_eq!(f, "description");
 }
 
 #[test]
-fn crlf_and_cr_in_title_become_spaces() {
-    let p = fm_of(
+fn crlf_and_cr_in_title_are_refused() {
+    let (f, r) = refused(
         json!({"artifactType":"Snippet","title":"A\r\nB\rC","description":"X","blocks":[{"code":"x"}]}),
-        "Snippets/p.md",
     );
-    assert_eq!(p.frontmatter.title.as_deref(), Some("A B C"));
+    assert_eq!((f.as_str(), r), ("title", FieldReason::RoundTrip));
+}
+
+// Each way a description could end early or change the parse is refused as `description`.
+#[test]
+fn description_lines_that_would_change_the_parse_are_refused() {
+    for d in [
+        "a\n",
+        "#h",
+        "a\n## B",
+        "> q",
+        "- i",
+        "---",
+        "```sh\nx",
+        "  ```",
+        "%%MD:start%%",
+        "%%MD:end%%",
+        "a\r\nb",
+        "   ",
+    ] {
+        let (f, _) = refused(
+            json!({"artifactType":"Snippet","title":"T","description":d,"blocks":[{"code":"x"}]}),
+        );
+        assert_eq!(f, "description", "{d:?}");
+    }
+}
+
+#[test]
+fn a_description_without_a_title_is_refused() {
+    let (f, r) =
+        refused(json!({"artifactType":"Snippet","description":"d","blocks":[{"code":"x"}]}));
+    assert_eq!((f.as_str(), r), ("description", FieldReason::RoundTrip));
+}
+
+#[test]
+fn a_title_with_a_control_character_is_refused() {
+    for t in ["a\tb", "a\u{7f}", "a\u{85}", "a\u{0}"] {
+        let (f, _) = refused(json!({"artifactType":"Snippet","title":t,"blocks":[{"code":"x"}]}));
+        assert_eq!(f, "title", "{t:?}");
+    }
+}
+
+// An empty title writes today's bytes: frontmatter, blank line, payload (D-76).
+#[test]
+fn empty_title_writes_no_head() {
+    let out = ser(json!({"artifactType":"Snippet","blocks":[{"language":"sh","code":"x"}]}));
+    assert_eq!(out, "---\nMDArtifact_Type: Snippet\n---\n\n```sh\nx\n```\n");
 }
 
 #[test]
@@ -293,7 +380,7 @@ fn empty_sub_set_survives_the_round_trip() {
     let out = ser(json!({"artifactType":"Variables","title":"Dev","blocks":[
         {"heading":"Alpha","vars":[{"name":"VK-a","value":"1"}]},
         {"heading":"Fresh"}]}));
-    let p = parse_from_content(&out, "Variables/dev.md");
+    let p = DocumentParser::new().parse(&out, "Variables/dev.md");
     let heads: Vec<_> = p.blocks.iter().map(|b| b.heading.as_str()).collect();
     assert_eq!(heads, ["Alpha", "Fresh"]);
     assert!(p.blocks[1].vars.is_empty());
@@ -304,21 +391,27 @@ fn one_headed_variables_block_keeps_its_heading_and_flat_stays_flat() {
     let out = ser(
         json!({"artifactType":"Variables","blocks":[{"heading":"Only","vars":[{"name":"VK-a","value":"1"}]}]}),
     );
-    assert_eq!(parse_from_content(&out, "Variables/v.md").blocks.len(), 1);
+    assert_eq!(
+        DocumentParser::new()
+            .parse(&out, "Variables/v.md")
+            .blocks
+            .len(),
+        1
+    );
     let flat =
         ser(json!({"artifactType":"Variables","blocks":[{"vars":[{"name":"VK-a","value":"1"}]}]}));
-    let p = parse_from_content(&flat, "Variables/v.md");
+    let p = DocumentParser::new().parse(&flat, "Variables/v.md");
     assert!(p.blocks.is_empty());
     assert_eq!(p.vars.len(), 1);
     assert_eq!(
         ser(json!({"artifactType":"Variables"})),
-        "---\nartifactType: Variables\n---\n"
+        "---\nMDArtifact_Type: Variables\n---\n"
     );
 }
 
 fn agent(over: Value) -> Value {
-    let mut v = json!({"artifactType":"AIAgentsConfig","title":"Code reviewer","provider":"Claude",
-        "model":"Opus","version":"4.8","blocks":[{"language":"md","code":"review it"}]});
+    let mut v = json!({"artifactType":"AIAgentsInstructions","title":"Code reviewer","provider":"Claude",
+        "model":"Opus","version":"4.8","blocks":[{"language":"plaintext","code":"review it"}]});
     for (k, x) in over.as_object().unwrap() {
         v[k] = x.clone();
     }
@@ -330,39 +423,60 @@ fn agent_keys_in_d3_order() {
     let md = ser(agent(json!({"tags":["review"]})));
     let at = |k: &str| md.find(k).unwrap();
     assert!(
-        md.contains("provider: Claude\n")
-            && md.contains("model: Opus\n")
-            && md.contains("version: 4.8\n")
+        md.contains("AIAgentsIns_Provider: Claude\n")
+            && md.contains("AIAgentsIns_Model: Opus\n")
+            && md.contains("AIAgentsIns_Version: 4.8\n")
     );
     assert!(
-        at("provider:") < at("model:")
-            && at("model:") < at("version:")
-            && at("version:") < at("tags:")
+        at("AIAgentsIns_Provider:") < at("AIAgentsIns_Model:")
+            && at("AIAgentsIns_Model:") < at("AIAgentsIns_Version:")
+            && at("AIAgentsIns_Version:") < at("tags:")
     );
 }
 
 #[test]
 fn empty_agent_keys_are_omitted() {
     let md = ser(agent(json!({"provider":"","model":"","version":""})));
-    assert!(!md.contains("provider:") && !md.contains("model:") && !md.contains("version:"));
+    assert!(
+        !md.contains("AIAgentsIns_Provider:")
+            && !md.contains("AIAgentsIns_Model:")
+            && !md.contains("AIAgentsIns_Version:")
+    );
 }
 
 #[test]
 fn newline_injection_in_provider_cannot_override_the_type() {
-    let md = ser(agent(json!({"provider":"x\nartifactType: Command"})));
-    let p = parse_from_content(&md, "AIAgentsConf/x.md");
-    assert_eq!(p.frontmatter.artifact_type.as_str(), "AIAgentsConfig");
-    assert!(!md.contains("\nartifactType: Command"));
+    let md = ser(agent(json!({"provider":"x\nMDArtifact_Type: Command"})));
+    let p = DocumentParser::new().parse(&md, "AIAgentsInstructions/x.md");
+    assert_eq!(p.frontmatter.artifact_type.as_str(), "AIAgentsInstructions");
+    assert!(!md.contains("\nMDArtifact_Type: Command"));
+}
+
+#[test]
+fn a_field_of_another_kind_is_refused_not_dropped() {
+    for (field, v) in [
+        ("extension", "md"),
+        ("env", "e"),
+        ("outputFileName", "o.txt"),
+    ] {
+        let m = model(agent(json!({ field: v })));
+        match DocumentWriter::new().write(&m, MAX) {
+            Err(SerializeError::Field { field: f, reason }) => {
+                assert_eq!((f.as_str(), reason), (field, FieldReason::RoundTrip));
+            }
+            other => panic!("{field}: {other:?}"),
+        }
+    }
 }
 
 #[test]
 fn all_ten_frontmatter_strings_round_trip() {
     let m = model(agent(
-        json!({"description":"d","extension":"md","env":"e","target":"AGENTS.md","tags":["a"]}),
+        json!({"description":"d","target":"AGENTS.md","tags":["a"]}),
     ));
-    let out = serialize(&m, MAX).unwrap();
+    let out = DocumentWriter::new().write(&m, MAX).unwrap();
     assert_eq!(
-        from_parsed(&parse_from_content(&out, "AIAgentsConf/x.md")),
+        DocumentMapper.model_of(&DocumentParser::new().parse(&out, "AIAgentsInstructions/x.md")),
         m
     );
 }
@@ -370,9 +484,9 @@ fn all_ten_frontmatter_strings_round_trip() {
 // ── The guard ────────────────────────────────────────────────────────────────
 
 #[test]
-fn code_with_a_fence_is_refused() {
-    let r = refused(json!({"artifactType":"Snippet","blocks":[{"code":"a```b"}]}));
-    assert_eq!(r, ("blocks/0/code".into(), FieldReason::RoundTrip));
+fn code_with_a_fence_run_is_written_inside_a_longer_fence() {
+    let out = ser(json!({"artifactType":"Snippet","blocks":[{"code":"a```b"}]}));
+    assert!(out.ends_with("\n````\na```b\n````\n"), "{out:?}");
 }
 
 #[test]
@@ -380,7 +494,7 @@ fn tags_are_a_block_list_so_a_comma_survives() {
     // W7c: Obsidian's block-list style; the old inline `[a, b]` split `a,b` in two.
     let out = ser(json!({"artifactType":"Snippet","tags":["a,b","c"],"blocks":[{"code":"x"}]}));
     assert!(
-        out.starts_with("---\nartifactType: Snippet\ntags:\n  - a,b\n  - c\n---\n"),
+        out.starts_with("---\nMDArtifact_Type: Snippet\ntags:\n  - a,b\n  - c\n---\n"),
         "{out}"
     );
 }
@@ -393,11 +507,11 @@ fn quoted_tag_is_refused() {
 }
 
 #[test]
-fn heading_line_in_multi_block_code_is_refused() {
-    let r = refused(json!({"artifactType":"Snippet","blocks":[
+fn heading_line_in_multi_block_code_is_fenced_code() {
+    // D-80: a `## ` line inside a fence is code, so the guard's re-parse still sees two blocks.
+    let out = ser(json!({"artifactType":"Snippet","blocks":[
         {"heading":"A","code":"x\n## x\ny"},{"heading":"B","code":"z"}]}));
-    assert_eq!(r.1, FieldReason::RoundTrip);
-    assert!(r.0.starts_with("blocks"), "{}", r.0);
+    assert!(out.contains("```\nx\n## x\ny\n```\n"), "{out:?}");
 }
 
 #[test]
@@ -417,12 +531,14 @@ fn template_with_two_blocks_is_multi_block() {
 #[test]
 fn output_over_the_limit_is_too_large() {
     let m = model(json!({"artifactType":"Snippet","blocks":[{"code":"x"}]}));
-    assert!(matches!(serialize(&m, 10), Err(SerializeError::TooLarge { size }) if size > 10));
+    assert!(
+        matches!(DocumentWriter::new().write(&m, 10), Err(SerializeError::TooLarge { size }) if size > 10)
+    );
 }
 
 #[test]
 fn model_var_order_does_not_matter_and_locked_language_is_normalised() {
-    let ok = serialize(
+    let ok = DocumentWriter::new().write(
         &model(json!({"artifactType":"Snippet","blocks":[
             {"heading":"A","code":"<VK-a> <VK-b>","vars":[{"name":"VK-b","value":"2"},{"name":"VK-a","value":"1"}]},
             {"heading":"B","code":"z"}]})),
@@ -430,7 +546,7 @@ fn model_var_order_does_not_matter_and_locked_language_is_normalised() {
     );
     assert!(ok.is_ok(), "{ok:?}");
     let out = ser(json!({"artifactType":"Command","blocks":[{"language":"sh","code":"ls"}]}));
-    assert!(out.contains("language: bash\n") && out.contains("```bash\n"));
+    assert!(!out.contains("language:") && out.contains("```bash\n"));
 }
 
 #[test]
@@ -441,18 +557,31 @@ fn fuzzed_strings_never_panic() {
             json!({"artifactType":"Snippet","blocks":[{"heading":s,"code":"x"},{"heading":"b","description":s,"code":"y"}]}),
             json!({"artifactType":"Variables","blocks":[{"heading":s}]}),
         ] {
-            let _ = serialize(&model(v), MAX);
+            let _ = DocumentWriter::new().write(&model(v), MAX);
         }
     }
 }
 
 #[test]
 fn variables_block_language_is_normalised_away() {
-    let out = serialize(
+    let out = DocumentWriter::new().write(
         &model(
             json!({"artifactType":"Variables","blocks":[{"language":"x","vars":[{"name":"VK-a","value":"1"}]}]}),
         ),
         MAX,
     );
     assert!(out.is_ok(), "{out:?}");
+}
+
+#[test]
+fn a_block_language_equal_to_the_defaults_info_is_refused() {
+    // A `## X` block whose only fence is `yaml VKs` reads with that language; written back it would
+    // be a top-level defaults fence, i.e. no payload on re-read.
+    for blocks in [
+        json!([{"language":"yaml VKs","code":"VK-a: x"}]),
+        json!([{"heading":"A","language":"yaml VKs","code":"x"},{"heading":"B","code":"y"}]),
+    ] {
+        let r = refused(json!({"artifactType":"AIAgentsInstructions","blocks":blocks}));
+        assert_eq!(r, ("language".into(), FieldReason::RoundTrip));
+    }
 }

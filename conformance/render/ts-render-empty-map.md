@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: ts-render-empty-map
+MDArtifact_Type: Snippet
 ---
+# ts-render-empty-map
 
 ```text
 const url = <VK-host>/<VK-path>

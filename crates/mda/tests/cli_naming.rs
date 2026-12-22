@@ -12,10 +12,10 @@ fn check(args: &[&str]) -> (Option<i32>, String) {
 }
 
 #[test]
-fn derives_default_stem() {
+fn derives_stem_from_typed_title() {
     assert_eq!(
         check(&["--title", "Button Group"]),
-        (Some(0), "button-group\n".into())
+        (Some(0), "Button_Group\n".into())
     );
 }
 
@@ -48,7 +48,7 @@ fn echoed_file_name_is_escaped() {
         "{out:?}"
     );
     assert!(
-        out.contains("a\\u{1b}[31mb\\u{85}c: naming.control_char"),
+        out.contains("a\\u{1b}[31mb\\u{85}c: naming.illegal_char"),
         "{out:?}"
     );
 }

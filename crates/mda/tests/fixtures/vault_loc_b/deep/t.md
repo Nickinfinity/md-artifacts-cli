@@ -1,7 +1,7 @@
 ---
-artifactType: Template
-title: T
+MDArtifact_Type: Template
 ---
+# t
 
 ```bash
 echo t

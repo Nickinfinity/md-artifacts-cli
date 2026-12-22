@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)] // tests: a panic is the failure signal
 
 use mda_core::registry::ArtifactType::{Snippet, Variables};
+mod cfg_io;
 use mda_vault::config::MachineConfig;
 use mda_vault::{Location, VaultError, Where, location, set_location};
 
@@ -160,8 +161,8 @@ fn survives_write_machine_round_trip() {
         place: Where::Dir("Lib".into()),
     };
     set_location(&mut c, Snippet, Some(l.clone())).unwrap();
-    mda_vault::config::write_machine(&d, &c).unwrap();
-    let back = mda_vault::config::read_machine(&d).unwrap();
+    cfg_io::write_machine(&d, &c).unwrap();
+    let back = cfg_io::read_machine(&d).unwrap();
     assert_eq!(location(&back, Snippet).unwrap(), Some(l));
     let _ = std::fs::remove_dir_all(&d);
 }

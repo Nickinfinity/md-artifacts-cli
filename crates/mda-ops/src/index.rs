@@ -1,28 +1,30 @@
 //! `index.plan` and `index.run` (spec §8): plan an index's steps and destination candidates, then write
 //! every linked whole-file artifact into the client's workspace in one non-interactive batch.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::Path;
+use std::collections::BTreeMap;
 
-use mda_core::model::ParsedArtifact;
-use mda_core::multi_index::{RelPathError, dest_candidates, is_index, plan_links, safe_rel_path};
-use mda_core::parse::{decode, parse_from_content};
-use mda_core::render::{Values, Warning, check_values};
-use mda_vault::{Root, contain, read_bounded};
+use mda_core::index::Heal;
+use mda_core::index::wiki_link::RelPathError;
+use mda_core::render::Values;
+use serde_json::Value;
 
-use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic};
-use crate::error::vault_error_at;
-use crate::write_file::{WriteFileResponse, check_whole_file, emit_whole_file};
-use crate::{Ctx, OpError, error};
+use crate::command::PlannedCommand;
+use crate::write_file::WriteFileResponse;
+use crate::{OpError, error};
+
+mod delivery;
+mod heal;
+pub use delivery::IndexDelivery;
+pub use heal::{Ambiguous, HealRequest, HealResponse, Relocated, heal};
 
 /// Most links one index may hold (`index.plan`), checked before any linked read.
 pub const MAX_LINKS: usize = 1_000;
-/// Most `paths:` entries one index may declare (`index.plan`): bounds the per-step candidate copies.
-pub const MAX_PATHS: usize = 64;
 /// Most steps one `index.run` (or paths one `index.create`) may carry, checked before any read.
 pub const MAX_STEPS: usize = 1_000;
 
 /// `index.plan` params: the index path and the folder the run starts from (`""` = workspace root).
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -36,15 +38,21 @@ pub struct PlanRequest {
     pub path: String,
     #[serde(default)]
     pub mirror_from: String,
+    /// Values for the tokens in members' `MDArtifact_SugDir` entries (D-135).
+    #[serde(default)]
+    pub values: Values,
 }
 
-/// One planned step: the raw link, its normalised path and dir, the offered destinations, and why it
-/// would be skipped (if it would).
+/// One planned step: the raw link, its normalised path and dir, the offered destinations, why it
+/// would be skipped (if it would), where a missing member went (`heal`), and the
+/// `index.output_conflict` its default destination hits (if it does).
+///
+/// Pattern: DTO (response row).
 ///
 /// # Examples
 ///
 /// ```
-/// let s = mda_ops::index::PlanStep { raw: "a".into(), rel_path: "a.md".into(), rel_dir: String::new(), candidates: vec![], skip: None };
+/// let s = mda_ops::index::PlanStep { raw: "a".into(), rel_path: "a.md".into(), rel_dir: String::new(), candidates: vec![], skip: None, heal: None, conflict: None };
 /// assert!(serde_json::to_string(&s).unwrap().contains(r#""relPath":"a.md""#));
 /// ```
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
@@ -56,9 +64,15 @@ pub struct PlanStep {
     pub candidates: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skip: Option<OpError>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heal: Option<Heal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflict: Option<OpError>,
 }
 
 /// A link target `safe_rel_path` rejected, with its `path.*` code.
+///
+/// Pattern: Value Object.
 ///
 /// # Examples
 ///
@@ -74,6 +88,8 @@ pub struct Rejected {
 
 /// `index.plan` response.
 ///
+/// Pattern: DTO (response).
+///
 /// # Examples
 ///
 /// ```
@@ -88,6 +104,8 @@ pub struct PlanResponse {
 
 /// One `index.run` step: the linked path (as planned), the workspace-relative destination folder, and an
 /// optional output file name.
+///
+/// Pattern: DTO (response row).
 ///
 /// # Examples
 ///
@@ -105,6 +123,8 @@ pub struct RunStep {
 }
 
 /// `index.run` params: the index, the client's workspace root (absolute), the steps and one values map.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -142,13 +162,20 @@ pub enum StepResult {
         rel_path: String,
         path: String,
         hash: String,
-        warnings: Vec<Warning>,
+        /// The step's warnings as the child command returned them (D-142).
+        warnings: Value,
         contains_escape: bool,
+        /// The workspace-relative folders this step created, outermost first (absent when none).
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        created_dirs: Vec<String>,
     },
     Skipped {
         rel_path: String,
         code: &'static str,
         params: BTreeMap<String, String>,
+        /// Folders created before the step failed (absent when none).
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        created_dirs: Vec<String>,
     },
 }
 
@@ -159,22 +186,31 @@ impl StepResult {
             rel_path,
             path: w.path,
             hash: w.hash,
-            warnings: w.warnings,
+            warnings: serde_json::to_value(&w.warnings).unwrap_or(Value::Null),
             contains_escape: w.contains_escape,
+            created_dirs: w.created_dirs,
         }
     }
 
     /// A skipped step: the error's code and params.
     pub fn skipped(rel_path: String, e: OpError) -> Self {
+        Self::skipped_after(rel_path, e, Vec::new())
+    }
+
+    /// A skipped step that had already created `created_dirs` (they stay; the run never undoes).
+    pub fn skipped_after(rel_path: String, e: OpError, created_dirs: Vec<String>) -> Self {
         Self::Skipped {
             rel_path,
             code: e.code,
             params: e.params,
+            created_dirs,
         }
     }
 }
 
 /// A batch response: every step's result in order, plus the two counts.
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///
@@ -211,7 +247,7 @@ impl BatchResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_core::multi_index::RelPathError;
+/// use mda_core::index::wiki_link::RelPathError;
 /// let e = mda_ops::index::path_error(RelPathError::Absolute, "/etc");
 /// assert_eq!((e.code, e.params["path"].as_str()), ("path.absolute", "/etc"));
 /// ```
@@ -233,106 +269,52 @@ pub fn limit_error(limit: &str, max: usize) -> OpError {
         .with("max", max.to_string())
 }
 
+/// `index.output_conflict{path, members}`: `members` are the steps' `relPath`s, one per line (a
+/// link target never holds a line break).
+///
+/// # Examples
+///
+/// ```
+/// let e = mda_ops::index::conflict_error("a.txt", ["a.md", "b.md"]);
+/// assert_eq!(e.params["members"], "a.md\nb.md");
+/// ```
+pub fn conflict_error<'a>(path: &str, members: impl IntoIterator<Item = &'a str>) -> OpError {
+    OpError::new(error::INDEX_OUTPUT_CONFLICT)
+        .with("path", path)
+        .with(
+            "members",
+            members.into_iter().collect::<Vec<_>>().join("\n"),
+        )
+}
+
 /// `index.plan`: an index's steps, destination candidates, skips and rejected links.
 ///
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, index};
-/// let req = index::PlanRequest { path: "Templates/i.md".into(), mirror_from: String::new() };
-/// assert_eq!(index::plan(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// use mda_ops::{testing::Fixture, index};
+/// let req = index::PlanRequest { path: "Templates/i.md".into(), mirror_from: String::new(), values: Default::default() };
+/// assert_eq!(Fixture::new(None).with(|cx| index::plan(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn plan(ctx: &Ctx, req: PlanRequest) -> Result<PlanResponse, OpError> {
-    let r = locate_generic(ctx, &req.path)?;
-    let root = &r.place.root;
-    // The mirrored folder is client text: reject, never sanitise.
-    let mirror = if req.mirror_from.is_empty() {
-        String::new()
-    } else {
-        safe_rel_path(&req.mirror_from).map_err(|e| path_error(e, &req.mirror_from))?
-    };
-    let idx = load_at(&r)?.artifact;
-    check_index(&idx, &req.path)?;
-    let declared = idx.frontmatter.paths.as_deref().unwrap_or_default();
-    if declared.len() > MAX_PATHS {
-        return Err(limit_error("paths", MAX_PATHS));
-    }
-    // Normalised and deduplicated once; every step then copies at most MAX_PATHS entries.
-    let mut seen = HashSet::new();
-    let paths: Vec<String> = declared
-        .iter()
-        .filter_map(|p| safe_rel_path(p).ok())
-        .filter(|p| seen.insert(p.clone()))
-        .collect();
-    let lp = plan_links(&idx.code);
-    if lp.steps.len() + lp.rejected.len() > MAX_LINKS {
-        return Err(limit_error("links", MAX_LINKS));
-    }
-    let (ir, dir) = index_root(&r)?;
-    let mut skips: HashMap<String, Option<OpError>> = HashMap::new();
-    let steps = lp
-        .steps
-        .into_iter()
-        .map(|s| {
-            let skip = skips
-                .entry(s.rel_path.clone())
-                .or_insert_with(|| {
-                    read_linked(root, &ir, dir, &s.rel_path)
-                        .and_then(|p| check_whole_file(&p))
-                        .err()
-                })
-                .clone();
-            PlanStep {
-                candidates: dest_candidates(&mirror, &s.rel_dir, &paths),
-                raw: s.raw,
-                rel_path: s.rel_path,
-                rel_dir: s.rel_dir,
-                skip,
-            }
-        })
-        .collect();
-    let rejected = lp
-        .rejected
-        .into_iter()
-        .map(|(raw, e)| Rejected {
-            raw,
-            code: e.code(),
-        })
-        .collect();
-    Ok(PlanResponse { steps, rejected })
+pub fn plan(cx: &ExecutionContext<'_>, req: PlanRequest) -> Result<PlanResponse, OpError> {
+    IndexDelivery::new(req.path, req.mirror_from, req.values).plan(cx)
 }
 
-/// `index.not_index` unless the parsed file is a template index.
-fn check_index(p: &ParsedArtifact, path: &str) -> Result<(), OpError> {
-    if is_index(&p.frontmatter) {
-        Ok(())
-    } else {
-        Err(OpError::new(error::INDEX_NOT_INDEX).with("path", path))
-    }
-}
-
-/// A `Root` on the index's own directory (🔒 R-22): a symlink inside it reaching another vault folder
-/// is contained to the vault but not to here. Returns the root and the virtual `index_dir`.
-fn index_root(r: &crate::location::Resolved) -> Result<(Root, &str), OpError> {
-    let (root, pdir) = (&r.place.root, r.rel.rsplit_once('/').map_or("", |(d, _)| d));
-    let vdir = r.virt.rsplit_once('/').map_or("", |(d, _)| d);
-    let real = contain(root, Path::new(pdir)).map_err(|e| vault_error_at(e, root, vdir))?;
-    let ir = Root::new(&real).map_err(|e| vault_error_at(e, root, vdir))?;
-    Ok((ir, vdir))
-}
-
-/// Read and parse one linked file through the index-dir root; errors map against the vault root so
-/// params stay vault-relative.
-fn read_linked(
-    root: &Root,
-    ir: &Root,
-    index_dir: &str,
-    rel: &str,
-) -> Result<ParsedArtifact, OpError> {
-    let virt = format!("{index_dir}/{rel}");
-    let bytes = read_bounded(ir, Path::new(rel), MAX_ARTIFACT_BYTES)
-        .map_err(|e| vault_error_at(e, root, &virt))?;
-    Ok(parse_from_content(&decode(&bytes), &virt))
+/// What `index.run` needs beyond the plan (D-144): the workspace root, the steps and the values.
+///
+/// Pattern: Value Object.
+///
+/// # Examples
+///
+/// ```
+/// let c = mda_ops::index::RunConfirm { workspace_root: "/w".into(), steps: vec![], values: Default::default() };
+/// assert!(c.steps.is_empty());
+/// ```
+#[derive(Debug)]
+pub struct RunConfirm {
+    pub workspace_root: String,
+    pub steps: Vec<RunStep>,
+    pub values: Values,
 }
 
 /// `index.run`: write every step's linked artifact into the workspace; never aborts after step 1.
@@ -340,67 +322,46 @@ fn read_linked(
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, index};
+/// use mda_ops::{testing::Fixture, index};
 /// let req: index::RunRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Templates/i.md", "workspaceRoot": "/w", "steps": []})).unwrap();
-/// assert_eq!(index::run(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| index::run(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn run(ctx: &Ctx, req: RunRequest) -> Result<BatchResponse, OpError> {
-    let r = locate_generic(ctx, &req.path)?;
-    let root = &r.place.root;
-    if !Path::new(&req.workspace_root).is_absolute() {
-        return Err(
-            OpError::new(error::OP_BAD_REQUEST).with("reason", "workspaceRoot must be absolute")
-        );
-    }
-    if req.steps.len() > MAX_STEPS {
-        return Err(limit_error("steps", MAX_STEPS));
-    }
-    check_values(&req.values)?;
-    let ws = Root::new(Path::new(&req.workspace_root)).map_err(OpError::from)?;
-    let idx = load_at(&r)?.artifact;
-    check_index(&idx, &req.path)?;
-    let (ir, dir) = index_root(&r)?;
-    // ponytail: total work per run ~ 1 000 x (1 MiB read + <= 1 MiB render + write) ~ 3 GiB worst case -- add a run-wide byte budget if a real client needs it
-    let results = req
-        .steps
-        .iter()
-        .map(|s| match step(root, &ws, &ir, dir, s, &req.values) {
-            Ok(w) => StepResult::written(s.rel_path.clone(), w),
-            Err(e) => StepResult::skipped(s.rel_path.clone(), e),
-        })
-        .collect();
-    Ok(BatchResponse::new(results))
+pub fn run(cx: &ExecutionContext<'_>, req: RunRequest) -> Result<BatchResponse, OpError> {
+    let confirm = RunConfirm {
+        workspace_root: req.workspace_root,
+        steps: req.steps,
+        values: req.values,
+    };
+    IndexDelivery::new(req.path, String::new(), Values::new()).apply(cx, confirm)
 }
 
-/// One step; any error skips it, never the run.
-fn step(
-    root: &Root,
-    ws: &Root,
-    ir: &Root,
-    dir: &str,
-    s: &RunStep,
-    values: &Values,
-) -> Result<WriteFileResponse, OpError> {
-    let rel = safe_rel_path(&s.rel_path).map_err(|e| path_error(e, &s.rel_path))?;
-    let p = read_linked(root, ir, dir, &rel).map_err(|e| echo_path(e, &s.rel_path))?;
-    emit_whole_file(
-        ws,
-        &s.dest_dir,
-        &p,
-        None,
-        s.file_name.as_deref(),
-        values,
-        None,
-    )
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+
+/// Pattern: Command (metadata): `index.plan`.
+impl OpMeta for PlanRequest {
+    const NAME: &'static str = "index.plan";
+    const CLASS: OpClass = OpClass::Read;
 }
 
-/// An escape error names the step's `relPath` as the client sent it, not the index-dir-relative form.
-fn echo_path(mut e: OpError, sent: &str) -> OpError {
-    if e.code == error::PATH_OUTSIDE_ROOT {
-        e.params.insert("path".into(), sent.into());
+/// Pattern: Command (execution): `index.plan` runs its handler unchanged.
+impl OpRun for PlanRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(plan(cx, *self))
     }
-    e
+}
+
+/// Pattern: Command (metadata): `index.run`.
+impl OpMeta for RunRequest {
+    const NAME: &'static str = "index.run";
+    const CLASS: OpClass = OpClass::WorkspaceWrite;
+}
+
+/// Pattern: Command (execution): `index.run` runs its handler unchanged.
+impl OpRun for RunRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(run(cx, *self))
+    }
 }
 
 #[cfg(test)]

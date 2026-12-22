@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-choice-default
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-choice-default
 
 ```js
 env=<VK-env>

@@ -3,7 +3,9 @@
 
 use super::super::assemble;
 use super::tests::rich;
-use crate::leetcode::{Block, BlockKind as K, MAX_LAYOUT_BLOCKS, layout, parse, write_guard};
+use crate::leetcode::{
+    Block, BlockKind as K, LeetCodeRoundTripGuard, MAX_LAYOUT_BLOCKS, layout, parse,
+};
 
 fn conformance_sources() -> Vec<(String, String)> {
     fn walk(d: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
@@ -37,7 +39,11 @@ fn round_trip_identity_over_every_conformance_input() {
             Ok(src.as_str()),
             "{name}"
         );
-        assert_eq!(write_guard(&x, &src), Ok(()), "{name}");
+        assert_eq!(
+            LeetCodeRoundTripGuard.check_write(&x, &src),
+            Ok(()),
+            "{name}"
+        );
     }
 }
 
@@ -67,7 +73,7 @@ fn canonical_round_trip_without_layout() {
             .unwrap_or("")
             .trim_end_matches(".md")
             .to_owned();
-        match assemble(&x, None).map(|out| write_guard(&x, &out)) {
+        match assemble(&x, None).map(|out| LeetCodeRoundTripGuard.check_write(&x, &out)) {
             Ok(Ok(())) => {}
             Ok(Err(e)) => refused.push(format!("{stem}: guard {e:?}")),
             Err(e) => refused.push(format!("{stem}: emit {e:?}")),
@@ -104,8 +110,8 @@ fn hostile_layouts_never_panic_and_stay_bounded() {
         "",
         "\n",
         "```",
-        "### \n",
-        "# Attempts\n",
+        "#### \n",
+        "## Attempts\n",
         "key",
         "\u{0}",
         "---\n",

@@ -1,0 +1,3 @@
+vault = "vault_blocks"
+params = { path = "Snippets/trio.md", expectedHash = "h", heading = "D", code = "d", x = 1 }
+expect_error = "op.bad_request"

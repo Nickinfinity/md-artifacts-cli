@@ -1,0 +1,5 @@
+vault = "vault"
+params = { type = "Template", dir = "Templates/a b", paths = ["a.ts"] }
+expect_error = "naming.illegal_char"
+expect_error_params = { segment = "a b" }
+expect_files = { "Templates/a b" = false, "Templates/a b/a.md" = false, "Templates/a b/MDA_Index.md" = false }

@@ -1,7 +1,7 @@
 ---
-artifactType: Variables
-title: One
+MDArtifact_Type: Variables
 ---
+# one-set
 
 ## Only
 

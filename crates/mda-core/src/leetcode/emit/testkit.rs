@@ -4,17 +4,18 @@
 
 use serde_json::Value;
 
-use crate::leetcode::{LeetCodeDifficulty, LeetcodeType, SkeletonInput, parse, skeleton};
+use crate::leetcode::{LeetCodeDifficulty, LeetcodeType, SkeletonBuilder, SkeletonInput, parse};
 
 /// The skeleton of a `ty` exercise with `extra` appended after it (sections, fences), parsed.
 pub(crate) fn parsed_with(ty: LeetcodeType, extra: &str) -> Value {
-    let head = skeleton(&SkeletonInput {
+    let head = SkeletonBuilder::new(SkeletonInput {
         title: "T".into(),
         leetcode_type: ty,
         difficulty: LeetCodeDifficulty::Easy,
         algorithm: None,
         tags: vec![],
-    });
+    })
+    .build();
     serde_json::to_value(parse(&format!("{head}{extra}"))).unwrap_or(Value::Null)
 }
 

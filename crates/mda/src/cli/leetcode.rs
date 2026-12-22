@@ -47,9 +47,6 @@ pub enum LeetcodeCmd {
     New {
         /// Vault-relative path, `LeetCode/<rel>.md`.
         path: String,
-        /// The exercise title.
-        #[arg(long)]
-        title: String,
         /// `function`, `package` or `stack`.
         #[arg(long = "type")]
         leetcode_type: String,
@@ -62,13 +59,18 @@ pub enum LeetcodeCmd {
         /// A tag (repeatable).
         #[arg(long = "tag")]
         tags: Vec<String>,
+        /// The `## Rules` section text.
+        #[arg(long)]
+        rules: Option<String>,
     },
     /// Write an exercise from a `leetcode read --json [--layout]` response file; creates, or replaces
     /// when `--hash` is given.
     Write {
         /// Vault-relative path, `LeetCode/<rel>.md`.
         path: String,
-        /// The `{exercise, layout?}` JSON file (its `hash` is ignored), `-` = stdin.
+        /// The `{exercise, layout?}` JSON file (its `hash` is ignored), `-` = stdin: `exercise` as in
+        /// LeetCode spec §10; `layout` (§10.5, from `leetcode read --layout`) keeps author text such as
+        /// HTML comments that the exercise has no field for.
         #[arg(long)]
         file: String,
         /// Replace: the content hash last read.
@@ -126,15 +128,14 @@ pub(super) fn leetcode_request(cmd: LeetcodeCmd) -> (String, Result<Value, OpErr
         }
         LeetcodeCmd::New {
             path,
-            title,
             leetcode_type,
             difficulty,
             algorithm,
             tags,
+            rules,
         } => {
             let mut p = Map::new();
             p.insert("path".into(), json!(path));
-            p.insert("title".into(), json!(title));
             p.insert("leetcodeType".into(), json!(leetcode_type));
             p.insert("difficulty".into(), json!(difficulty));
             if let Some(a) = algorithm {
@@ -142,6 +143,9 @@ pub(super) fn leetcode_request(cmd: LeetcodeCmd) -> (String, Result<Value, OpErr
             }
             if !tags.is_empty() {
                 p.insert("tags".into(), json!(tags));
+            }
+            if let Some(r) = rules {
+                p.insert("rules".into(), json!(r));
             }
             ("leetcode.create".to_owned(), Ok(Value::Object(p)))
         }

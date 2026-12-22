@@ -1,16 +1,15 @@
 //! W7d (spec §9): the defaults fence is ```` ```yaml VKs ```` only. A pre-W7d ```` ```vks ```` fence or an
-//! untagged ```` ```yaml ```` fence holding `VK-` keys is not read as defaults, and `vault.validate`
-//! says so; a real YAML code snippet is neither read as defaults nor warned about.
+//! untagged ```` ```yaml ```` fence holding `VK-` keys is not read as defaults; a real YAML code
+//! snippet is not read as defaults either.
 #![allow(clippy::unwrap_used)] // reason: setup helpers outside #[test] fns
 
 use std::fs;
 use std::path::PathBuf;
 
 use mda_ops::artifact::{ReadRequest, read};
-use mda_ops::validate::{ValidateRequest, validate};
-use mda_ops::{Ctx, Root};
+use mda_ops::{Root, testing::Fixture};
 
-fn vault(files: &[(&str, &str)]) -> (PathBuf, Ctx) {
+fn vault(files: &[(&str, &str)]) -> (PathBuf, Fixture) {
     let d = std::env::temp_dir().join(format!("mda-defaults-fence-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(d.join(".obsidian")).unwrap();
@@ -20,20 +19,19 @@ fn vault(files: &[(&str, &str)]) -> (PathBuf, Ctx) {
         fs::write(p, text).unwrap();
     }
     let d = d.canonicalize().unwrap();
-    let ctx = Ctx::new(Some(Root::new(&d).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&d).unwrap()));
     (d, ctx)
 }
 
 const OLD: &str =
-    "---\nartifactType: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```vks\nVK-a: x\n```\n";
+    "---\nMDArtifact_Type: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```vks\nVK-a: x\n```\n";
 const UNTAGGED: &str =
-    "---\nartifactType: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml\nVK-a: x\n```\n";
-const TAGGED: &str = "---\nartifactType: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml VKs\nVK-a: x\n```\n";
-const COMPOSE: &str =
-    "---\nartifactType: Snippet\n---\n\n```yaml\nservices:\n  app:\n    image: <VK-image>\n```\n";
+    "---\nMDArtifact_Type: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml\nVK-a: x\n```\n";
+const TAGGED: &str = "---\nMDArtifact_Type: Snippet\n---\n\n```js\nf(<VK-a>)\n```\n\nvars:\n```yaml VKs\nVK-a: x\n```\n";
+const COMPOSE: &str = "---\nMDArtifact_Type: Snippet\n---\n\n```yaml\nservices:\n  app:\n    image: <VK-image>\n```\n";
 
 #[test]
-fn only_yaml_vks_supplies_defaults_and_validate_names_the_rest() {
+fn only_yaml_vks_supplies_defaults() {
     let (d, ctx) = vault(&[
         ("Snippets/old.md", OLD),
         ("Snippets/untagged.md", UNTAGGED),
@@ -41,7 +39,9 @@ fn only_yaml_vks_supplies_defaults_and_validate_names_the_rest() {
         ("Snippets/compose.md", COMPOSE),
     ]);
     let vars = |p: &str| {
-        let r = read(&ctx, ReadRequest { path: p.into() }).unwrap();
+        let r = ctx
+            .with(|cx| read(cx, ReadRequest { path: p.into() }))
+            .unwrap();
         serde_json::to_value(&r.artifact.vars).unwrap()
     };
     let x = serde_json::json!([{"name": "VK-a", "defaultValue": "x"}]);
@@ -50,26 +50,17 @@ fn only_yaml_vks_supplies_defaults_and_validate_names_the_rest() {
     assert_eq!(vars("Snippets/tagged.md"), x);
     assert_eq!(vars("Snippets/old.md"), empty);
     assert_eq!(vars("Snippets/untagged.md"), empty);
-    let compose = read(
-        &ctx,
-        ReadRequest {
-            path: "Snippets/compose.md".into(),
-        },
-    )
-    .unwrap();
+    let compose = ctx
+        .with(|cx| {
+            read(
+                cx,
+                ReadRequest {
+                    path: "Snippets/compose.md".into(),
+                },
+            )
+        })
+        .unwrap();
     assert!(compose.artifact.code.starts_with("services:"));
 
-    let r = validate(&ctx, ValidateRequest {}).unwrap();
-    let mut got: Vec<_> = r
-        .issues
-        .iter()
-        .filter(|i| i.code == "vars.untagged_defaults")
-        .map(|i| (i.path.as_str(), i.params["info"].as_str()))
-        .collect();
-    got.sort_unstable();
-    assert_eq!(
-        got,
-        [("Snippets/old.md", "vks"), ("Snippets/untagged.md", "yaml")]
-    );
     let _ = fs::remove_dir_all(d);
 }

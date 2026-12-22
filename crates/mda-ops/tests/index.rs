@@ -6,17 +6,17 @@ use std::fs;
 use std::path::PathBuf;
 
 use mda_ops::index::{BatchResponse, PlanResponse, StepResult, plan, run};
-use mda_ops::{Ctx, OpError, Root};
+use mda_ops::{OpError, Root, testing::Fixture};
 use serde_json::json;
 
-const AGENT: &str =
-    "---\nartifactType: AIAgentsConfig\ntitle: Reviewer\ntarget: CLAUDE.md\n---\n\nhi\n";
-const TPL: &str = "---\nartifactType: Template\ntitle: A\nextension: ts\n---\n\n```ts\nx\n```\n";
+const AGENT: &str = "---\nMDArtifact_Type: AIAgentsInstructions\nAIAgentsIns_Target: CLAUDE.md\n---\n# Reviewer\n\nhi\n";
+const TPL: &str =
+    "---\nMDArtifact_Type: Template\nTemplate_Extension: ts\n---\n# A\n\n```ts\nx\n```\n";
 
 struct Env {
     vault: PathBuf,
     ws: PathBuf,
-    ctx: Ctx,
+    ctx: Fixture,
 }
 
 fn tmp(name: &str, kind: &str) -> PathBuf {
@@ -26,21 +26,23 @@ fn tmp(name: &str, kind: &str) -> PathBuf {
     d.canonicalize().unwrap()
 }
 
-fn env(name: &str, index_body: &str) -> Env {
-    env_paths(name, index_body, "")
+/// Each line of `body` as a member line of the index callout.
+fn callout(body: &str) -> String {
+    body.lines().map(|l| format!("> - {l}\n")).collect()
 }
 
-fn env_paths(name: &str, index_body: &str, paths_line: &str) -> Env {
+fn env(name: &str, index_body: &str) -> Env {
     let vault = tmp(name, "vault");
     fs::create_dir_all(vault.join("Templates")).unwrap();
-    fs::create_dir_all(vault.join("AIAgentsConf")).unwrap();
-    fs::write(vault.join("AIAgentsConf/reviewer.md"), AGENT).unwrap();
+    fs::create_dir_all(vault.join("AIAgentsInstructions")).unwrap();
+    fs::write(vault.join("AIAgentsInstructions/reviewer.md"), AGENT).unwrap();
     fs::write(vault.join("Templates/a.md"), TPL).unwrap();
     let idx = format!(
-        "---\nartifactType: Template\ntitle: I\nindex: true\n{paths_line}---\n\n{index_body}"
+        "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# I\n\n> [!example] Index:\n{}",
+        callout(index_body)
     );
     fs::write(vault.join("Templates/index.md"), idx).unwrap();
-    let ctx = Ctx::new(Some(Root::new(&vault).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&vault).unwrap()));
     Env {
         vault,
         ws: tmp(name, "ws"),
@@ -50,14 +52,17 @@ fn env_paths(name: &str, index_body: &str, paths_line: &str) -> Env {
 
 impl Env {
     fn plan(&self) -> Result<PlanResponse, OpError> {
-        plan(
-            &self.ctx,
-            serde_json::from_value(json!({"path": "Templates/index.md"})).unwrap(),
-        )
+        self.ctx.with(|cx| {
+            plan(
+                cx,
+                serde_json::from_value(json!({"path": "Templates/index.md"})).unwrap(),
+            )
+        })
     }
     fn run(&self, steps: serde_json::Value) -> Result<BatchResponse, OpError> {
         let v = json!({"path": "Templates/index.md", "workspaceRoot": self.ws.display().to_string(), "steps": steps});
-        run(&self.ctx, serde_json::from_value(v).unwrap())
+        self.ctx
+            .with(|cx| run(cx, serde_json::from_value(v).unwrap()))
     }
     fn assert_no_abs(&self, params: &impl std::fmt::Debug) {
         let text = format!("{params:?}");
@@ -72,8 +77,11 @@ impl Env {
 
 #[cfg(unix)]
 fn escape_link(e: &Env) {
-    std::os::unix::fs::symlink(e.vault.join("AIAgentsConf"), e.vault.join("Templates/out"))
-        .unwrap();
+    std::os::unix::fs::symlink(
+        e.vault.join("AIAgentsInstructions"),
+        e.vault.join("Templates/out"),
+    )
+    .unwrap();
 }
 
 #[cfg(unix)]
@@ -89,6 +97,7 @@ fn run_symlink_out_of_index_dir_is_skipped_and_sink_empty() {
             rel_path,
             code,
             params,
+            ..
         } => {
             assert_eq!(
                 (rel_path.as_str(), *code),
@@ -162,33 +171,4 @@ fn duplicate_links_plan_identically() {
             .iter()
             .all(|s| s.skip == p.steps[0].skip && s.rel_path == "a.md")
     );
-}
-
-fn paths_line(n: usize) -> String {
-    let v: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
-    format!("paths: [{}]\n", v.join(", "))
-}
-
-#[test]
-fn too_many_paths_is_limit_before_any_linked_read() {
-    // [[a]] would plan a step; [[../x]] a rejection: neither may be produced.
-    let e = env_paths("paths65", "[[a]]", &paths_line(65));
-    let err = e.plan().unwrap_err();
-    assert_eq!(
-        (
-            err.code,
-            err.params["limit"].as_str(),
-            err.params["max"].as_str()
-        ),
-        ("index.limit", "paths", "64")
-    );
-}
-
-#[test]
-fn max_paths_times_max_links_stays_bounded() {
-    let e = env_paths("paths64", &"[[a]]\n".repeat(1000), &paths_line(64));
-    let p = e.plan().unwrap();
-    assert_eq!(p.steps.len(), 1000);
-    let total: usize = p.steps.iter().map(|s| s.candidates.len()).sum();
-    assert!(total <= 1000 * 65, "{total}");
 }

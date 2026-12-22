@@ -1,4 +1,0 @@
----
-type: variables
----
-body

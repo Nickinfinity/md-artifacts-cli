@@ -11,6 +11,8 @@ use crate::vks::VksValue;
 
 /// Frontmatter keys the parser recognises; every other key is ignored.
 ///
+/// Pattern: DTO (frontmatter fields).
+///
 /// # Examples
 ///
 /// ```
@@ -36,6 +38,9 @@ pub struct Frontmatter {
     pub target: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub extension: Option<String>,
+    /// `Template_FileName`: the output file name (W6; used for naming in W10).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output_file_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -44,8 +49,9 @@ pub struct Frontmatter {
     pub version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index: Option<bool>,
+    /// `MDArtifact_SugDir`: suggested destination folders.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub paths: Option<Vec<String>>,
+    pub sug_dir: Option<Vec<String>>,
 }
 
 impl Frontmatter {
@@ -60,11 +66,12 @@ impl Frontmatter {
             env: None,
             target: None,
             extension: None,
+            output_file_name: None,
             provider: None,
             model: None,
             version: None,
             index: None,
-            paths: None,
+            sug_dir: None,
         }
     }
 }
@@ -72,6 +79,8 @@ impl Frontmatter {
 /// One variable and its default. Serialized as `{name, defaultValue}` plus `value` only when the
 /// value is structured (clients read `value ?? defaultValue`); `defaultValue` is derived, so the
 /// two can never disagree (D-3).
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///
@@ -115,6 +124,8 @@ impl serde::Serialize for ParsedVar {
 
 /// One `## heading` block of a multi-block artifact (or one sub-set of a Variables file).
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -139,10 +150,12 @@ pub struct ParsedBlock {
 /// A parsed artifact file. `file_path` is vault-relative POSIX; `relative_path` is relative to the
 /// type directory.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
-/// let a = mda_core::parse::parse_from_content("", "Snippets/a.md");
+/// let a = mda_core::document::DocumentParser::new().parse("", "Snippets/a.md");
 /// assert!(serde_json::to_value(&a).unwrap().get("filePath").is_some());
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -165,6 +178,8 @@ pub struct ParsedArtifact {
 /// The serializer's input and the `artifact.create`/`artifact.update` request body (W-10). Shape
 /// errors are serde errors; the semantic vks checks run in [`crate::vks::check_vars`].
 ///
+/// Pattern: DTO (the domain model).
+///
 /// # Examples
 ///
 /// ```
@@ -174,7 +189,7 @@ pub struct ParsedArtifact {
 /// assert!(serde_json::from_str::<ArtifactModel>(r#"{"artifactType":"Snippet","x":1}"#).is_err());
 /// assert!(!m.index);
 /// ```
-// Serialize (the `artifact.prefill` response): every field written except `index`, `paths` and
+// Serialize (the `artifact.prefill` response): every field written except `index` and
 // `layout`, which are written only when set (so prefill responses never carry them), and `create(prefill(x))` round-trips. `ParsedVar` keeps its read-shape Serialize; prefill always emits
 // `vars: []`, so the asymmetry never reaches a client.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -189,6 +204,9 @@ pub struct ArtifactModel {
     pub tags: Vec<String>,
     #[serde(default)]
     pub extension: String,
+    /// `Template_FileName` (W6).
+    #[serde(default)]
+    pub output_file_name: String,
     #[serde(default)]
     pub provider: String,
     #[serde(default)]
@@ -202,9 +220,9 @@ pub struct ArtifactModel {
     /// `index: true` (spec §8.7): an ordinary property, emitted last and only when true.
     #[serde(default, skip_serializing_if = "is_false")]
     pub index: bool,
-    /// An index's extra destination folders (spec §8.1), emitted after `index` (W7c).
+    /// `MDArtifact_SugDir`: suggested destination folders, written back unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub paths: Vec<String>,
+    pub sug_dir: Vec<String>,
     #[serde(default)]
     pub blocks: Vec<ModelBlock>,
     /// How the payload is written: fenced (default), bare body or flags (W7c, spec §7.6).
@@ -217,6 +235,8 @@ fn is_false(b: &bool) -> bool {
 }
 
 /// One block of an [`ArtifactModel`]: a `##` section, a Variables sub-set, or the single body.
+///
+/// Pattern: DTO (a model block).
 ///
 /// # Examples
 ///

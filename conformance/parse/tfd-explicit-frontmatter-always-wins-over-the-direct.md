@@ -1,5 +1,5 @@
 ---
-artifactType: Snippet
+MDArtifact_Type: Snippet
 ---
 
 ## Change url (remote)

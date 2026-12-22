@@ -46,7 +46,7 @@ fn show_prints_title_and_code() {
     );
     assert_eq!(out.status.code(), Some(0));
     let text = String::from_utf8(out.stdout).unwrap();
-    assert!(text.contains("Hello"), "{text}");
+    assert!(text.contains("hello"), "{text}");
     assert!(text.contains("echo <VK-greeting>"), "{text}");
 }
 
@@ -56,7 +56,7 @@ fn ls_lists_dirs_and_titles() {
     assert_eq!(out.status.code(), Some(0));
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(text.lines().any(|l| l == "sub/"), "{text}");
-    assert!(text.lines().any(|l| l == "hello  Hello"), "{text}");
+    assert!(text.lines().any(|l| l == "hello  hello"), "{text}");
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn vault_text_never_reaches_stdout_with_escape() {
     };
     std::fs::write(
         d.join(name),
-        "---\ntitle: t\x1b[31m\n---\n\n```bash\nx\x1b[1m\n```\n",
+        "---\nMDArtifact_Type: Snippet\n---\n# t\x1b[31m\n\n```bash\nx\x1b[1m\n```\n",
     )
     .unwrap();
     let v = d.to_str().unwrap();
@@ -95,7 +95,7 @@ fn temp_vault(name: &str) -> std::path::PathBuf {
     d
 }
 
-const MODEL: &str = r#"{"artifactType":"Template","title":"N","blocks":[{"language":"ts","code":"export const x = 1;"}]}"#;
+const MODEL: &str = r#"{"artifactType":"Template","title":"n","blocks":[{"language":"ts","code":"export const x = 1;"}]}"#;
 
 #[test]
 fn new_prints_wrote_path_and_hash() {

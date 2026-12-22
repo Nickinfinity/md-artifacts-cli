@@ -1,0 +1,7 @@
+# 🔒 F8.5 (B.2 item 4): `Hello.md` beside `hello.md` is a collision on every OS (a success on Linux
+# before); refused naming the file in the way, nothing written.
+vault = "vault"
+params = { path = "Snippets/Hello.md", model = { artifactType = "Snippet", title = "Hello", blocks = [{ code = "a" }] } }
+expect_error = "file.exists"
+expect_error_params = { path = "Snippets/hello.md", actual = "1c53d97d3cc4414fa544b128426d13a97ff73b768ff49093815f3b84a2d1a9d3" }
+expect_files = { "Snippets/hello.md" = "---\nMDArtifact_Type: Snippet\ntags: [fixture]\n---\n# hello\nFixture snippet\n\n```bash\necho <VK-greeting> <VK-name>\n```\n\nvars:\n```yaml VKs\nVK-greeting: marker-7f3a\n```\n" }

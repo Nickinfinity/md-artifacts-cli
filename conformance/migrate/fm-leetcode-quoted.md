@@ -1,4 +1,0 @@
----
-artifactType: "leetcode"
----
-x

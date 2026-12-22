@@ -1,10 +1,9 @@
 ---
-artifactType: LeetCode
-leetcodeType: package
-title: LRU Cache
-difficulty: medium
-status: attempted
+MDArtifact_Type: LeetCode
+LeetCode_Type: package
+LeetCode_Difficulty: medium
+LeetCode_Status: attempted
 tags: [leetcode, design]
 ---
-
+# pkg
 Implement an LRU cache as one package.

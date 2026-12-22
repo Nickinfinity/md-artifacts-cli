@@ -1,0 +1,6 @@
+# 🔒 D-91 a Variables edit whose outgoing H1 is not the stem is refused (clients repair first); the file is untouched.
+vault = "vault_titles"
+params = { path = "Variables/Mismatch.md", expectedHash = "6d269ac6e2d68c618fad7a6a935728f0297d2bd9bc9ecb1e1a7e63e547d97a73", name = "VK-b", value = "y" }
+expect_error = "artifact.title_mismatch"
+expect_error_params = { h1 = "other", stem = "Mismatch" }
+expect_files = { "Variables/Mismatch.md" = "---\nMDArtifact_Type: Variables\n---\n# other\n\n```yaml VKs\nVK-a: x\n```\n" }

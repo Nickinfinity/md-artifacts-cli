@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: ../evil
-language: txt
+MDArtifact_Type: Template
 ---
+# ../evil
 
 ```txt
 x

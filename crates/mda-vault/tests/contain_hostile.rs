@@ -5,7 +5,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mda_vault::{Root, VaultError, contain, read_bounded};
+mod fs_helpers;
+use fs_helpers::{contain, read_bounded};
+use mda_vault::{Root, VaultError};
 
 /// Fresh temp dir, removed on drop (std only, no `tempfile`).
 struct Tmp(PathBuf);
@@ -338,7 +340,11 @@ fn source_guard_detects_and_passes() {
         vec!["to_str("]
     );
     assert!(offenders("// x.to_str(\n/* as_bytes( */ let a = 1;").is_empty());
-    for f in ["src/contain.rs", "src/read.rs"] {
+    for f in [
+        "src/contain.rs",
+        "src/adapters/containment.rs",
+        "src/adapters/limits.rs",
+    ] {
         let p = Path::new(env!("CARGO_MANIFEST_DIR")).join(f);
         let src = fs::read_to_string(&p).unwrap();
         assert!(offenders(&src).is_empty(), "{f}");

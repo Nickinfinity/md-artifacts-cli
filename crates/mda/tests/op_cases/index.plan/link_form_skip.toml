@@ -1,0 +1,5 @@
+# F10.4 members are the first `> [!example] Index:` callout's links only (prose links and the second
+# callout are not steps); a checkbox line counts; heading, block, embed and Markdown links skip `index.link_form`.
+vault = "vault_delivery"
+params = { path = "Templates/idx_forms.md" }
+expect = { steps = [{ raw = "plain", relPath = "plain.md", relDir = "", candidates = [""] }, { raw = "sugdot", relPath = "sugdot.md", relDir = "", candidates = ["", "x"] }, { raw = "plain", relPath = "plain.md", relDir = "", candidates = [""], skip = { code = "index.link_form", params = { form = "heading" } } }, { raw = "plain", relPath = "plain.md", relDir = "", candidates = [""], skip = { code = "index.link_form", params = { form = "block" } } }, { raw = "plain", relPath = "plain.md", relDir = "", candidates = [""], skip = { code = "index.link_form", params = { form = "embed" } } }, { raw = "plain.md", relPath = "plain.md", relDir = "", candidates = [""], skip = { code = "index.link_form", params = { form = "markdown" } } }], rejected = [] }

@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-empty-block
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-empty-block
 
 ```js
 a

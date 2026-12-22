@@ -1,5 +1,5 @@
 ---
-artifactType: AIAgentsConfig
+MDArtifact_Type: AIAgentsInstructions
 ---
 Be terse with <VK-repo_name>.
 

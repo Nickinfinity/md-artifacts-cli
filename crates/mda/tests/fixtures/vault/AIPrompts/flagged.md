@@ -1,12 +1,12 @@
 ---
-artifactType: AIPrompt
-title: Flagged
+MDArtifact_Type: AIPrompt
 ---
+# flagged
 
 Scratch notes.
 
-%%oa:start%%
+%%MD:start%%
 # Prompt
 
 Review <VK-repo>.
-%%oa:end%%
+%%MD:end%%

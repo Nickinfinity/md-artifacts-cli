@@ -1,0 +1,5 @@
+# F8.4 a mismatching H1 becomes the stem; the description is kept, the rest is byte for byte.
+vault = "vault_titles"
+params = { path = "Snippets/Shout.md", expectedHash = "5db7041c8f3decdb2212f742b39e43a3668819c9a3276df275a16bcb0c5f9173" }
+expect = { path = "Snippets/Shout.md", hash = "d33b06fdc0205b262548d9ebff57ba24dddd5fce2b4dac347db25960091e9dfe" }
+expect_files = { "Snippets/Shout.md" = "---\nMDArtifact_Type: Snippet\n---\n# Shout\nWrong case title\n\n```sh\necho hi\n```\n" }

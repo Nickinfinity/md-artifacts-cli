@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-crossing
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-crossing
 
 ```js
 <VK-each:users>[<VK-each:env>B<VK-end:users>C<VK-end:env>]

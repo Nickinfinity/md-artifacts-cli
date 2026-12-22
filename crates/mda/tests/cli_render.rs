@@ -107,9 +107,9 @@ fn write_file_resolves_relative_workspace() {
     assert!(
         String::from_utf8(out.stdout)
             .unwrap()
-            .starts_with("wrote out/Button.tsx  ")
+            .starts_with("wrote out/component.tsx  ")
     );
-    assert!(d.join("ws/out/Button.tsx").is_file());
+    assert!(d.join("ws/out/component.tsx").is_file());
     std::fs::remove_dir_all(d).unwrap();
 }
 
@@ -140,7 +140,7 @@ fn prefill_file_builds_target_model() {
             "--source",
             "file",
             "--type",
-            "AIAgentsConfig",
+            "AIAgentsInstructions",
             "--text-file",
             f.to_str().unwrap(),
             "--file-name",

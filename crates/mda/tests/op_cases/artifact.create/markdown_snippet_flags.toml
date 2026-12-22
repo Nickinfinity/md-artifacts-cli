@@ -1,0 +1,5 @@
+# D-118: a Snippet whose language is Markdown is written as flags, never a markdown fence.
+vault = "vault"
+params = { path = "Snippets/md.md", model = { artifactType = "Snippet", title = "md", blocks = [{ language = "markdown", code = "# hi" }] } }
+expect = { path = "Snippets/md.md", hash = "7959a4955307c8178c852af19c56366bca6e71c6ca2d8f988c918bb35d98db6b" }
+expect_files = { "Snippets/md.md" = "---\nMDArtifact_Type: Snippet\n---\n# md\n\n%%MD:start%%\n# hi\n%%MD:end%%\n" }

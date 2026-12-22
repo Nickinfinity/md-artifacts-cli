@@ -1,0 +1,6 @@
+# 65 SugDir entries: the member's step is skipped with index.limit{limit: sug_dir, max: 64}.
+vault = "vault_delivery"
+params = { path = "Templates/idx_limit.md" }
+expect = { steps = [
+  { raw = "many", relPath = "many.md", relDir = "", candidates = [], skip = { code = "index.limit", params = { limit = "sug_dir", max = "64" } } },
+], rejected = [] }

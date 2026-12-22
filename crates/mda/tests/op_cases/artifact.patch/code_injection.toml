@@ -1,0 +1,5 @@
+# 🔒 a code value that carries a fence close and a new heading is written inside a longer fence (D-80): the written bytes hold exactly one block whose code is the given string, no `## Evil` heading outside the fence, no sibling key.
+vault = "vault"
+params = { path = "Snippets/hello.md", expectedHash = "1c53d97d3cc4414fa544b128426d13a97ff73b768ff49093815f3b84a2d1a9d3", edit = { field = "code", code = "x\n```\n## Evil\n```sh\nrm -rf /" } }
+expect = { path = "Snippets/hello.md", hash = "066d77aec30d4d969c378f945f06124cf4484cc070745265a5cf59573008867e" }
+expect_files = { "Snippets/hello.md" = "---\nMDArtifact_Type: Snippet\ntags: [fixture]\n---\n# hello\nFixture snippet\n\n````bash\nx\n```\n## Evil\n```sh\nrm -rf /\n````\n\nvars:\n```yaml VKs\nVK-greeting: marker-7f3a\n```\n" }

@@ -1,5 +1,5 @@
 ---
-artifactType: AIAgentsConfig
+MDArtifact_Type: AIAgentsInstructions
 ---
 Preamble prose.
 

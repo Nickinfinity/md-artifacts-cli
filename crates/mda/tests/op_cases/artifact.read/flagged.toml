@@ -5,9 +5,9 @@ params = { path = "AIPrompts/flagged.md" }
 filePath = "AIPrompts/flagged.md"
 fileName = "flagged"
 relativePath = "flagged.md"
-frontmatter = { "artifactType" = "AIPrompt", "title" = "Flagged", "language" = "markdown" }
+frontmatter = { "artifactType" = "AIPrompt", "title" = "flagged", "language" = "markdown" }
 code = "# Prompt\n\nReview <VK-repo>."
 vars = [{ "name" = "VK-repo", "defaultValue" = "" }]
 blocks = []
 layout = { "payload" = "flags", "regions" = [{ "name" = "", "notes" = "Scratch notes." }] }
-hash = "d0b0c50ea34243b69921d8cc06916326dddfc9b74e15ab30f252248b1cde4324"
+hash = "6141efe36be80efb58d225ee8c1247d215366cb9f4374bde2fff4da4a35b5f44"

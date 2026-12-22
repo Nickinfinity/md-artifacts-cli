@@ -68,6 +68,8 @@ impl Asm<'_> {
         for (j, b) in blocks.iter().enumerate() {
             for f in &b.fields {
                 self.desc_seen |= matches!(f, LayoutField::Description);
+                self.title_seen |= matches!(f, LayoutField::Title);
+                self.rules_seen |= matches!(f, LayoutField::Rules);
                 self.last.insert(Diff::key(*f).0, j);
             }
             if matches!(b.kind, K::FmOpen | K::FmKey | K::FmClose) {
@@ -78,6 +80,8 @@ impl Asm<'_> {
             }
             match b.kind {
                 K::ConfigKey => self.config_key(j, b)?,
+                // the H1 and the `## Rules` run carry fields; every other heading is structure
+                K::Heading if !b.fields.is_empty() => self.item(j, b)?,
                 K::Heading | K::ConfigOpen | K::ConfigComment | K::ConfigClose => {}
                 _ => self.item(j, b)?,
             }
@@ -110,7 +114,9 @@ impl Asm<'_> {
         };
         let (key, idx) = Diff::key(f);
         match (key.as_str(), idx) {
+            ("title", _) => self.title_block(j),
             ("description", _) => self.description_block(j, b),
+            ("rules", _) => self.rules_block(j, b),
             ("tests" | "finalTests", _) => self.cases(j, b, &key),
             ("attempts", _) => Ok(()), // the whole section: `attempts()`
             (k, Some(i)) => self.listed(j, k, i),
@@ -142,7 +148,7 @@ impl Asm<'_> {
     fn unlabel(&mut self, j: usize) {
         for k in (j.saturating_sub(2)..j).rev() {
             let Some(b) = self.blocks.get(k) else { return };
-            if b.kind == K::Heading && b.raw.starts_with("### ") {
+            if b.kind == K::Heading && b.raw.starts_with("#### ") {
                 self.set(k, Act::Drop);
                 return;
             }
@@ -218,32 +224,90 @@ impl Asm<'_> {
         Ok(out)
     }
 
-    /// The first block carrying `description` gets the new text; later prose of it goes, blank
-    /// runs stay.
+    /// The H1 block: the new title, canonical.
+    fn title_block(&mut self, j: usize) -> Res {
+        self.check()?;
+        let t = super::super::title(self.x).map_err(|r| r.at("title"))?;
+        self.set(j, Act::Replace(t, false));
+        Ok(())
+    }
+
+    /// The first block carrying `description` gets the new text (the statement sits right under
+    /// the H1); later prose of it goes, blank runs stay.
     fn description_block(&mut self, j: usize, b: &Block) -> Res {
         self.check()?;
         if self.done.insert(("description".to_owned(), 0)) {
             let t = super::super::description(self.x).map_err(|r| r.at("description"))?;
-            self.set(j, Act::Replace(format!("\n{t}\n"), false));
+            self.set(j, Act::Replace(format!("{t}\n"), false));
         } else if !(b.kind == K::Prose && js_trim(&b.raw).is_empty()) {
             self.set(j, Act::Drop);
         }
         Ok(())
     }
 
-    /// No block carried the description: it goes right after the frontmatter.
+    /// The `## Rules` run (heading first, then its prose, fences and `###` children): the first
+    /// block gets the new section, the rest go (blank runs stay); `None` removes the section.
+    fn rules_block(&mut self, j: usize, b: &Block) -> Res {
+        self.check()?;
+        let text = super::super::rules(self.x).map_err(|r| r.at("rules"))?;
+        match (text, self.done.insert(("rules".to_owned(), 0))) {
+            (Some(t), true) => self.set(j, Act::Replace(format!("{t}\n"), false)),
+            _ if b.kind == K::Prose && js_trim(&b.raw).is_empty() => {}
+            _ => self.set(j, Act::Drop),
+        }
+        Ok(())
+    }
+
+    /// The first section heading (any `##`): where new top matter (config fences, `## Rules`) goes.
+    pub(super) fn first_section(&self) -> Option<usize> {
+        self.blocks
+            .iter()
+            .position(|b| b.kind == K::Heading && !b.fields.contains(&LayoutField::Title))
+    }
+
+    /// No block carried the H1: it goes right after the frontmatter. The title is mandatory:
+    /// an exercise without one is refused.
+    pub(super) fn title(&mut self) -> Res {
+        // an untitled file stays untitled unless the title is set (a fresh file always has one)
+        if self.title_seen || !(self.fresh || self.diff.key_changed("title")) {
+            return Ok(());
+        }
+        let t = super::super::title(self.x).map_err(|r| r.at("title"))?;
+        self.put(self.after_frontmatter(), &t);
+        Ok(())
+    }
+
+    fn after_frontmatter(&self) -> usize {
+        self.blocks
+            .iter()
+            .rposition(|b| matches!(b.kind, K::FmOpen | K::FmKey | K::FmClose))
+            .map_or(0, |i| i + 1)
+    }
+
+    /// No block carried the statement: it goes right after the H1.
     pub(super) fn description(&mut self) -> Res {
         if self.desc_seen || self.x.description.is_empty() || !self.diff.key_changed("description")
         {
             return Ok(());
         }
         let t = super::super::description(self.x).map_err(|r| r.at("description"))?;
-        let at = self
-            .blocks
-            .iter()
-            .rposition(|b| matches!(b.kind, K::FmOpen | K::FmKey | K::FmClose))
-            .map_or(0, |i| i + 1);
-        self.put(at, &format!("\n{t}\n"));
+        self.put(
+            self.after_frontmatter() + usize::from(self.title_seen),
+            &format!("{t}\n"),
+        );
+        Ok(())
+    }
+
+    /// No block carried `## Rules`: a new one goes before the first section, after the config fences.
+    pub(super) fn rules(&mut self) -> Res {
+        if self.rules_seen || !self.diff.key_changed("rules") {
+            return Ok(());
+        }
+        let Some(t) = super::super::rules(self.x).map_err(|r| r.at("rules"))? else {
+            return Ok(());
+        };
+        let at = self.first_section().unwrap_or(self.blocks.len());
+        self.put(at, &format!("{t}\n"));
         Ok(())
     }
 }

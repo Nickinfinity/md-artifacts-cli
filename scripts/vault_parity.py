@@ -47,7 +47,7 @@ class Rpc:
         self.p = subprocess.Popen([mda, "serve", "--vault", str(vault)], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, env=env, text=True)
         self.next_id = 0
-        self.init = self._send("initialize", {"protocol": "2.0", "clientInfo": {"name": "parity"}})
+        self.init = self._send("initialize", {"protocol": "3.0", "clientInfo": {"name": "parity"}})
 
     def _send(self, method, params):
         self.next_id += 1
@@ -143,6 +143,8 @@ def to_model(parsed):
         m["index"] = True
     if fm.get("paths"):
         m["paths"] = fm["paths"]
+    if fm.get("sugDir"):
+        m["sugDir"] = fm["sugDir"]  # MDArtifact_SugDir, kept by every rewrite
     if parsed.get("layout"):
         m["layout"] = parsed["layout"]  # flags / bare body, with notes and chrome (protocol 1.1)
     return m
@@ -216,6 +218,8 @@ def scenario(leg, sources, types, ws):
 def fixpoint(leg, src, copy):
     again = copy.replace(f"/{PARITY}/", f"/{PARITY}-again/", 1)
     p = leg.op(f"{src} | read copy", "artifact.read", {"path": copy})
+    if "error" in p:
+        return [("fixpoint: read(copy) refused", src, json.dumps(p["error"]))]
     r = leg.op(f"{src} | create again", "artifact.create", {"path": again, "model": to_model(p)})
     a, b = (leg.root / "vault" / x for x in (copy, again))
     if "error" in r or a.read_bytes() != b.read_bytes():

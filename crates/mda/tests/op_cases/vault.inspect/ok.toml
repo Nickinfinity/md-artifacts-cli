@@ -10,8 +10,8 @@ type = "Snippet"
 dir = "Snippets"
 state = "present"
 [[expect.dirs]]
-type = "AIAgentsConfig"
-dir = "AIAgentsConf"
+type = "AIAgentsInstructions"
+dir = "AIAgentsInstructions"
 state = "present"
 [[expect.dirs]]
 type = "Command"

@@ -1,6 +1,5 @@
 ---
-artifactType: Snippet
-language: javascript
+MDArtifact_Type: Snippet
 ---
 
 ```javascript

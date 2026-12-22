@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: ts-render-repeated
+MDArtifact_Type: Snippet
 ---
+# ts-render-repeated
 
 ```text
 <VK-env>/<VK-env>/<VK-env>

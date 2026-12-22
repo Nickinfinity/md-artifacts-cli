@@ -1,19 +1,5 @@
 # Four siblings (dedupe on the emitted link set) then the index, relPath "" for the index.
 vault = "vault"
 params = { type = "Template", dir = "Templates/gen", paths = ["a.ts", "sub/b.ts", "dir/a.ts", "dir/a.tsx"] }
-[expect]
-written = 5
-skipped = 0
-results = [
-  { relPath = "a.ts", status = "written", path = "Templates/gen/a.md", hash = "ad057991c9a9843a78982851bb6703ad8b7d72c023eb125dc55b3b6f81021bc9", warnings = [], containsEscape = false },
-  { relPath = "sub/b.ts", status = "written", path = "Templates/gen/sub/b.md", hash = "bfca9597e21762772674033e9640d06fbb249c1de7fa8ea2519871bf772c136c", warnings = [], containsEscape = false },
-  { relPath = "dir/a.ts", status = "written", path = "Templates/gen/dir/a.md", hash = "ad057991c9a9843a78982851bb6703ad8b7d72c023eb125dc55b3b6f81021bc9", warnings = [], containsEscape = false },
-  { relPath = "dir/a.tsx", status = "written", path = "Templates/gen/dir/a-2.md", hash = "2a4e1e9544fc965fd9bc195f30d57e04715c6ce31cf385eb89aecf6f08fb2d71", warnings = [], containsEscape = false },
-  { relPath = "", status = "written", path = "Templates/gen/index.md", hash = "154e5d9c65de2802e1acac68b6366d8ae53407a05b429d61d8dafabfc27bf295", warnings = [], containsEscape = false },
-]
-[expect_files]
- "Templates/gen/a.md" = "---\nartifactType: Template\ntitle: a\nextension: ts\n---\n"
-"Templates/gen/sub/b.md" = "---\nartifactType: Template\ntitle: b\nextension: ts\n---\n"
-"Templates/gen/dir/a.md" = "---\nartifactType: Template\ntitle: a\nextension: ts\n---\n"
-"Templates/gen/dir/a-2.md" = "---\nartifactType: Template\ntitle: a-2\nextension: tsx\n---\n"
-"Templates/gen/index.md" = "---\nartifactType: Template\ntitle: Index\nindex: true\n---\n\n```\n1. [[a]]\n2. [[sub/b]]\n3. [[dir/a]]\n4. [[dir/a-2]]\n```\n"
+expect = { results = [{ status = "written", relPath = "a.ts", path = "Templates/gen/a.md", hash = "ce86ede0da987acfeb867e458ed708fc411bea3d2fae84a11bb412097293de78", warnings = [], containsEscape = false }, { status = "written", relPath = "sub/b.ts", path = "Templates/gen/sub/b.md", hash = "1df009eb632cd9a5f5bafeeec7ddbd2c1bc9545515e0ce12e75fc22745a634e9", warnings = [], containsEscape = false }, { status = "written", relPath = "dir/a.ts", path = "Templates/gen/dir/a.md", hash = "94f2cd2adcde456f8c8c3ff38cf0054c7bbfe5a6bf0b91f770eaa31b612c7283", warnings = [], containsEscape = false }, { status = "written", relPath = "dir/a.tsx", path = "Templates/gen/dir/a-2.md", hash = "17870a8adb0693778fcf830d7a8086a47ba6f30333a3ccbcbf365e8f5d34fde7", warnings = [], containsEscape = false }, { status = "written", relPath = "", path = "Templates/gen/MDA_Index.md", hash = "7339a9e26fb58147f61cffb931ac4eb9d700aaae37c1030c64a3aa8f10361fbe", warnings = [], containsEscape = false }], written = 5, skipped = 0 }
+expect_files = { "Templates/gen/a.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - .\nTemplate_Extension: ts\n---\n# a\n\n```\n```\n", "Templates/gen/sub/b.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - sub\nTemplate_Extension: ts\n---\n# b\n\n```\n```\n", "Templates/gen/dir/a.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - dir\nTemplate_Extension: ts\n---\n# a\n\n```\n```\n", "Templates/gen/dir/a-2.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - dir\nTemplate_Extension: tsx\n---\n# a-2\n\n```\n```\n", "Templates/gen/MDA_Index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# MDA_Index\n\n> [!example] Index:\n> - [[a]]\n> - [[sub/b]]\n> - [[dir/a]]\n> - [[dir/a-2]]\n" }

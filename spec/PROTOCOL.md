@@ -8,11 +8,11 @@ extension today; MCP later reuses the framing). `mda serve` implements it.
 > warning-code tables below are **guarded** by `crates/mda/tests/protocol_doc.rs`: they must stay
 > set-equal to `system.ops`, `ALL_CODES` and the render warning codes, or the gate fails.
 
-**Protocol version:** `2.6`
+**Protocol version:** `3.0`
 
 **Max line:** `16777216` bytes
 
-Frozen at engine-port W7 (2026-10-17) as `1.0`; `1.1` (W7c) and `1.2` (W7d) were additive minors; `2.0` (W7e, 2026-10-20, §7.2) is the first major; `2.1` (ER-3, 2026-10-29) `2.2` (ER-4 + ER-6, 2026-10-30) `2.3` (ER-7 + ER-5, 2026-10-30) `2.4` (Unicode slugs, cross-platform names, 2026-10-30) `2.5` (type locations, 2026-11-04) and `2.6` (the LeetCode type, 2026-11-11) additive minors. Within a major every change is additive (§7).
+Frozen at engine-port W7 (2026-10-17) as `1.0`; `1.1` (W7c) and `1.2` (W7d) were additive minors; `2.0` (W7e, 2026-10-20, §7.2) is the first major; `2.1` (ER-3, 2026-10-29) `2.2` (ER-4 + ER-6, 2026-10-30) `2.3` (ER-7 + ER-5, 2026-10-30) `2.4` (Unicode slugs, cross-platform names, 2026-10-30) `2.5` (type locations, 2026-11-04) and `2.6` (the LeetCode type, 2026-11-11) additive minors; `3.0` (refactoring plan W3, 2026-11-30, §7.3) is the second major. Within a major every change is additive (§7).
 
 ## 1. Transport
 
@@ -47,13 +47,14 @@ Frozen at engine-port W7 (2026-10-17) as `1.0`; `1.1` (W7c) and `1.2` (W7d) were
 The first request must be `initialize`:
 
 ```json
-{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":"2.0"}}
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":"3.0"}}
 ```
 
 - `params.protocol` is `"MAJOR.MINOR"`; other keys (e.g. `clientInfo`) are tolerated and ignored.
-- Result: `{"protocol":"2.6","engine":"<semver>","types":[…]}`. `types` is the artifact-type registry:
-  per type `type, dir, contexts, defaultEnabled, writesFile, outputNameKey?, multiBlock, language?, format?` (`format`
-  is `"leetcode"` for the exercise type and absent for the generic format, since 2.6).
+- Result: `{"protocol":"3.0","engine":"<semver>","types":[…]}`. `types` is the artifact-type registry:
+  per type `type, dir, contexts, defaultEnabled, writesFile, outputNameKey?, multiBlock, language?, format?, kind, prefix, propertyKeys`
+  (`format` is `"leetcode"` for the exercise type and absent for the generic format, since 2.6; `kind` is how the type is
+  delivered: `fragment` | `wholeFile` | `data` | `none`; `prefix` is its property-key prefix, `<prefix>_<Property>`; both 3.0; `propertyKeys` is the type's frontmatter disk keys in emit order, 3.0).
 - A missing or non-string `protocol` → −32000 `op.bad_request` (no `reason`).
 - The major is the text before the first `.`; a different major → −32000 `protocol.version_mismatch`
   `{client, server}`. The session stays uninitialized and the client may retry. A minor difference is
@@ -74,21 +75,23 @@ the op's cases, which double as examples (§9).
 | `artifact.patch` | [`crates/mda/tests/op_cases/artifact.patch/`](../crates/mda/tests/op_cases/artifact.patch/) |
 | `artifact.prefill` | [`crates/mda/tests/op_cases/artifact.prefill/`](../crates/mda/tests/op_cases/artifact.prefill/) |
 | `artifact.read` | [`crates/mda/tests/op_cases/artifact.read/`](../crates/mda/tests/op_cases/artifact.read/) |
+| `artifact.block.add` | [`crates/mda/tests/op_cases/artifact.block.add/`](../crates/mda/tests/op_cases/artifact.block.add/) |
+| `artifact.block.delete` | [`crates/mda/tests/op_cases/artifact.block.delete/`](../crates/mda/tests/op_cases/artifact.block.delete/) |
 | `artifact.rename` | [`crates/mda/tests/op_cases/artifact.rename/`](../crates/mda/tests/op_cases/artifact.rename/) |
+| `artifact.repair_title` | [`crates/mda/tests/op_cases/artifact.repair_title/`](../crates/mda/tests/op_cases/artifact.repair_title/) |
 | `artifact.render` | [`crates/mda/tests/op_cases/artifact.render/`](../crates/mda/tests/op_cases/artifact.render/) |
 | `artifact.tree` | [`crates/mda/tests/op_cases/artifact.tree/`](../crates/mda/tests/op_cases/artifact.tree/) |
 | `artifact.update` | [`crates/mda/tests/op_cases/artifact.update/`](../crates/mda/tests/op_cases/artifact.update/) |
 | `artifact.write_file` | [`crates/mda/tests/op_cases/artifact.write_file/`](../crates/mda/tests/op_cases/artifact.write_file/) |
 | `config.get` | [`crates/mda/tests/op_cases/config.get/`](../crates/mda/tests/op_cases/config.get/) |
 | `index.create` | [`crates/mda/tests/op_cases/index.create/`](../crates/mda/tests/op_cases/index.create/) |
+| `index.heal` | [`crates/mda/tests/op_cases/index.heal/`](../crates/mda/tests/op_cases/index.heal/) |
 | `index.plan` | [`crates/mda/tests/op_cases/index.plan/`](../crates/mda/tests/op_cases/index.plan/) |
 | `index.run` | [`crates/mda/tests/op_cases/index.run/`](../crates/mda/tests/op_cases/index.run/) |
 | `leetcode.create` | [`crates/mda/tests/op_cases/leetcode.create/`](../crates/mda/tests/op_cases/leetcode.create/) |
 | `leetcode.read` | [`crates/mda/tests/op_cases/leetcode.read/`](../crates/mda/tests/op_cases/leetcode.read/) |
 | `leetcode.record_outcome` | [`crates/mda/tests/op_cases/leetcode.record_outcome/`](../crates/mda/tests/op_cases/leetcode.record_outcome/) |
 | `leetcode.write` | [`crates/mda/tests/op_cases/leetcode.write/`](../crates/mda/tests/op_cases/leetcode.write/) |
-| `migrate.frontmatter.apply` | [`crates/mda/tests/op_cases/migrate.frontmatter.apply/`](../crates/mda/tests/op_cases/migrate.frontmatter.apply/) |
-| `migrate.frontmatter.plan` | [`crates/mda/tests/op_cases/migrate.frontmatter.plan/`](../crates/mda/tests/op_cases/migrate.frontmatter.plan/) |
 | `naming.check` | [`crates/mda/tests/op_cases/naming.check/`](../crates/mda/tests/op_cases/naming.check/) |
 | `naming.output` | [`crates/mda/tests/op_cases/naming.output/`](../crates/mda/tests/op_cases/naming.output/) |
 | `render.text` | [`crates/mda/tests/op_cases/render.text/`](../crates/mda/tests/op_cases/render.text/) |
@@ -135,7 +138,8 @@ the op's cases, which double as examples (§9).
 - Clients key on `data.code` and localise; the engine sends no prose. The one exception is
   `op.bad_request`'s `reason`: informational, unstable across engine versions, never localised.
   Since 2.6 the LeetCode write ops send these `reason` values for refused request fields:
-  `solved_requires_status`, `code_too_large`, `bad_language`, `title`, `tag`; and `leetcode.read` /
+  `solved_requires_status`, `code_too_large`, `bad_language`, `title` (since 3.0 only for `algorithm`:
+  there is no title field), `tag`; and `leetcode.read` /
   `leetcode.write` send `layout_too_large` (more than 20 000 layout blocks) and `layout` (a supplied layout
   that does not match the file, or raw text holding NUL or U+FEFF).
 
@@ -189,13 +193,16 @@ when the op holds a vault, else as the client sent them. A `vks.*` `line` is the
 | `render.contains_escape` | — |
 | `render.unjoinable` | `line`, `reason`, `name?` |
 | `index.not_index` | `path` |
-| `index.unsluggable` | `segment` |
 | `index.limit` | `limit`, `max` |
+| `index.link_form` | `form` |
+| `index.output_conflict` | `path`, `members` |
+| `index.second_callout` | `path` |
 | `walk.limit` | `limit`, `max` |
 | `naming.path_injection` | `field` |
 | `naming.empty` | `segment?` |
 | `naming.edge_space` | `segment?` |
 | `naming.edge_dot` | `segment?` |
+| `naming.edge_underscore` | `segment?` |
 | `naming.illegal_char` | `segment?` |
 | `naming.control_char` | `segment?` |
 | `naming.reserved` | `segment?` |
@@ -211,7 +218,6 @@ when the op holds a vault, else as the client sent them. A `vks.*` `line` is the
 | `vks.inline_comment` | `line`, `var?` |
 | `vks.control_char` | `line`, `var?` |
 | `vks.limit` | `line`, `limit`, `max`, `var?` |
-| `vks.mixed_dialect` | `line`, `var?` |
 | `vks.unrepresentable` | `var`, `reason` |
 | `vars.bad_name` | `name` |
 | `vars.var_exists` | `name` |
@@ -220,9 +226,7 @@ when the op holds a vault, else as the client sent them. A `vks.*` `line` is the
 | `vars.bad_heading` | `reason` |
 | `vars.untitled_description` | — |
 | `vars.bad_title` | — |
-| `vars.fenceless_section` | `heading` |
 | `vars.mixed_file` | — |
-| `vars.untagged_defaults` | `info` |
 | `rename.index_link` | `index`, `link` |
 | `rename.links_unchecked` | `limit?`, `max?` |
 | `rename.link_update_failed` | `index`, `reason` |
@@ -233,16 +237,20 @@ when the op holds a vault, else as the client sent them. A `vks.*` `line` is the
 | `move.left_behind` | `count` |
 | `move.source_kept` | `path` |
 | `artifact.unsupported_type` | `type` |
+| `artifact.no_payload` | `path` |
+| `artifact.title_mismatch` | `h1`, `stem` |
+| `artifact.markdown_fence` | `path` |
+| `artifact.payload_shape` | `path`, `expected` |
+| `artifact.type_mismatch` | `path`, `type`, `dir` |
+| `artifact.unknown_type` | `path`, `found` |
+| `artifact.defaults_unbound` | `path` |
+| `artifact.defaults_duplicate` | `path` |
+| `template.extension_mismatch` | `extension`, `language` |
+| `sugdir.duplicate` | `entry` |
 | `leetcode.not_exercise` | `path` |
-| `leetcode.rule.body_key` | `keys` |
-| `leetcode.rule.legacy_type` | — |
 | `leetcode.rule.key_order` | `key`, `before` |
 | `leetcode.rule.discriminator` | `found` |
 | `leetcode.not_serializable` | `reason`, `field?` (2.6: the top-level exercise key that does not read back, when the refusal knows it) |
-| `migrate.up_to_date` | — |
-| `migrate.leading_blank` | — |
-| `migrate.quoted_type` | `value` |
-| `migrate.pending` | `kind` |
 
 ## 6. Warning codes
 
@@ -261,7 +269,6 @@ are strings (lists `", "`-joined) and carry no `line` (`LEETCODE_FILE_FORMAT.md`
 | `render.not_scalar` | `line`, `name?`, `path?` |
 | `render.join_record` | `line`, `name?`, `path?` |
 | `render.join_empty` | `line`, `name?`, `path?` |
-| `leetcode.frontmatter.ignored_key` | `key` |
 | `leetcode.type.unknown` | `declared`, `derived` |
 | `leetcode.config.indented` | `line` |
 | `leetcode.config.key_in_frontmatter` | `key` |
@@ -321,7 +328,8 @@ are strings (lists `", "`-joined) and carry no `line` (`LEETCODE_FILE_FORMAT.md`
 | `2.3` | 0.13.0 | One-line Command join (format spec §4.3) and the output name. **Request:** optional `join` (`and` \| `seq` \| `continuation` \| `pwsh` \| `cmd`) on `artifact.render` and `render.text`. **Response:** `joined: true` when `join` was sent (absent otherwise). **Code:** `render.unjoinable{line, reason, name?}`. **Method:** `naming.output` (the file name `artifact.write_file` would write; nothing written). Without `join` every render request and response is unchanged |
 | `2.4` | 0.14.0 | Unicode slugs and cross-platform vault names (format spec §14.1–§14.1b). **Code:** `naming.not_nfc`. **Param:** `segment?` on `naming.*` (a directory segment was refused; a stem error never carries it). **Behaviour:** default names keep Unicode letters and digits (`Café notes` → `café-notes`; were ASCII-only — ASCII titles unchanged) for `naming.check`, `vars.file.new`, `varsets.save`, `index.create`; the Windows reserved list is complete (`COM0`, `LPT0`, `COM¹²³`, `LPT¹²³`, `CONIN$`, `CONOUT$`, `CON .txt`), also for output names; new vault names refuse non-NFC text and invisible format characters (`naming.control_char`); new directory segments of name-creating writes are checked (an existing directory is exempt unless its name is reserved), so `index.create` refuses a source folder named like a device; on Windows, paths leaving the engine are plain, not `\\?\` (§11). **Request:** optional `updateLinks` on `artifact.rename`. **Response:** `updatedIndexes: [{path, hash}]` when it was sent. **Code:** `rename.link_update_failed{index, reason}` (a warning) |
 | `2.5` | 0.15.0 | Type locations (format spec §15): every path stays `<TypeDir>/<rel>`, now virtual. **Codes:** `config.location_conflict{type, other}`, `config.location_invalid{type, reason}`. **Behaviour:** a corrupt machine `config.toml` is now read, and refused with `config.invalid`, by type-scoped ops even under `--vault` (it was ignored there). **Methods:** `types.set_location`, `types.move.plan`, `types.move.apply`. **Response:** `types.list` rows gain `location: {vault, dir?, root?}`; a row whose location is broken (`config.location_conflict`, `config.location_invalid`, `artifact.bad_path`) is `{type, dir, error: {code}}` instead of failing the call. **Codes:** `move.target_exists{path}`, `move.plan_stale{path}`, `move.bad_path{path}`, `move.overlap{dir}`; warnings `move.left_behind{count}`, `move.source_kept{path}` (in `warnings` of `types.move.*`). Without location keys every other request and response is unchanged |
-| `2.6` *(unreleased)* | 0.16.0 | The `LeetCode` artifact type (`spec/LEETCODE_FILE_FORMAT.md`). **Registry:** a 7th row `LeetCode` (`format: "leetcode"`, `defaultEnabled: false`, `contexts: []`) in `initialize.types`, `vault.inspect` `dirs` and `types.list`; a client iterating the registry sees it. **Field:** `format?` on registry rows and `types.list` rows (absent = the generic format). **Codes:** `artifact.unsupported_type{type}` (generic content ops on a LeetCode path or type), `leetcode.not_exercise{path}`; the `leetcode.*` warning table (§6) comes with the parser. **Behaviour:** a non-`LeetCode/` file with `artifactType: LeetCode` now parses as type `LeetCode`; an existing `LeetCode/` folder is walked by `vault.validate`, `migrate.*` and the rename link scan even when the type is disabled; `artifact.create` with a LeetCode model answers `artifact.unsupported_type` (was `op.bad_request`). **Method:** `leetcode.read {path} → {exercise, hash}`. **Field:** `TreeFile.leetcode?` on `artifact.tree {type: LeetCode}` rows. **Codes:** `leetcode.rule.body_key{keys}`, `leetcode.rule.legacy_type`, `leetcode.rule.key_order{key, before}`, `leetcode.rule.discriminator{found}` (`vault.validate` errors). **Behaviour:** `vault.validate` checks LeetCode files with the structural rules, so it can newly exit 1 on a LeetCode vault. **Methods:** `leetcode.record_outcome {path, expectedHash, status, language, solved?: {solvedAt, duration?}, attempt?: {at, duration, passed, bigO?, confidence?, code}} → {path, hash}` (writes `status`, the solved meta and an attempt under the content hash; the engine now writes `status` on the extension's behalf) and `leetcode.create {path, title, leetcodeType, difficulty, algorithm?, tags?} → {path, hash}` (the format spec §3.8 skeleton, never clobbers). **Code:** `leetcode.not_serializable{reason}`, `reason` ∈ `status`, `meta`, `attempts`, `frontmatter`, `fence`, `other` (the write would not read back as asked; nothing written). **Reasons:** `op.bad_request` `reason` `solved_requires_status`, `code_too_large`, `bad_language`, `title`, `tag`. **Method:** `leetcode.write {path, exercise, layout?, expectedHash?} → {path, hash}` — a whole exercise from the model: no `expectedHash` creates (never clobbers, `file.exists`), with it a hash-checked replace (`file.conflict`; `path.not_found` when absent; `leetcode.not_exercise` for a non-exercise); an unchanged layout block is re-emitted byte for byte; `exercise.warnings` / `unimplementedKinds` are accepted and ignored; the re-parse guard refuses with `leetcode.not_serializable{reason, field?}` (`field`: the first top-level exercise key that does not read back, when known; W8). **Field:** `leetcode.read` request `layout?: bool`; response `layout?` — ordered blocks `{raw, kind, fields}` whose `raw` texts concatenate to the file (format spec §10.5). **Reasons:** `op.bad_request` `layout_too_large`, `layout` |
+| `2.6` | 0.16.0 | The `LeetCode` artifact type (`spec/LEETCODE_FILE_FORMAT.md`). **Registry:** a 7th row `LeetCode` (`format: "leetcode"`, `defaultEnabled: false`, `contexts: []`) in `initialize.types`, `vault.inspect` `dirs` and `types.list`; a client iterating the registry sees it. **Field:** `format?` on registry rows and `types.list` rows (absent = the generic format). **Codes:** `artifact.unsupported_type{type}` (generic content ops on a LeetCode path or type), `leetcode.not_exercise{path}`; the `leetcode.*` warning table (§6) comes with the parser. **Behaviour:** a non-`LeetCode/` file with `artifactType: LeetCode` now parses as type `LeetCode`; an existing `LeetCode/` folder is walked by `vault.validate`, `migrate.*` and the rename link scan even when the type is disabled; `artifact.create` with a LeetCode model answers `artifact.unsupported_type` (was `op.bad_request`). **Method:** `leetcode.read {path} → {exercise, hash}`. **Field:** `TreeFile.leetcode?` on `artifact.tree {type: LeetCode}` rows. **Codes:** `leetcode.rule.body_key{keys}`, `leetcode.rule.legacy_type`, `leetcode.rule.key_order{key, before}`, `leetcode.rule.discriminator{found}` (`vault.validate` errors). **Behaviour:** `vault.validate` checks LeetCode files with the structural rules, so it can newly exit 1 on a LeetCode vault. **Methods:** `leetcode.record_outcome {path, expectedHash, status, language, solved?: {solvedAt, duration?}, attempt?: {at, duration, passed, bigO?, confidence?, code}} → {path, hash}` (writes `status`, the solved meta and an attempt under the content hash; the engine now writes `status` on the extension's behalf) and `leetcode.create {path, title, leetcodeType, difficulty, algorithm?, tags?} → {path, hash}` (the format spec §3.8 skeleton, never clobbers). **Code:** `leetcode.not_serializable{reason}`, `reason` ∈ `status`, `meta`, `attempts`, `frontmatter`, `fence`, `other` (the write would not read back as asked; nothing written). **Reasons:** `op.bad_request` `reason` `solved_requires_status`, `code_too_large`, `bad_language`, `title`, `tag`. **Method:** `leetcode.write {path, exercise, layout?, expectedHash?} → {path, hash}` — a whole exercise from the model: no `expectedHash` creates (never clobbers, `file.exists`), with it a hash-checked replace (`file.conflict`; `path.not_found` when absent; `leetcode.not_exercise` for a non-exercise); an unchanged layout block is re-emitted byte for byte; `exercise.warnings` / `unimplementedKinds` are accepted and ignored; the re-parse guard refuses with `leetcode.not_serializable{reason, field?}` (`field`: the first top-level exercise key that does not read back, when known; W8). **Field:** `leetcode.read` request `layout?: bool`; response `layout?` — ordered blocks `{raw, kind, fields}` whose `raw` texts concatenate to the file (format spec §10.5). **Reasons:** `op.bad_request` `layout_too_large`, `layout` |
+| `3.0` *(unreleased: tag `v0.17.0` after the merge to `develop`)* | 0.17.0 | **Breaking** (§7.3): the old format and everything that existed only for it are gone; `artifact.no_payload{path}`; `layout.payload` `index`; `system.ops` rows carry `class`; FT-01 names (`MDArtifact_Type`, `AIAgentsInstructions`); `initialize.types` rows carry `kind`, `prefix` and `propertyKeys`; prefixed frontmatter keys, no frontmatter `language`, model field `outputFileName`; title / description in the body (H1), `%%MD:` flags, the fence-length rule; H1 = file stem (`artifact.title_mismatch`, `artifact.repair_title`), the W8 stem rule (`naming.edge_underscore`), case collisions, a title patch renames, `artifact.block.add|delete`; Markdown payloads are flags (`artifact.markdown_fence`); Fragment defaults per block, one WholeFile defaults fence (`artifact.defaults_unbound`, `artifact.defaults_duplicate`); model `paths` gone, `MDArtifact_SugDir` only on Template / AIAgentsInstructions (`sugdir.duplicate{entry}`), `Template_FileName` names the output (`template.extension_mismatch`); **Request:** optional `values` on `naming.output` and `index.plan`; **Response:** `naming.output` `candidates` (the note's SugDir entries rendered, then the anchor `""` last), `artifact.write_file` and each `index.run` step `createdDirs` (the workspace folders the write created, outermost first; absent when none, i.e. absent = `[]`); **Index members (W10, format spec §8):** only the links of the first `> [!example] Index:` callout are members; `index.plan` steps of a heading / block / embed / Markdown link skip **code** `index.link_form{form}`, steps gain `heal?` (`{status: relocated, to}` / `{status: ambiguous, candidates}` / `{status: missing}`, for a member whose file is gone) and `conflict?` (**code** `index.output_conflict{path, members}`, `members` the steps' relPaths one per line: two steps' default destinations are one path); `index.run` refuses such steps before any write; `vault.validate` warns `index.second_callout{path}`; `index.create` names the index `MDA_Index.md`, writes the callout with `- [[link]]` lines and gives each member `MDArtifact_SugDir` = its source folder; **Method:** `index.heal {path, expectedHash, removeMissing?} → {path, hash, relocated: [{from, to}], ambiguous: [{relPath, candidates}], missing: [relPath]}`; LeetCode W11 format: `LeetCode_*` keys, H1 = stem (`artifact.title_mismatch` on `leetcode.write`), `##` sections, **request** `leetcode.create` without `title` (the H1 is the stem of `path`) and with optional `rules`, **field** `rules?` on the exercise (§7.3); W12 `vault.validate`: one refusal per refused file (`artifact.no_payload` now reported), new warnings `artifact.payload_shape{path, expected}`, `artifact.type_mismatch{path, type, dir}`, `artifact.unknown_type{path, found}` (§7.3); W13: `index.create` names members with case kept (`StemTitle::from_typed` per segment, each segment's leading dots dropped, an emptied segment `naming.empty{segment}`; format spec §14.1, §8.7), links and the `MDA_Index` name unique case-folded; **code** `index.unsluggable` removed (an empty stem is `naming.empty`) (§7.3); W13: a new directory segment folding equal to a sibling folder is refused `file.exists{path, actual}` (`path` the existing folder, no `actual`; within one `index.create` the derived folders fold against each other, `path` the first spelling; format spec §14.1b) |
 
 ### 7.2 What 2.0 removed
 
@@ -331,6 +339,105 @@ are strings (lists `", "`-joined) and carry no `line` (`LEETCODE_FILE_FORMAT.md`
 - **Format** (spec §9.6): a defaults fence body is YAML only; a `KEY=value` line is `vks.mixed_dialect`, and
   an unfenced `vars:` section is no longer read (its lines are prose).
 - A 1.x client is refused at `initialize` (`protocol.version_mismatch`); nothing else in the surface moved.
+
+### 7.3 What 3.0 removed and added
+
+- **Methods removed:** `migrate.frontmatter.plan`, `migrate.frontmatter.apply` (and the CLI `mda migrate …`).
+- **Codes removed:** `migrate.up_to_date`, `migrate.leading_blank`, `migrate.quoted_type`, `migrate.pending`,
+  `vars.fenceless_section`, `vars.untagged_defaults`, `vks.mixed_dialect` (a `KEY=value` line is now
+  `vks.syntax{rule: expected_entry}`), `leetcode.rule.body_key`, `leetcode.rule.legacy_type`, and the warning
+  `leetcode.frontmatter.ignored_key`.
+- **Format** (format spec §7.5, §11; LeetCode spec §2.3): no bare body — a note that is not an index and not a
+  Variables file, with neither a code fence nor flags (a ```` ```yaml VKs ```` fence does not count), is refused
+  by every op that loads or rewrites it with **`artifact.no_payload{path}`** (nothing written); an empty
+  whole-file body is written as an empty fence; a LeetCode exercise's shape comes only from `leetcodeType`
+  (`test.type` never sets it); `MDArtifact_Type` must be exactly `LeetCode`.
+- **Names (FT-01):** the on-disk type key is `MDArtifact_Type` (the wire field `artifactType` keeps its name); the type
+  `AIAgentsConfig` is `AIAgentsInstructions` and its folder `AIAgentsInstructions/`, as wire values too.
+- **Fields:** `layout.payload` gains `index` (an index note: the body is the member list) and loses `bare`;
+  `system.ops` rows gain `class` (`read` | `vault_write` | `workspace_write` | `config`).
+- **Fields:** `initialize.types` rows gain `kind`, `prefix` and `propertyKeys` (§2).
+- **Frontmatter (W6, format spec §1.1, §5):** own keys are prefixed (`Template_Extension`, `AIAgentsIns_Target`,
+  `Command_Env`, …), the index flag is `MDArtifact_Index`; only the resolved type's keys are read, and a model
+  carrying a field its type has no key for is refused (`artifact.unrepresentable{field, reason: round_trip}`). Wire field names are
+  unchanged. There is no frontmatter `language`: `frontmatter.language` is the payload's language. The model
+  gains `outputFileName` (`Template_FileName`, Template only; not yet used to name output).
+- **Body (W7, format spec §1.2, §1.5, §5.1, §7):** `title` / `description` are no longer frontmatter keys (LeetCode
+  keeps its own): `frontmatter.title` / `frontmatter.description` are read from the H1 right after the frontmatter and the
+  lines under it, and the model's `title` / `description` are written there (wire fields unchanged). A title with a line
+  break or control character, a description without a title, or a description line that would end it early is refused
+  `artifact.unrepresentable{field: title | description, reason: round_trip}`. `artifact.patch` title / description
+  edits are body edits; `artifact.not_serializable` no longer has the reason `no_frontmatter`. `propertyKeys` rows
+  no longer list `title` / `description` (LeetCode's do). Flags are exactly `%%MD:start [name]%%` / `%%MD:end%%`;
+  fences are backtick runs of 3+ closed by a run at least as long, the writer lengthens a fence around code that holds
+  backticks (so `artifact.create|update|patch` accept such code); a Template whose output is Markdown is written with
+  flags.
+- **Names and titles (W8, format spec §1.5, §2, §13.3, §14):** a note's H1 must equal its file stem. `artifact.read`
+  answers `warnings: [{code: "artifact.title_mismatch", params: {h1, stem}}]` (omitted when empty) for a note whose H1
+  differs or is missing, `vault.validate` reports the same and a `naming.*` warning per stem that breaks the rule, and
+  every write whose outgoing H1 is not the target stem is refused `artifact.title_mismatch{h1, stem}` (LeetCode exempt until W11).
+  **Method:** `artifact.repair_title {path, expectedHash} → {path, hash}` sets the H1 to the stem. The stem rule refuses
+  `# ^ [ ]`, inner white space (`naming.illegal_char`) and an edge `_` (**code** `naming.edge_underscore{segment?}`); edge
+  white space is any Unicode white space. A typed title becomes a stem by trimming and replacing white-space runs with `_`
+  (case kept, never truncated, no `untitled`): `naming.check` derive, `vars.file.new`, `varsets.save`; `index.create` too
+  since W13 (per segment, each segment's leading dots dropped, links unique case-folded; `index.unsluggable` gone). A name that folds equal (NFC, lower case) to another file in its folder is `file.exists{path, actual}` (`path`
+  the existing file) on every OS; a case-only rename of the same file is allowed. Since W13 a new directory segment of a
+  name-creating write that folds equal to another entry of its parent is `file.exists{path}` too (`path` the existing
+  folder, no `actual`; a folder present under its exact name is used, never judged); one `index.create` also refuses two
+  derived folders that fold equal (`path` the first spelling). `artifact.patch {field: title}` renames
+  the note to the title's stem (no clobber; index links warned, not updated); its response gains `path` (the new path) and
+  `warnings?`. **Methods:** `artifact.block.add {path, expectedHash, heading, code, language?}` and
+  `artifact.block.delete {path, expectedHash, index} → {path, hash}`; deleting down to one block promotes it (the note is
+  renamed to its heading's stem and rewritten as a one-block note; a failed rewrite undoes the rename). **Reasons:**
+  `op.bad_request` `block_index`, `last_block`; a block edit on a one-block type is
+  `artifact.unrepresentable{field: blocks, reason: multi_block}`. **Field:** `sugDir` (`MDArtifact_SugDir`, every type) on
+  the read frontmatter and the model, kept by every rewrite; `propertyKeys` rows list `MDArtifact_SugDir` after `MDArtifact_Type`
+  (LeetCode's do not).
+- **Markdown is flags (D-118, format spec §1.2, §5.1):** a model whose blocks are Markdown is written with `%%MD:` flags
+  (one named region per block when several); a Markdown / non-Markdown mix, a Markdown block on a non-Markdown Template, or
+  a flags layout on a non-Markdown Template is `artifact.unrepresentable{field: language | layout, reason: round_trip}`. A
+  note whose payload fence is Markdown is refused on load and rewrite **code** `artifact.markdown_fence{path}` (also a
+  `vault.validate` error).
+- **Variable scope (W9, format spec §1.3, §2, §7.3):** a Fragment (Snippet, Command, AIPrompt) binds defaults **per block
+  only**: a `##` block's fence after its code fence, a flag region's fence in the gap after its `%%MD:end%%`; the top-level
+  `vars` of a multi-block Fragment is `[]` (each block carries its own). A WholeFile note (Template, AIAgentsInstructions)
+  and an index note have **one** defaults fence, shared by every region. A fence that binds to no block (a Fragment fence
+  before the first `##`, before a single block's code fence, before the first `%%MD:start%%`, or a `##` block whose first
+  fence is `yaml VKs`) is refused on load and rewrite **code** `artifact.defaults_unbound{path}`; a second fence in one
+  block's gap, or in a WholeFile / index note, **code** `artifact.defaults_duplicate{path}` (both `vault.validate`
+  errors). The `block_defaults` limit applies to WholeFile notes only.
+- **Delivery and indexes (W10, format spec §1.1, §5.2, §8):** the model's `paths` is gone (`index.limit{limit: paths}`
+  too); `MDArtifact_SugDir` / `sugDir` lives only on Template and AIAgentsInstructions (and LeetCode, W11): another type
+  carrying it is refused like any foreign field. A whole-file output is named by the typed name, else `Template_FileName`,
+  else the file stem with the extension (`Template_Extension`, else the fence language; agents `AIAgentsIns_Target`); the
+  `template` / `agent` fallbacks are gone, and `vault.validate` warns **code** `template.extension_mismatch{extension,
+  language}`. Destinations: **Requests** `naming.output` and `index.plan` take optional `values` (they render the tokens of
+  SugDir entries); **Responses** `naming.output` gains `candidates`, `index.plan` steps list the SugDir entries first and
+  the mirrored folder last; a SugDir entry or a client `destDir` is one rule (`.` = the anchor, `safe_rel_path`, then the
+  cross-platform output-name rules per segment: `path.*`, `naming.*`; more than 64 entries `index.limit{limit: sug_dir}`),
+  a refused entry skips its step with the entry's own code and **param** `entry`; `vault.validate` warns **code**
+  `sugdir.duplicate{entry}`. Missing workspace folders are created (`createdDirs`); a file in the way is `path.not_dir{path}`,
+  a link out `path.outside_root`. Index members, `index.output_conflict`, healing (**method** `index.heal`) and
+  `MDA_Index.md`: see the 3.0 row in §7.1.
+- **LeetCode (W11, LeetCode spec §1–§3, §10):** the exercise's own keys are `LeetCode_Type`, `LeetCode_Difficulty`,
+  `LeetCode_Status`, `LeetCode_Algorithm` (with `MDArtifact_SugDir`, `tags`; read only from the frontmatter, one set in a
+  `yaml leetcode` fence is ignored with the warning `leetcode.config.key_in_frontmatter{key}`); the title is the H1 = the
+  file stem (`title:` is an unknown key); every section is `##` (languages `###`, labels `####`); the statement ends at
+  the first heading of any level. **Request:** `leetcode.create {path, leetcodeType, difficulty, algorithm?, tags?,
+  rules?}` — `title` removed (an unknown field is `op.bad_request`), the H1 is the stem of `path`, so the stem rule
+  refuses a stem that is no title (`#`, `[`, `]`, a line break, an edge `_`: `naming.*`). `leetcode.write` with an
+  `exercise.title` other than the stem is refused **code** `artifact.title_mismatch{h1, stem}`, file unchanged.
+  **Field:** `rules?` (the `## Rules` section, byte for byte) on the exercise after `description`, read and written;
+  a differing `rules` is `leetcode.not_serializable{reason: other, field: rules}`. `vault.validate` warns
+  `artifact.title_mismatch` on exercises too; wire field names are unchanged.
+- **Validation (W12, ARTIFACT_FILE_FORMAT §11):** `vault.validate` reports a note the loaders refuse with exactly the
+  one code `artifact.read` gives (`artifact.no_payload` → `artifact.markdown_fence` → `artifact.defaults_unbound` |
+  `artifact.defaults_duplicate`) and nothing else for that file — a payload-less note is now an error, and a payload-less
+  AIPrompt is `artifact.no_payload`, no longer `artifact.markdown_fence`. New warnings: `artifact.payload_shape{path,
+  expected}` (`expected` ∈ `bash`, `one_block`, `yaml_vks`), `artifact.type_mismatch{path, type, dir}`,
+  `artifact.unknown_type{path, found}`. `rename.link_update_failed{reason: unlinkable}` stays (a `( )` stem cannot be
+  a link target).
+- A 2.x client is refused at `initialize` (`protocol.version_mismatch`).
 
 ## 8. Notifications
 

@@ -1,3 +1,3 @@
 vault = "vault"
-params = { path = "AIAgentsConf/multi.md" }
+params = { path = "AIAgentsInstructions/multi.md" }
 expect_error = "artifact.block_not_found"

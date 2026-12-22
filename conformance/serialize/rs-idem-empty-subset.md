@@ -1,7 +1,7 @@
 ---
-artifactType: Variables
-title: Empty
+MDArtifact_Type: Variables
 ---
+# Empty
 
 ## X
 

@@ -4,10 +4,10 @@
 use std::cmp::Ordering;
 use std::time::{Duration, Instant};
 
+use mda_core::document::DocumentParser;
 use mda_core::model::ParsedVar;
-use mda_core::parse::parse_from_content;
 use mda_core::render::{RenderError, select_block, variable_names};
-use mda_core::varset::{Profile, order, score};
+use mda_core::varset::{Profile, SetScorer};
 
 fn sv(xs: &[&str]) -> Vec<String> {
     xs.iter().map(|x| (*x).to_owned()).collect()
@@ -26,7 +26,7 @@ fn run(
     stags: &[&str],
 ) -> (mda_core::varset::Score, Vec<String>) {
     let p = Profile::new(sv(art), &sv(atags));
-    let s = score(&p, &vars(set), &sv(stags));
+    let s = SetScorer::new().score(&p, &vars(set), &sv(stags));
     let unmatched = p
         .names()
         .iter()
@@ -187,7 +187,7 @@ fn scorer_ports_ts() {
 #[test]
 fn matched_in_artifact_order_extra_in_set_order() {
     let p = Profile::new(sv(&["VK-c", "VK-a", "VK-b"]), &[]);
-    let s = score(&p, &vars(&["VK-b", "VK-x", "VK-a", "VK-x"]), &[]);
+    let s = SetScorer::new().score(&p, &vars(&["VK-b", "VK-x", "VK-a", "VK-x"]), &[]);
     assert_eq!(s.matched_vars, ["VK-a", "VK-b"]);
     assert_eq!(s.extra_vars, ["VK-x"]);
 }
@@ -195,18 +195,33 @@ fn matched_in_artifact_order_extra_in_set_order() {
 #[test]
 fn tag_count_like_ts() {
     let p = Profile::new(vec![], &sv(&["api", "api", "ops"]));
-    let s = score(&p, &[], &sv(&["api", "api"]));
+    let s = SetScorer::new().score(&p, &[], &sv(&["api", "api"]));
     assert_eq!(s.tag_matches, 2);
     assert_eq!(s.score, (2.0 / 3.0) * 0.3);
 }
 
 #[test]
 fn order_score_path_index() {
-    assert_eq!(order((0.7, "z", 9), (0.3, "b", 0)), Ordering::Less);
-    assert_eq!(order((0.3, "b", 0), (0.7, "z", 9)), Ordering::Greater);
-    assert_eq!(order((0.5, "V/a", 0), (0.5, "V/b", 0)), Ordering::Less);
-    assert_eq!(order((0.5, "V/a", 1), (0.5, "V/a", 2)), Ordering::Less);
-    assert_eq!(order((0.5, "V/a", 1), (0.5, "V/a", 1)), Ordering::Equal);
+    assert_eq!(
+        SetScorer::new().order((0.7, "z", 9), (0.3, "b", 0)),
+        Ordering::Less
+    );
+    assert_eq!(
+        SetScorer::new().order((0.3, "b", 0), (0.7, "z", 9)),
+        Ordering::Greater
+    );
+    assert_eq!(
+        SetScorer::new().order((0.5, "V/a", 0), (0.5, "V/b", 0)),
+        Ordering::Less
+    );
+    assert_eq!(
+        SetScorer::new().order((0.5, "V/a", 1), (0.5, "V/a", 2)),
+        Ordering::Less
+    );
+    assert_eq!(
+        SetScorer::new().order((0.5, "V/a", 1), (0.5, "V/a", 1)),
+        Ordering::Equal
+    );
 }
 
 fn t(n: &str, v: &str) -> ParsedVar {
@@ -224,8 +239,8 @@ fn variable_names_rule() {
 
 #[test]
 fn select_block_matches_render_artifact() {
-    let none = parse_from_content(
-        "---\nartifactType: Snippet\n---\n```sh\nx\n```\n",
+    let none = DocumentParser::new().parse(
+        "---\nMDArtifact_Type: Snippet\n---\n```sh\nx\n```\n",
         "Snippets/a.md",
     );
     assert!(matches!(
@@ -233,8 +248,8 @@ fn select_block_matches_render_artifact() {
         Err(RenderError::BlockNotFound(Some(0)))
     ));
     assert!(select_block(&none, None).is_ok());
-    let two = parse_from_content(
-        "---\nartifactType: Snippet\n---\n## A\n```sh\na\n```\n## B\n```sh\nb\n```\n",
+    let two = DocumentParser::new().parse(
+        "---\nMDArtifact_Type: Snippet\n---\n## A\n```sh\na\n```\n## B\n```sh\nb\n```\n",
         "Snippets/a.md",
     );
     assert!(matches!(
@@ -246,8 +261,8 @@ fn select_block_matches_render_artifact() {
         Err(RenderError::BlockNotFound(Some(5)))
     ));
     assert_eq!(select_block(&two, Some(1)).unwrap().0.trim(), "b");
-    let one = parse_from_content(
-        "---\nartifactType: Snippet\n---\n## A\n```sh\na\n```\n",
+    let one = DocumentParser::new().parse(
+        "---\nMDArtifact_Type: Snippet\n---\n## A\n```sh\na\n```\n",
         "Snippets/a.md",
     );
     assert_eq!(select_block(&one, None).unwrap().0.trim(), "a");
@@ -262,7 +277,7 @@ fn score_is_linear() {
         .collect();
     let start = Instant::now();
     for s in &sets {
-        let r = score(&p, s, &[]);
+        let r = SetScorer::new().score(&p, s, &[]);
         assert_eq!(r.matched_vars.len(), 1);
     }
     assert!(start.elapsed() < Duration::from_secs(2));

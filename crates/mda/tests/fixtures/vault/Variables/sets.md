@@ -1,8 +1,8 @@
 ---
-artifactType: Variables
-title: Sets
+MDArtifact_Type: Variables
 tags: [env, dev]
 ---
+# sets
 
 ## Dev
 Dev machine.

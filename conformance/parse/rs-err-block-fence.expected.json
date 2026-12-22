@@ -39,10 +39,5 @@
     "language": "bash"
   },
   "relativePath": "rs-err-block-fence.md",
-  "vars": [
-    {
-      "defaultValue": "1",
-      "name": "VK-a"
-    }
-  ]
+  "vars": []
 }

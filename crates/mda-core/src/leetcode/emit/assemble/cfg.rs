@@ -1,6 +1,6 @@
 //! Config key groups: a changed `ConfigKey` block re-emits canonically (or goes, when the key is
-//! back to its default); a newly non-default key joins its group's fence or opens one (Q-81); a
-//! fence left with no keys is dropped.
+//! back to its default); a newly non-default key joins its group's fence, fills the first keyless
+//! fence (the §3.8 skeleton's) or opens one (Q-81); a fence left with no keys is dropped.
 
 use std::collections::HashSet;
 
@@ -127,14 +127,27 @@ impl Asm<'_> {
             .map(|f| f.close)
     }
 
-    /// Missing keys go into their group's fence (at its end) or into a new canonical fence per
-    /// group, after the last fence, else before the first heading (Q-81).
+    /// The first fence holding no key at all (the §3.8 skeleton's placeholder).
+    fn keyless(&self, fences: &[Fence]) -> Option<usize> {
+        fences
+            .iter()
+            .find(|f| {
+                !(f.open..f.close)
+                    .any(|k| self.blocks.get(k).is_some_and(|b| b.kind == K::ConfigKey))
+            })
+            .map(|f| f.close)
+    }
+
+    /// Missing keys go into their group's fence (at its end), else into a keyless fence (once),
+    /// else into a new canonical fence per group, after the last fence, else before the first
+    /// heading (Q-81).
     pub(super) fn config(&mut self) -> Res {
         let add = self.missing()?;
         let fences = self.fences();
+        let mut empty = self.keyless(&fences);
         let mut fresh = vec![];
         for (g, texts) in add.iter().enumerate().filter(|(_, t)| !t.is_empty()) {
-            match self.home(&fences, g) {
+            match self.home(&fences, g).or_else(|| empty.take()) {
                 Some(close) => self.put(close, &texts.concat()),
                 None => fresh.push(config_fence(texts)),
             }
@@ -145,7 +158,7 @@ impl Asm<'_> {
         match fences.last() {
             Some(f) => self.put(f.close + 1, &format!("\n{}", fresh.join("\n"))),
             None => {
-                let heading = self.blocks.iter().position(|b| b.kind == K::Heading);
+                let heading = self.first_section();
                 let at = heading.unwrap_or(self.blocks.len());
                 self.put(at, &format!("{}\n", fresh.join("\n")));
             }
@@ -165,5 +178,32 @@ impl Asm<'_> {
                 self.set(f.close, Act::Drop);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::leetcode::emit::assemble;
+    use crate::leetcode::{LeetCodeRoundTripGuard, layout, parse};
+
+    /// The §3.8 skeleton's empty config fence takes the first new key group, so `leetcode.create`
+    /// then a replace writes one fence, as a create from nothing does (W13 F13.1).
+    #[test]
+    fn the_skeleton_empty_fence_takes_the_new_keys() {
+        let skel = "---\nMDArtifact_Type: LeetCode\nLeetCode_Type: function\nLeetCode_Difficulty: easy\nLeetCode_Status: unsolved\n---\n# T\nDescribe the problem here.\n\n```yaml leetcode\n```\n\n## Examples\n\n## Tests\n\n## Setup\n\n## Solutions\n";
+        let mut x = parse(skel);
+        x.function_name = "f".into();
+        x.test.timeout_ms = 1000;
+        let out = assemble(&x, Some(&layout(skel).unwrap())).unwrap();
+        assert_eq!(
+            LeetCodeRoundTripGuard.check_write(&x, &out),
+            Ok(()),
+            "{out}"
+        );
+        assert!(
+            out.contains("Describe the problem here.\n\n```yaml leetcode\nfunction: f\n```\n\n```yaml leetcode\ntest:"),
+            "{out}"
+        );
+        assert_eq!(out.matches("```yaml leetcode").count(), 2, "{out}");
     }
 }

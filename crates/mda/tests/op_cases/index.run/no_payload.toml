@@ -1,0 +1,6 @@
+# A payload-less member fails its step, never writes an empty workspace file.
+vault = "vault_nopayload"
+workspace = "workspace"
+params = { path = "Templates/index.md", workspaceRoot = "$WORKSPACE", steps = [{ relPath = "nopay.md", destDir = "" }] }
+expect = { results = [{ relPath = "nopay.md", status = "skipped", code = "artifact.no_payload", params = { path = "Templates/nopay.md" } }], written = 0, skipped = 1 }
+expect_workspace_files = { "No Payload.txt" = false }

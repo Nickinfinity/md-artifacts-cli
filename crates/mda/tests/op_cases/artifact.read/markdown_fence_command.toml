@@ -1,0 +1,5 @@
+# A Command is bash, but a markdown info string on its fence is still refused.
+vault = "vault_mdfence"
+params = { path = "Commands/cmd.md" }
+expect_error = "artifact.markdown_fence"
+expect_error_params = { path = "Commands/cmd.md" }

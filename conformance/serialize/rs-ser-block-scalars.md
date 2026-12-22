@@ -1,7 +1,7 @@
 ---
-artifactType: Variables
-title: Blocks
+MDArtifact_Type: Variables
 ---
+# Blocks
 
 ```yaml VKs
 VK-a: |-

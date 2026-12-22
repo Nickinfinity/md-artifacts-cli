@@ -1,9 +1,9 @@
 ---
-artifactType: Snippet
-title: Minimal Snippet
-description: Smallest valid snippet.
-language: javascript
+MDArtifact_Type: Snippet
 ---
+# Minimal Snippet
+Smallest valid snippet.
+
 <!-- canonical: single-block snippet, javascript, no vars, no tags -->
 
 ```javascript

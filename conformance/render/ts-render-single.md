@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: ts-render-single
+MDArtifact_Type: Snippet
 ---
+# ts-render-single
 
 ```text
 <VK-name>

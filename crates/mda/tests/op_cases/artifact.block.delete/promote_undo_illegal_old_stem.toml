@@ -1,0 +1,6 @@
+# 🔒 F8.7 (D-105): the old stem (`bad duo`, a space) breaks today's stem rule, yet the undo of a refused promotion must restore it: old name and bytes kept, the new name absent.
+vault = "vault_blocks"
+params = { path = "Snippets/bad duo.md", expectedHash = "e8a7dcbe575cda093208659c3830955cdbbd881b16fe125c41911e79fadf1cb4", index = 1 }
+expect_error = "artifact.vars_invalid"
+expect_error_params = { path = "Snippets/bad duo.md" }
+expect_files = { "Snippets/Keep.md" = false, "Snippets/bad duo.md" = "---\nMDArtifact_Type: Snippet\n---\n# bad duo\n\n## Keep\n\n```sh\necho <VK-a>\n```\n\nvars:\n```yaml VKs\nVK-a: x # c\n```\n\n## Drop\n\n```sh\necho drop\n```\n" }

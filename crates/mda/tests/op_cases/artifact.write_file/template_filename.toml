@@ -1,0 +1,5 @@
+# `Template_FileName` names the written file through artifact.write_file too.
+vault = "vault_output"
+params = { path = "Templates/fname.md", workspaceRoot = "$WORKSPACE", destDir = "out" }
+expect = { path = "out/Btn.tsx", hash = "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881", warnings = [], containsEscape = false, createdDirs = ["out"] }
+expect_workspace_files = { "out/Btn.tsx" = "x", "out/fname.tsx" = false }

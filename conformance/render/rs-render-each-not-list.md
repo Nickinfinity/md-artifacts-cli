@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-each-not-list
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-each-not-list
 
 ```js
 <VK-each:db>x<VK-end:db>

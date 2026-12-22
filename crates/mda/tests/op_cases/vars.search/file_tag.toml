@@ -3,7 +3,7 @@ params = { query = "#api" }
 [[expect.files]]
 path = "Variables/dev.md"
 name = "dev"
-title = "Dev"
+title = "dev"
 tags = ["api"]
 shape = "flat"
 [[expect.files.subsets]]
@@ -15,7 +15,7 @@ vars = [{ name = "VK-host", defaultValue = "localhost" }, { name = "VK-port", de
 [[expect.files]]
 path = "Variables/team/ops.md"
 name = "ops"
-title = "Ops"
+title = "ops"
 tags = ["api", "ops"]
 shape = "flat"
 [[expect.files.subsets]]

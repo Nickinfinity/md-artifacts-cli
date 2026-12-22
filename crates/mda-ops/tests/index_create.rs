@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 
 use mda_ops::index::StepResult;
 use mda_ops::index_create::{CreateIndexRequest, create};
-use mda_ops::{Ctx, OpError, Root};
+use mda_ops::{OpError, Root, testing::Fixture};
 use serde_json::json;
 
 struct Env {
     vault: PathBuf,
-    ctx: Ctx,
+    ctx: Fixture,
 }
 
 fn tmp(name: &str, kind: &str) -> PathBuf {
@@ -24,14 +24,14 @@ fn tmp(name: &str, kind: &str) -> PathBuf {
 fn env(name: &str) -> Env {
     let vault = tmp(name, "vault");
     fs::create_dir_all(vault.join("Templates")).unwrap();
-    let ctx = Ctx::new(Some(Root::new(&vault).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&vault).unwrap()));
     Env { vault, ctx }
 }
 
 fn run(e: &Env, dir: &str, paths: &[String]) -> Result<mda_ops::index::BatchResponse, OpError> {
     let req: CreateIndexRequest =
         serde_json::from_value(json!({"type": "Template", "dir": dir, "paths": paths})).unwrap();
-    create(&e.ctx, req)
+    e.ctx.with(|cx| create(cx, req))
 }
 
 fn assert_no_abs(e: &Env, err: &OpError) {
@@ -83,17 +83,17 @@ fn error_params_are_exact() {
     assert_eq!(err.code, "path.parent_segment");
     assert_eq!(err.params.len(), 1);
     assert_eq!(err.params["path"], "../x");
-    let err = run(&e, "Templates/g", &["!!!/b.ts".into()]).unwrap_err();
-    assert_eq!(err.code, "index.unsluggable");
+    let err = run(&e, "Templates/g", &["a/ /b.ts".into()]).unwrap_err();
+    assert_eq!(err.code, "naming.empty");
     assert_eq!(err.params.len(), 1);
-    assert_eq!(err.params["segment"], "!!!");
+    assert_eq!(err.params["segment"], " ");
     assert_eq!(names(&e.vault.join("Templates")), 0);
 }
 
 #[test]
 fn hostile_paths_carry_no_machine_path() {
     let e = env("hostile");
-    for p in ["../x", "/etc/passwd", "a\\b", "C:/x", "!!!"] {
+    for p in ["../x", "/etc/passwd", "a\\b", "C:/x", "..."] {
         let err = run(&e, "Templates/g", &[p.into()]).unwrap_err();
         assert_no_abs(&e, &err);
     }
@@ -117,7 +117,7 @@ fn preexisting_file_skips_only_itself() {
         fs::read_to_string(e.vault.join("Templates/g/b.md")).unwrap(),
         "mine"
     );
-    for f in ["a", "c", "index"] {
+    for f in ["a", "c", "MDA_Index"] {
         assert!(e.vault.join(format!("Templates/g/{f}.md")).is_file());
     }
 }
@@ -130,8 +130,8 @@ fn created_index_plans_back() {
     let out = run(&e, "Templates/gen", &["a.ts".into(), "sub/b.ts".into()]).unwrap();
     assert_eq!((out.written, out.skipped), (3, 0));
     let req: mda_ops::index::PlanRequest =
-        serde_json::from_value(json!({"path": "Templates/gen/index.md"})).unwrap();
-    let plan = mda_ops::index::plan(&e.ctx, req).unwrap();
+        serde_json::from_value(json!({"path": "Templates/gen/MDA_Index.md"})).unwrap();
+    let plan = e.ctx.with(|cx| mda_ops::index::plan(cx, req)).unwrap();
     let rels: Vec<&str> = plan.steps.iter().map(|s| s.rel_path.as_str()).collect();
     assert_eq!(rels, ["a.md", "sub/b.md"]);
     assert!(
@@ -143,5 +143,5 @@ fn created_index_plans_back() {
     let StepResult::Written { path, .. } = &out.results[2] else {
         panic!("index not written: {:?}", out.results[2]);
     };
-    assert_eq!(path, "Templates/gen/index.md");
+    assert_eq!(path, "Templates/gen/MDA_Index.md");
 }

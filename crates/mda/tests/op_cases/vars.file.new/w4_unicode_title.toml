@@ -1,4 +1,4 @@
 vault = "vault"
 params = { title = "Café Notes" }
-expect = { path = "Variables/café-notes.md", hash = "d7238fc0aae10f367bd239219dc2d9f09895ddd5ad7aece7615fd749641d1b2b" }
-expect_files = { "Variables/café-notes.md" = "---\nartifactType: Variables\ntitle: Café Notes\n---\n" }
+expect = { path = "Variables/Café_Notes.md", hash = "0f51989537604faf13598135649c150eaa9dc9c30c4a49ec803fe4c23e75b384" }
+expect_files = { "Variables/Café_Notes.md" = "---\nMDArtifact_Type: Variables\n---\n# Café_Notes\n" }

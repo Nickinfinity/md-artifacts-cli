@@ -5,10 +5,12 @@ use mda_core::error::VarsError;
 use mda_core::varset::{Query, Shape, Subset, file_text, filter_subsets, shape, subsets};
 
 use super::{Scanned, scan};
+use crate::OpError;
 use crate::artifact::TreeError;
-use crate::{Ctx, OpError};
 
 /// `vars.list` params: none.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -21,6 +23,8 @@ use crate::{Ctx, OpError};
 pub struct ListRequest {}
 
 /// `vars.search` params: the query text.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -36,6 +40,8 @@ pub struct SearchRequest {
 
 /// The listed (or matching) Variables files, in walk order.
 ///
+/// Pattern: DTO (response).
+///
 /// # Examples
 ///
 /// ```
@@ -49,6 +55,8 @@ pub struct ListResponse {
 
 /// One file: parsed fields + shape + sub-sets, or (read failure) only `path`, `name`, `subsets: []`,
 /// `error`.
+///
+/// Pattern: DTO (response row).
 ///
 /// # Examples
 ///
@@ -82,12 +90,12 @@ pub struct VarsFile {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{list, ListRequest}};
-/// assert_eq!(list(&Ctx::new(None), ListRequest {}).unwrap_err().code, "vault.not_selected");
+/// use mda_ops::{testing::Fixture, vars::{list, ListRequest}};
+/// assert_eq!(Fixture::new(None).with(|cx| list(cx, ListRequest {})).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn list(ctx: &Ctx, req: ListRequest) -> Result<ListResponse, OpError> {
+pub fn list(cx: &ExecutionContext<'_>, req: ListRequest) -> Result<ListResponse, OpError> {
     let ListRequest {} = req;
-    let files = scan(ctx)?.into_iter().map(entry).collect();
+    let files = scan(cx)?.into_iter().map(entry).collect();
     Ok(ListResponse { files })
 }
 
@@ -96,15 +104,15 @@ pub fn list(ctx: &Ctx, req: ListRequest) -> Result<ListResponse, OpError> {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{search, SearchRequest}};
+/// use mda_ops::{testing::Fixture, vars::{search, SearchRequest}};
 /// let req = SearchRequest { query: "host".into() };
-/// assert_eq!(search(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| search(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn search(ctx: &Ctx, req: SearchRequest) -> Result<ListResponse, OpError> {
+pub fn search(cx: &ExecutionContext<'_>, req: SearchRequest) -> Result<ListResponse, OpError> {
     let Some(q) = Query::new(&req.query) else {
-        return list(ctx, ListRequest {});
+        return list(cx, ListRequest {});
     };
-    let files = scan(ctx)?
+    let files = scan(cx)?
         .into_iter()
         .filter_map(|s| keep(entry(s), &q))
         .collect();
@@ -158,4 +166,33 @@ fn keep(mut f: VarsFile, q: &Query) -> Option<VarsFile> {
     }
     f.subsets = filter_subsets(f.subsets, q);
     (!f.subsets.is_empty()).then_some(f)
+}
+
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use serde_json::Value;
+
+/// Pattern: Command (metadata): `vars.list`.
+impl OpMeta for ListRequest {
+    const NAME: &'static str = "vars.list";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+/// Pattern: Command (execution): `vars.list` runs its handler unchanged.
+impl OpRun for ListRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(list(cx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.search`.
+impl OpMeta for SearchRequest {
+    const NAME: &'static str = "vars.search";
+    const CLASS: OpClass = OpClass::Read;
+}
+
+/// Pattern: Command (execution): `vars.search` runs its handler unchanged.
+impl OpRun for SearchRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(search(cx, *self))
+    }
 }

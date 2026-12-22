@@ -1,0 +1,5 @@
+vault = "vault_delivery"
+params = { path = "Templates/idx_tok.md" }
+expect = { steps = [
+  { raw = "tok", relPath = "tok.md", relDir = "", candidates = ["src/def", ""] },
+], rejected = [] }

@@ -34,7 +34,7 @@ fn steps_from_stdin_write_into_workspace() {
     );
     assert_eq!(out.status.code(), Some(0), "{:?}", out.stderr);
     assert_eq!(json_lines(&out.stdout)[0]["written"], 1);
-    assert!(ws.join("Edit me.ts").is_file());
+    assert!(ws.join("edit.ts").is_file());
     std::fs::remove_dir_all(ws).unwrap();
 }
 
@@ -57,7 +57,7 @@ fn relative_workspace_resolves_against_cwd() {
     .unwrap();
     let out = out.wait_with_output().unwrap();
     assert_eq!(out.status.code(), Some(0), "{:?}", out.stderr);
-    assert!(ws.join("Edit me.ts").is_file());
+    assert!(ws.join("edit.ts").is_file());
     std::fs::remove_dir_all(ws).unwrap();
 }
 
@@ -96,4 +96,46 @@ fn bad_arguments() {
     );
     assert_eq!(out.status.code(), Some(2), "create without paths");
     std::fs::remove_dir_all(ws).unwrap();
+}
+
+#[test]
+fn plan_values_render_the_sugdir_tokens() {
+    let vault = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/vault_delivery");
+    let f = std::env::temp_dir().join(format!("mda-pv-{}.json", std::process::id()));
+    std::fs::write(&f, r#"{"VK-m":"app"}"#).unwrap();
+    let args = |extra: &str| {
+        run(
+            &[
+                "--vault",
+                vault,
+                "index",
+                "plan",
+                "Templates/idx_tok.md",
+                "--values",
+                extra,
+                "--json",
+            ],
+            b"",
+        )
+    };
+    let o = args(f.to_str().unwrap());
+    assert_eq!(o.status.code(), Some(0));
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(
+        v["steps"][0]["candidates"],
+        serde_json::json!(["src/app", ""])
+    );
+    std::fs::write(&f, "[1]").unwrap();
+    let o = args(f.to_str().unwrap());
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stdout).contains(r#""code":"op.bad_request""#));
+}
+
+#[test]
+fn create_dir_help_names_the_type_folder() {
+    // `index.create` takes `dir` vault-relative, type folder included (`Templates/gen`).
+    let out = run(&["index", "create", "--help"], b"");
+    let help = String::from_utf8(out.stdout).unwrap();
+    assert!(help.contains("including the type folder"), "{help}");
+    assert!(!help.contains("under the type directory"), "{help}");
 }

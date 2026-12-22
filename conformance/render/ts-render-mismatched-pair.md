@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: ts-render-mismatched-pair
+MDArtifact_Type: Snippet
 ---
+# ts-render-mismatched-pair
 
 ```text
 <VK-repo></VK-branch>

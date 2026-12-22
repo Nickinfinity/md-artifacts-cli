@@ -1,7 +1,7 @@
 ---
-artifactType: AIAgentsConfig
-title: Bare
+MDArtifact_Type: AIAgentsInstructions
 ---
+# Bare
 
 ```md
 hi

@@ -1,9 +1,8 @@
 ---
-artifactType: AIAgentsConfig
-title: Code reviewer
-language: md
+MDArtifact_Type: AIAgentsInstructions
 ---
+# Code reviewer
 
-```md
+%%MD:start%%
 review it
-```
+%%MD:end%%

@@ -1,0 +1,5 @@
+# Healing a note that is not an index is refused before any read of members.
+vault = "vault_delivery"
+params = { path = "Templates/plain.md", expectedHash = "0000000000000000000000000000000000000000000000000000000000000000" }
+expect_error = "index.not_index"
+expect_error_params = { path = "Templates/plain.md" }

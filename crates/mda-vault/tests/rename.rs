@@ -5,7 +5,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mda_vault::{Root, VaultError, content_hash, rename_new};
+mod fs_helpers;
+use fs_helpers::{content_hash, rename_new};
+use mda_vault::{Root, VaultError};
 
 const MAX: u64 = 1 << 20;
 

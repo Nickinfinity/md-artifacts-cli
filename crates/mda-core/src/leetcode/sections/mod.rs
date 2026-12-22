@@ -1,5 +1,5 @@
-//! Body sections (TS `leetcode-sections.helpers.ts`): description, examples, the two case suites,
-//! and the `# Setup` / `# Solutions` / `# Attempts` trees (`tree`). Pure, never fails: an absent or
+//! Body sections (TS `leetcode-sections.helpers.ts`): title (the H1), statement, `## Rules`,
+//! examples, the two case suites, and the `## Setup` / `## Solutions` / `## Attempts` trees (`tree`). Pure, never fails: an absent or
 //! malformed section is the empty value. The pre-flight lookahead splits (`(?=^## )`, `(?=^### )`)
 //! are line scanners (`tree::split_before`). Heading regexes use `JS_S`, never Rust `\s`.
 
@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use super::bounds::{boundary_outside_fence, section_bounds};
-use super::config::{ConfigSpan, extract_config_blocks};
+use super::config::{ConfigSpan, FrontmatterBlock, extract_config_blocks};
 use super::model::{CaseValue, Example, OrderedMap, TestCase};
 use super::safe_json::safe_json;
 use crate::parse::text::{JS_S, compile, js_trim};
@@ -20,6 +20,7 @@ pub(crate) use tree::{extract_attempts, extract_setups, extract_solutions};
 static TESTS_RE: LazyLock<Regex> = LazyLock::new(|| compile(&format!("(?m)^## Tests{JS_S}*$")));
 static FINAL_TESTS_RE: LazyLock<Regex> =
     LazyLock::new(|| compile(&format!("(?m)^## Final Tests{JS_S}*$")));
+static RULES_RE: LazyLock<Regex> = LazyLock::new(|| compile(&format!("(?m)^## Rules{JS_S}*$")));
 static EXAMPLES_RE: LazyLock<Regex> =
     LazyLock::new(|| compile(&format!("(?m)^## Examples{JS_S}*$")));
 static EXAMPLE_FENCE: LazyLock<Regex> = LazyLock::new(|| compile(r"(?s)```example\r?\n(.*?)```"));
@@ -52,15 +53,42 @@ pub(crate) static CASE_SECTIONS: CaseSections = CaseSections {
     final_tests: &FINAL_TESTS_RE,
 };
 
-/// `^#{1,2} ` on a line (a `##` section's boundary).
-fn is_h1_or_h2(line: &str) -> bool {
-    line.starts_with("# ") || line.starts_with("## ")
+/// `^## ` on a line: a section's boundary (children are `###` and deeper).
+pub(crate) fn is_section(line: &str) -> bool {
+    line.starts_with("## ")
 }
 
-/// Body of a `##` section: after its heading to the next `#`/`##` heading outside a fence.
+/// Body of a `##` section: after its heading to the next `##` heading outside a fence.
 fn extract_section<'a>(body: &'a str, heading: &Regex) -> Option<&'a str> {
-    let b = section_bounds(body, heading, &is_h1_or_h2)?;
+    let b = section_bounds(body, heading, &is_section)?;
     body.get(b.heading_end..b.body_end)
+}
+
+/// The H1 right after the frontmatter (the title) and the body past its line. After a read block
+/// the H1 is the title; a title holding a JS line terminator is none (the old `title:` line rule);
+/// after a skipped block the line is dropped, titleless; with no block there is no H1 rule.
+pub(crate) fn split_title(body: &str, block: FrontmatterBlock) -> (String, &str) {
+    let head = crate::document::head::Head::scan(body);
+    let Some(t) = head.title.filter(|_| block != FrontmatterBlock::Absent) else {
+        return (String::new(), body);
+    };
+    let rest = body.get(head.title_end..).unwrap_or(body);
+    let readable = block == FrontmatterBlock::Read && !t.contains(['\r', '\u{2028}', '\u{2029}']);
+    (if readable { t } else { String::new() }, rest)
+}
+
+/// The statement: `rest` (the body past the H1) up to the first heading outside a fence, minus
+/// every config-fence span, trimmed (TS `extractDescription`).
+///
+/// # Examples
+///
+/// ```text
+/// extract_description("Prose.\n\n```yaml leetcode\nreturns: int\n```\n\n## Examples") == "Prose."
+/// ```
+pub(crate) fn extract_description(rest: &str) -> String {
+    let end = boundary_outside_fence(rest, 0, &is_heading);
+    let text = rest.get(..end).unwrap_or(rest);
+    js_trim(&without_spans(text, &extract_config_blocks(rest).spans)).to_owned()
 }
 
 /// `^#+ ` on a line: any Markdown heading.
@@ -68,18 +96,15 @@ fn is_heading(line: &str) -> bool {
     line.trim_start_matches('#').starts_with(' ') && line.starts_with('#')
 }
 
-/// Prose before the first heading outside a fence, minus every config-fence span, trimmed (TS
-/// `extractDescription`).
+/// The `## Rules` section (its `###` children included), trimmed; `None` without the heading.
 ///
 /// # Examples
 ///
 /// ```text
-/// extract_description("Prose.\n\n```yaml leetcode\nreturns: int\n```\n\n## Examples") == "Prose."
+/// extract_rules("## Rules\n- a\n### Markup contract\nb\n## Examples") == Some("- a\n### Markup contract\nb")
 /// ```
-pub(crate) fn extract_description(body: &str) -> String {
-    let end = boundary_outside_fence(body, 0, &is_heading);
-    let text = body.get(..end).unwrap_or(body);
-    js_trim(&without_spans(text, &extract_config_blocks(body).spans)).to_owned()
+pub(crate) fn extract_rules(body: &str) -> Option<String> {
+    extract_section(body, &RULES_RE).map(|t| js_trim(t).to_owned())
 }
 
 /// `text` with each span's characters removed; a span at or past the end stops the walk, one

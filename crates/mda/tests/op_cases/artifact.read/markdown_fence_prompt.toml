@@ -1,0 +1,5 @@
+# D-118: an AIPrompt's language is fixed to Markdown, so a fenced payload (any info) is refused.
+vault = "vault_mdfence"
+params = { path = "AIPrompts/prompt.md" }
+expect_error = "artifact.markdown_fence"
+expect_error_params = { path = "AIPrompts/prompt.md" }

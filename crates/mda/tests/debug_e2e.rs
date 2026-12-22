@@ -5,7 +5,7 @@ mod common;
 use common::{bin, json_lines, run};
 use std::process::Stdio;
 
-const INIT: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":"2.0"}}"#;
+const INIT: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":"3.0"}}"#;
 const OPS: &str = r#"{"jsonrpc":"2.0","id":2,"method":"system.ops"}"#;
 
 fn tmp(name: &str) -> std::path::PathBuf {
@@ -159,7 +159,7 @@ fn debug_write_keeps_model_values_out_of_stderr() {
     let m = d.join("m.json");
     std::fs::write(
         &m,
-        r#"{"artifactType":"Template","title":"N","blocks":[{"language":"ts","code":"marker-9c1e"}]}"#,
+        r#"{"artifactType":"Template","title":"n","blocks":[{"language":"ts","code":"marker-9c1e"}]}"#,
     )
     .unwrap();
     let out = run(
@@ -248,7 +248,7 @@ fn debug_index_run_does_not_log_values() {
     assert!(err.contains("index.run"), "{err}");
     assert!(String::from_utf8(out.stdout).unwrap().contains("1 written"));
     assert!(
-        std::fs::read_to_string(ws.join("Edit me.ts"))
+        std::fs::read_to_string(ws.join("edit.ts"))
             .unwrap()
             .contains("marker-9c4d")
     );
@@ -280,7 +280,7 @@ fn debug_vars_set_keeps_values_out_of_stderr() {
         &d,
     );
     let v = d.to_str().unwrap();
-    let h = "c42fac55361cbad76ff13f44e1429d039493ed1d46e60598e4774ba30b03b0cb";
+    let h = "32ccfef0c27d898dc312f620d16a39d9da993490b37455bd72a5909e775e7a92";
     let args = |lvl: &'static str| {
         [
             "--vault",
@@ -365,14 +365,15 @@ fn debug_varsets_apply_keeps_values_out() {
 }
 
 /// `seen` proves the secret file was actually processed: `Some(bytes)` = its migrated content,
-/// `None` = its path appears on stdout (validate lists it: its secret sits in an untagged fence).
+/// `None` = its path appears on stdout (validate lists it: its secret sits in a fence with a syntax error).
 fn debug_vault_run(tag: &str, args: &[&str], ops: &[&str], seen: Option<&str>) {
     let v = tmp(tag);
-    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/vault_migrate");
+    let src =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/vault_validate");
     common::copy_tree(&src, &v);
     std::fs::write(
         v.join("Variables/s.md"),
-        "---\nartifactType: Variables\ntitle: S\n---\n\n```yaml\nVK-a: SECRET-mig-77\n```\n",
+        "---\nMDArtifact_Type: Variables\n---\n# S\n\n```yaml VKs\nVK-a: 'SECRET-mig-77\n```\n",
     )
     .unwrap();
     let mut a = vec!["--vault", v.to_str().unwrap(), "--debug"];

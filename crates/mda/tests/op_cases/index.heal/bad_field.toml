@@ -1,0 +1,5 @@
+# Unknown fields are refused.
+vault = "vault_delivery"
+params = { path = "Templates/heal/idx_heal.md", expectedHash = "0", x = 1 }
+expect_error = "op.bad_request"
+expect_error_params = { reason = "unknown field `x`, expected one of `path`, `expectedHash`, `removeMissing`" }

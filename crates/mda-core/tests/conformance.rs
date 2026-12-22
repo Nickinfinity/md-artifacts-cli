@@ -2,7 +2,7 @@
 //! handler in `run_case`, not a change to the walker.
 #![allow(clippy::unwrap_used, clippy::expect_used)] // test file: a failing test is the point
 
-use mda_core::serialize::SerializeError;
+use mda_core::document::SerializeError;
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -24,10 +24,6 @@ struct Case {
     /// Render only: the block to select (`render_artifact`'s `block`).
     block: Option<usize>,
     path: Option<String>,
-    /// Migrate only: `frontmatter` | `vks`.
-    migration: Option<String>,
-    /// Migrate only: the expected skip code (no `expected` then).
-    skip: Option<String>,
     /// LeetCode only: the TS helper test file the case exercises (W4 Q-23), named in failures.
     group: Option<String>,
     #[allow(dead_code)] // reason: provenance, read by humans
@@ -71,7 +67,8 @@ fn run_parse(dir: &Path, c: &Case) -> Result<(), String> {
     };
     let io = |e: std::io::Error| format!("{}: {e}", c.id);
     let bytes = std::fs::read(dir.join(&c.input)).map_err(io)?;
-    let parsed = mda_core::parse::parse_from_content(&mda_core::parse::decode(&bytes), path);
+    let parsed =
+        mda_core::document::DocumentParser::new().parse(&mda_core::parse::decode(&bytes), path);
     let got = serde_json::to_value(parsed).map_err(|e| format!("{}: {e}", c.id))?;
     let want = std::fs::read_to_string(dir.join(exp)).map_err(io)?;
     let want: serde_json::Value =
@@ -92,7 +89,8 @@ fn run_serialize(dir: &Path, c: &Case) -> Result<(), String> {
     let model = std::fs::read_to_string(dir.join(&c.input)).map_err(io)?;
     let model: mda_core::model::ArtifactModel =
         serde_json::from_str(&model).map_err(|e| format!("{}: model: {e}", c.id))?;
-    let got = mda_core::serialize::serialize(&model, MAX)
+    let got = mda_core::document::DocumentWriter::new()
+        .write(&model, MAX)
         .map_err(|e| format!("{}: refused {e:?}", c.id))?;
     let want = std::fs::read_to_string(dir.join(exp)).map_err(io)?;
     same_lines(&c.id, &got, &want)
@@ -119,35 +117,12 @@ fn run_idempotent(dir: &Path, c: &Case) -> Result<(), String> {
     };
     let bytes = std::fs::read(dir.join(&c.input)).map_err(|e| format!("{}: {e}", c.id))?;
     let text = mda_core::parse::decode(&bytes);
-    let parsed = mda_core::parse::parse_from_content(&text, path);
-    let model = mda_core::serialize::from_parsed(&parsed);
-    let got = mda_core::serialize::serialize(&model, MAX)
+    let parsed = mda_core::document::DocumentParser::new().parse(&text, path);
+    let model = mda_core::document::DocumentMapper.model_of(&parsed);
+    let got = mda_core::document::DocumentWriter::new()
+        .write(&model, MAX)
         .map_err(|e| format!("{}: refused {e:?}", c.id))?;
     same_lines(&c.id, &got, &text)
-}
-
-/// Migrate: decode the input, run the core rewrite, compare the exact output bytes (`expected`), the
-/// skip code (`skip`), or "no change" (neither).
-fn run_migrate(dir: &Path, c: &Case) -> Result<(), String> {
-    use mda_core::migrate::frontmatter;
-    let bytes = std::fs::read(dir.join(&c.input)).map_err(|e| format!("{}: {e}", c.id))?;
-    let text = mda_core::parse::decode(&bytes);
-    let got = match c.migration.as_deref() {
-        Some("frontmatter") => frontmatter::rewrite(&text).map(|r| r.map(|r| r.content)),
-        m => return Err(format!("{}: migrate needs migration, got {m:?}", c.id)),
-    };
-    match (got, &c.expected, &c.skip) {
-        (Ok(Some(out)), Some(exp), None) => {
-            let want = std::fs::read(dir.join(exp)).map_err(|e| format!("{}: {e}", c.id))?;
-            same_lines(&c.id, &out, &String::from_utf8_lossy(&want))
-        }
-        (Ok(None), None, None) => Ok(()),
-        (Err(s), None, Some(code)) if s.code() == code => Ok(()),
-        (got, exp, skip) => Err(format!(
-            "{}: got {got:?}, want expected={exp:?} skip={skip:?}",
-            c.id
-        )),
-    }
 }
 
 /// Parse + render the input with the client values; compares the whole `Rendered` JSON, so a
@@ -165,7 +140,8 @@ fn run_render(dir: &Path, c: &Case) -> Result<(), String> {
     };
     check_values(&values).map_err(|e| format!("{}: values: {}", c.id, e.code))?;
     let bytes = std::fs::read(dir.join(&c.input)).map_err(io)?;
-    let parsed = mda_core::parse::parse_from_content(&mda_core::parse::decode(&bytes), path);
+    let parsed =
+        mda_core::document::DocumentParser::new().parse(&mda_core::parse::decode(&bytes), path);
     let r = render_artifact(&parsed, c.block, None, &values)
         .map_err(|e| format!("{}: refused {e:?}", c.id))?;
     let got = serde_json::to_value(r).map_err(|e| format!("{}: {e}", c.id))?;
@@ -225,7 +201,9 @@ fn run_leetcode(dir: &Path, c: &Case) -> Result<(), String> {
     let io = |e: std::io::Error| format!("{id}: {e}");
     let bytes = std::fs::read(dir.join(&c.input)).map_err(io)?;
     let src = mda_core::parse::decode(&bytes);
-    let exercise = guarded(&id, || mda_core::leetcode::parse(&src))?;
+    let exercise = guarded(&id, || {
+        mda_core::payload::LEETCODE_SECTIONS.read_exercise(&src)
+    })?;
     let got = serde_json::to_value(exercise).map_err(|e| format!("{id}: {e}"))?;
     // Hostile inputs: output bounded by a constant times the input (W4 Q-40).
     let out_len = serde_json::to_string(&got).map_or(0, |s| s.len());
@@ -254,7 +232,6 @@ fn run_case(dir: &Path, c: &Case) -> Result<(), String> {
         "serialize" => run_serialize(dir, c),
         "render" => run_render(dir, c),
         "idempotent" => run_idempotent(dir, c),
-        "migrate" => run_migrate(dir, c),
         "leetcode" => run_leetcode(dir, c),
         k => Err(format!("{}: unknown kind {k}", c.id)),
     }
@@ -299,7 +276,7 @@ fn check(dir: &Path) -> Result<(), Vec<String>> {
         }
     }
     let mut files = Vec::new();
-    for sub in ["parse", "serialize", "render", "migrate", "leetcode"] {
+    for sub in ["parse", "serialize", "render", "leetcode"] {
         walk(&dir.join(sub), &mut files);
     }
     for f in files {
@@ -317,8 +294,13 @@ fn real_manifest_ok() {
 }
 
 /// Parse cases the serializer refuses by design (B-RISK 3): id -> reason. Anything else refused fails.
-/// Empty since W7e: the one entry was a legacy duplicate-key body, a dialect no longer read.
-const ROUND_TRIP_REFUSALS: &[(&str, &str, &str)] = &[];
+/// W7: a note whose only fence is the defaults fence reads as code with language `yaml VKs`; written
+/// back it would be a defaults fence with no payload, so the writer refuses it.
+const ROUND_TRIP_REFUSALS: &[(&str, &str, &str)] = &[(
+    "fp-the-vars-section-is-not-written-into-the-payload",
+    "artifact.unrepresentable",
+    "language yaml VKs is the defaults fence",
+)];
 
 /// D-9: every clean `parse` case re-serializes through the guard (`Ok` is the assertion).
 #[test]
@@ -329,22 +311,24 @@ fn parse_cases_round_trip() {
     let (mut bad, mut seen) = (Vec::new(), Vec::new());
     for c in m.cases.iter().filter(|c| c.kind == "parse") {
         let content = mda_core::parse::decode(&std::fs::read(dir.join(&c.input)).unwrap());
-        let p = mda_core::parse::parse_from_content(&content, c.path.as_deref().unwrap());
+        let p =
+            mda_core::document::DocumentParser::new().parse(&content, c.path.as_deref().unwrap());
         if p.vars_error.is_some()
             || p.blocks.iter().any(|b| b.vars_error.is_some())
             || p.frontmatter.index == Some(true)
-            || mda_core::parse::is_flagged(&content)
+            || mda_core::document::DocumentParser::new().is_flagged(&content)
         {
             continue;
         }
-        let model = mda_core::serialize::from_parsed(&p);
-        if let Err(e) = mda_core::serialize::serialize(&model, MAX) {
+        let model = mda_core::document::DocumentMapper.model_of(&p);
+        if let Err(e) = mda_core::document::DocumentWriter::new().write(&model, MAX) {
             seen.push(c.id.as_str());
             let code = match &e {
                 SerializeError::Vars(v) => v.code,
                 SerializeError::Field { .. } => "artifact.unrepresentable",
                 SerializeError::Vks(_) => "vks.unrepresentable",
                 SerializeError::TooLarge { .. } => "file.too_large",
+                SerializeError::Unsupported(_) => "artifact.unsupported_type",
             };
             if !ROUND_TRIP_REFUSALS
                 .iter()

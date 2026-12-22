@@ -1,0 +1,6 @@
+# W9 F9.3 sink: a rewrite of a note with two WholeFile defaults fences writes nothing.
+vault = "vault_defaults"
+params = { path = "Templates/Two_Fences.md", expectedHash = "7d0889dac00bc5a9836130c8fd350375a6293300dd08e8b2dbeea6cde2014296", model = { artifactType = "Template", title = "Two_Fences", blocks = [{ code = "y" }] } }
+expect_error = "artifact.defaults_duplicate"
+expect_error_params = { path = "Templates/Two_Fences.md" }
+expect_files = { "Templates/Two_Fences.md" = "---\nMDArtifact_Type: Template\n---\n# Two_Fences\n\n```ts\nexport const <VK-a> = 1;\n```\n\n```yaml VKs\nVK-a: x\n```\n\n```yaml VKs\nVK-a: y\n```\n" }

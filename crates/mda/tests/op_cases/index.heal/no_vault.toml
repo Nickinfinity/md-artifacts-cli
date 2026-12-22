@@ -1,0 +1,3 @@
+# No --vault: refused before any path.
+params = { path = "Templates/heal/idx_heal.md", expectedHash = "0" }
+expect_error = "vault.not_selected"

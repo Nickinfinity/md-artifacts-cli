@@ -3,7 +3,7 @@ params = { query = "LOCALHOST" }
 [[expect.files]]
 path = "Variables/dev.md"
 name = "dev"
-title = "Dev"
+title = "dev"
 tags = ["api"]
 shape = "flat"
 [[expect.files.subsets]]

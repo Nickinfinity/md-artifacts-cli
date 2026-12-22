@@ -1,7 +1,7 @@
-%%oa:start A%%
+%%MD:start A%%
 one
-%%oa:end%%
+%%MD:end%%
 ***
-%%oa:start B%%
+%%MD:start B%%
 two
-%%oa:end%%
+%%MD:end%%

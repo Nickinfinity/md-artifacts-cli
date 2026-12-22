@@ -1,2 +1,2 @@
 params = { type = "Snippet", title = "Button Group" }
-expect = { fileName = "button-group", ok = true }
+expect = { fileName = "Button_Group", ok = true }

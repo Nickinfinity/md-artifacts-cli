@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "Templates/sub/widget.md", expectedHash = "dfb8eaca9f611de341f5176b4e6bc16256a221a5f0b89bbf812aaa96e1abc6a0", newPath = "Templates/sub/w2.md" }
-expect = { path = "Templates/sub/w2.md", hash = "dfb8eaca9f611de341f5176b4e6bc16256a221a5f0b89bbf812aaa96e1abc6a0", warnings = [{ code = "rename.index_link", params = { index = "Templates/index.md", link = "sub/widget.md" } }, { code = "rename.index_link", params = { index = "Templates/sub/nested-index.md", link = "widget" } }] }
+params = { path = "Templates/sub/widget.md", expectedHash = "ebad03bc8b3afb3ecc08fc1dbb7e76ce4e003e96ab0decf3ea63bf8167710338", newPath = "Templates/sub/w2.md" }
+expect = { path = "Templates/sub/w2.md", hash = "ebad03bc8b3afb3ecc08fc1dbb7e76ce4e003e96ab0decf3ea63bf8167710338", warnings = [{ code = "rename.index_link", params = { index = "Templates/index.md", link = "sub/widget.md" } }, { code = "rename.index_link", params = { index = "Templates/sub/nested-index.md", link = "widget" } }] }
 expect_files = { "Templates/sub/widget.md" = false }

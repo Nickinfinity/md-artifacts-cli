@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: S
+MDArtifact_Type: Snippet
 ---
+# s
 
 ```bash
 echo s

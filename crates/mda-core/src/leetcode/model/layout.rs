@@ -59,6 +59,7 @@ pub enum LayoutField {
     Params,
     Returns,
     Description,
+    Rules,
     Examples(usize),
     Tests(usize),
     FinalTests(usize),
@@ -77,6 +78,8 @@ pub enum LayoutField {
 }
 
 /// One block: its raw text, its kind, the fields it feeds (empty for headings, prose, blank runs).
+///
+/// Pattern: Value Object (layout block).
 ///
 /// # Examples
 ///

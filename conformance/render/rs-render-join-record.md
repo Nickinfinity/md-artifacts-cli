@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-join-record
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-join-record
 
 ```js
 <VK-join:db>

@@ -1,0 +1,5 @@
+# W9 (D-122, D-130): an index note has one defaults fence
+vault = "vault_defaults"
+params = { path = "Templates/Index_Two.md" }
+expect_error = "artifact.defaults_duplicate"
+expect_error_params = { path = "Templates/Index_Two.md" }

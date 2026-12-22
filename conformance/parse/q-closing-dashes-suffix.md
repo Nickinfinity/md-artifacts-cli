@@ -1,6 +1,6 @@
 ---
-artifactType: Command
-title: T
+MDArtifact_Type: Command
+tags: [t]
 ---x
 
 ```bash

@@ -2,9 +2,9 @@
   "blocks": [],
   "code": "# Reviewer\n\nReview <VK-repo> and report findings.\n\n```bash\nnpm test\n```",
   "fileName": "reviewer",
-  "filePath": "AIAgentsConf/reviewer.md",
+  "filePath": "AIAgentsInstructions/reviewer.md",
   "frontmatter": {
-    "artifactType": "AIAgentsConfig",
+    "artifactType": "AIAgentsInstructions",
     "language": "markdown",
     "target": "CLAUDE.md",
     "title": "Code reviewer"

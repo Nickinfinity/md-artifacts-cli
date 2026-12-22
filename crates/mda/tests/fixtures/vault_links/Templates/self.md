@@ -1,7 +1,8 @@
 ---
-artifactType: Template
-title: Self
-index: true
+MDArtifact_Type: Template
+MDArtifact_Index: true
 ---
+# self
 
-[[self]]
+> [!example] Index:
+> - [[self]]

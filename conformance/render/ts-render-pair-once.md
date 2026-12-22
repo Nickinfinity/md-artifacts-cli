@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: ts-render-pair-once
+MDArtifact_Type: Snippet
 ---
+# ts-render-pair-once
 
 ```text
 Review <VK-repo></VK-repo> now.

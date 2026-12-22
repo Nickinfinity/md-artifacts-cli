@@ -1,4 +1,4 @@
-%%oa:start%%
+%%MD:start%%
 ***
 intro
 
@@ -6,4 +6,4 @@ intro
 
 outro
 ***
-%%oa:end%%
+%%MD:end%%

@@ -38,6 +38,8 @@ pub enum TypesCmd {
 }
 
 /// A location on the command line (`--at`, never `--vault`: that is the global session flag).
+///
+/// Pattern: DTO (CLI arguments).
 #[derive(clap::Args)]
 pub struct LocationArgs {
     /// The vault (absolute after resolving); omitted = the session vault.
@@ -133,8 +135,7 @@ pub(super) fn success(op: &str, v: &Value) -> Option<String> {
         "types.set_enabled" => {
             if v["enabled"] == true {
                 // The response names the type, not its dir: the registry (re-exported) has it.
-                let dir = mda_ops::TYPES
-                    .iter()
+                let dir = mda_ops::KindRegistry::descriptors()
                     .find(|t| json!(t.artifact_type) == v["type"])
                     .map_or("?", |t| t.dir);
                 let made = if v["created"] == true {

@@ -1,8 +1,9 @@
 ---
-artifactType: Snippet
-title: Plain Text Snippet
-description: Plain text with no language field and a bare code fence.
+MDArtifact_Type: Snippet
 ---
+# Plain Text Snippet
+Plain text with no language field and a bare code fence.
+
 <!-- canonical: single-block snippet, plain text (bare fence), no language key, no vars, no tags -->
 
 ```

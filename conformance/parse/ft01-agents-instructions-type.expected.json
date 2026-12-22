@@ -1,0 +1,12 @@
+{
+  "blocks": [],
+  "code": "You are a reviewer.",
+  "fileName": "reviewer",
+  "filePath": "AIAgentsInstructions/reviewer.md",
+  "frontmatter": {
+    "artifactType": "AIAgentsInstructions",
+    "language": "text"
+  },
+  "relativePath": "reviewer.md",
+  "vars": []
+}

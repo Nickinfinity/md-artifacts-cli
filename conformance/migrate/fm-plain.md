@@ -1,4 +1,0 @@
-## heading
-```bash
-echo hi
-```

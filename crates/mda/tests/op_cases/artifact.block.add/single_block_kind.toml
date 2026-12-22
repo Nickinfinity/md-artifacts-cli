@@ -1,0 +1,6 @@
+# 🔒 F8.7: a Template holds one block: refused, the bytes are kept.
+vault = "vault_blocks"
+params = { path = "Templates/tpl.md", expectedHash = "165437087076292eb782f09804437e567948445dda9b0cf761b4d866d79ad24f", heading = "B", code = "d" }
+expect_error = "artifact.unrepresentable"
+expect_error_params = { field = "blocks", reason = "multi_block" }
+expect_files = { "Templates/tpl.md" = "---\nMDArtifact_Type: Template\n---\n# tpl\n\n```ts\nx\n```\n" }

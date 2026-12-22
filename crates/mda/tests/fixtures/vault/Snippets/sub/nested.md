@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: Nested
+MDArtifact_Type: Snippet
 ---
+# nested
 
 ```bash
 echo nested

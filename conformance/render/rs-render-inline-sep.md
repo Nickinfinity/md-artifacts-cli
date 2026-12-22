@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-inline-sep
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-inline-sep
 
 ```js
 [<VK-each:env:", ">"<VK-env>"<VK-end:env>]

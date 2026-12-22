@@ -36,13 +36,6 @@
     {
       "code": "leetcode.config.unknown_key",
       "params": {
-        "key": "titel",
-        "suggestion": "title"
-      }
-    },
-    {
-      "code": "leetcode.config.unknown_key",
-      "params": {
         "key": "packagse",
         "suggestion": "packages"
       }

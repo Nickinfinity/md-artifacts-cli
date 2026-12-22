@@ -1,0 +1,5 @@
+# F8.7: a block is appended to a multi-block note; the others are untouched.
+vault = "vault_blocks"
+params = { path = "Snippets/trio.md", expectedHash = "0b2b64879e364f21444632d8fa53eab0653b3cdfca666f15a9d80726a9d36597", heading = "D", code = "d", language = "bash" }
+expect = { path = "Snippets/trio.md", hash = "feaa0e06bde9ddf04ecf77fdf5ea9650a4c472e1e4f8ca31623ba4d33c23d2be" }
+expect_files = { "Snippets/trio.md" = "---\nMDArtifact_Type: Snippet\n---\n# trio\n\n## A\n\n```sh\na\n```\n\n## B\n\n```sh\nb\n```\n\n## C\n\n```sh\nc\n```\n\n## D\n\n```bash\nd\n```\n" }

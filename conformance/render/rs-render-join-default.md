@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-join-default
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-join-default
 
 ```js
 <VK-join:env>

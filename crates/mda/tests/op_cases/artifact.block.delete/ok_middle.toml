@@ -1,0 +1,5 @@
+# F8.7: delete one of three blocks: the note stays multi-block under its name.
+vault = "vault_blocks"
+params = { path = "Snippets/trio.md", expectedHash = "0b2b64879e364f21444632d8fa53eab0653b3cdfca666f15a9d80726a9d36597", index = 1 }
+expect = { path = "Snippets/trio.md", hash = "bbfc12df056a262cf7ac66e19d55a944ba48a67df9b810143c396319c426431c" }
+expect_files = { "Snippets/trio.md" = "---\nMDArtifact_Type: Snippet\n---\n# trio\n\n## A\n\n```sh\na\n```\n\n## C\n\n```sh\nc\n```\n" }

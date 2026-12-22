@@ -1,14 +1,13 @@
 ---
-artifactType: AIAgentsConfig
-title: Code reviewer
-language: md
-provider: Claude
-model: Opus
-version: 4.8
+MDArtifact_Type: AIAgentsInstructions
+AIAgentsIns_Provider: Claude
+AIAgentsIns_Model: Opus
+AIAgentsIns_Version: 4.8
 tags:
   - review
 ---
+# Code reviewer
 
-```md
+%%MD:start%%
 review it
-```
+%%MD:end%%

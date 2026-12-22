@@ -3,7 +3,7 @@
 
 use mda_core::model::ParsedVar;
 use mda_core::render::Values;
-use mda_core::varset::{Action, apply};
+use mda_core::varset::{Action, SetApplier};
 use mda_core::vks::VksValue;
 
 fn t(n: &str, v: &str) -> ParsedVar {
@@ -32,7 +32,7 @@ fn st(x: &str) -> VksValue {
 #[allow(clippy::cognitive_complexity)] // reason: one flat sequence of ported TS cases, no branching
 fn apply_ports_ts() {
     // empty current + set -> all filled
-    let a = apply(
+    let a = SetApplier::new().apply(
         &Values::new(),
         &set(&[("VK-host", "localhost"), ("VK-port", "3000")]),
     );
@@ -43,14 +43,14 @@ fn apply_ports_ts() {
         cur(&[("VK-host", "localhost"), ("VK-port", "3000")])
     );
     // :70 filled row carries oldValue "" and the set's newValue
-    let a = apply(&Values::new(), &set(&[("VK-x", "val")]));
+    let a = SetApplier::new().apply(&Values::new(), &set(&[("VK-x", "val")]));
     let c = find(&a, "VK-x");
     assert_eq!(
         (&c.old_value, &c.new_value, c.action),
         (&st(""), &st("val"), Action::Filled)
     );
     // overridden, new value wins
-    let a = apply(
+    let a = SetApplier::new().apply(
         &cur(&[("VK-host", "old.example.com"), ("VK-port", "8080")]),
         &set(&[("VK-host", "new.example.com"), ("VK-port", "3000")]),
     );
@@ -73,7 +73,7 @@ fn apply_ports_ts() {
         cur(&[("VK-host", "new.example.com"), ("VK-port", "3000")])
     );
     // kept
-    let a = apply(
+    let a = SetApplier::new().apply(
         &cur(&[("VK-keep", "preserved")]),
         &set(&[("VK-other", "unrelated")]),
     );
@@ -84,7 +84,7 @@ fn apply_ports_ts() {
     );
     assert_eq!(a.values["VK-keep"], st("preserved"));
     // mix of filled, overridden, kept
-    let a = apply(
+    let a = SetApplier::new().apply(
         &cur(&[("VK-keep", "stay"), ("VK-override", "old")]),
         &set(&[("VK-override", "new"), ("VK-fill", "fresh")]),
     );
@@ -101,7 +101,7 @@ fn apply_ports_ts() {
     );
     assert_eq!(a.changes.len(), 3);
     // :139 chained apply
-    let first = apply(
+    let first = SetApplier::new().apply(
         &Values::new(),
         &set(&[
             ("VK-host", "first-host"),
@@ -117,7 +117,7 @@ fn apply_ports_ts() {
             ("VK-only-in-first", "one")
         ])
     );
-    let second = apply(
+    let second = SetApplier::new().apply(
         &first.values,
         &set(&[("VK-host", "second-host"), ("VK-new", "fresh")]),
     );
@@ -135,7 +135,7 @@ fn apply_ports_ts() {
     assert_eq!(find(&second, "VK-only-in-first").action, Action::Kept);
     assert_eq!(find(&second, "VK-new").action, Action::Filled);
     // empty set value fills, still "filled"
-    let a = apply(&Values::new(), &set(&[("VK-x", "")]));
+    let a = SetApplier::new().apply(&Values::new(), &set(&[("VK-x", "")]));
     let c = find(&a, "VK-x");
     assert_eq!(
         (&c.old_value, &c.new_value, c.action),
@@ -143,7 +143,7 @@ fn apply_ports_ts() {
     );
     assert_eq!(a.values["VK-x"], st(""));
     // empty set value over existing -> overridden with empty newValue
-    let a = apply(&cur(&[("VK-x", "previous")]), &set(&[("VK-x", "")]));
+    let a = SetApplier::new().apply(&cur(&[("VK-x", "previous")]), &set(&[("VK-x", "")]));
     let c = find(&a, "VK-x");
     assert_eq!(
         (&c.old_value, &c.new_value, c.action),
@@ -151,7 +151,7 @@ fn apply_ports_ts() {
     );
     assert_eq!(a.values["VK-x"], st(""));
     // merged final state of the union
-    let a = apply(
+    let a = SetApplier::new().apply(
         &cur(&[("VK-a", "A"), ("VK-b", "B")]),
         &set(&[("VK-b", "B-NEW"), ("VK-c", "C")]),
     );
@@ -160,23 +160,23 @@ fn apply_ports_ts() {
         cur(&[("VK-a", "A"), ("VK-b", "B-NEW"), ("VK-c", "C")])
     );
     // one change per union name, in name order, no duplicates
-    let a = apply(
+    let a = SetApplier::new().apply(
         &cur(&[("VK-a", "1"), ("VK-b", "2")]),
         &set(&[("VK-b", "two"), ("VK-c", "3")]),
     );
     let names: Vec<_> = a.changes.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["VK-a", "VK-b", "VK-c"]);
-    let a = apply(&cur(&[("VK-x", "old")]), &set(&[("VK-x", "new")]));
+    let a = SetApplier::new().apply(&cur(&[("VK-x", "old")]), &set(&[("VK-x", "new")]));
     assert_eq!(a.changes.len(), 1);
     assert_eq!(a.changes[0].action, Action::Overridden);
     // both empty
-    let a = apply(&Values::new(), &[]);
+    let a = SetApplier::new().apply(&Values::new(), &[]);
     assert!(a.values.is_empty() && a.changes.is_empty());
     // purity: inputs unchanged
     let c = cur(&[("VK-x", "orig")]);
     let sv0 = set(&[("VK-x", "changed"), ("VK-new", "fresh")]);
     let snapshot = sv0.clone();
-    let _ = apply(&c, &sv0);
+    let _ = SetApplier::new().apply(&c, &sv0);
     assert_eq!(c, cur(&[("VK-x", "orig")]));
     assert_eq!(sv0, snapshot);
 }
@@ -191,18 +191,18 @@ fn apply_structured_and_old_empty() {
         name: "VK-a".into(),
         value: rec.clone(),
     }];
-    let a = apply(&cur(&[("VK-a", "s")]), &set);
+    let a = SetApplier::new().apply(&cur(&[("VK-a", "s")]), &set);
     assert_eq!(a.values["VK-a"], rec);
     assert_eq!(a.changes[0].new_value, rec);
     // no current value: oldValue is Str(""), never omitted
-    let a = apply(&Values::new(), &[t("VK-z", "q")]);
+    let a = SetApplier::new().apply(&Values::new(), &[t("VK-z", "q")]);
     assert_eq!(a.changes[0].old_value, VksValue::Str(String::new()));
     assert_eq!(a.changes[0].action, Action::Filled);
 }
 
 #[test]
 fn legacy_dup_last_wins() {
-    let a = apply(&Values::new(), &[t("VK-a", "1"), t("VK-a", "2")]);
+    let a = SetApplier::new().apply(&Values::new(), &[t("VK-a", "1"), t("VK-a", "2")]);
     assert_eq!(a.values, cur(&[("VK-a", "2")]));
     assert_eq!(a.changes.len(), 1);
 }

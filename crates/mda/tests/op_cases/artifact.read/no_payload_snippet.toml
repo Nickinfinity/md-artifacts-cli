@@ -1,0 +1,5 @@
+# The same for a Snippet whose body has no fence.
+vault = "vault_nopayload"
+params = { path = "Snippets/nofence.md" }
+expect_error = "artifact.no_payload"
+expect_error_params = { path = "Snippets/nofence.md" }

@@ -1,0 +1,6 @@
+# 🔒 W13 (D-186): renaming into a new folder `SUB` beside the existing `sub` is refused; the source keeps its bytes.
+vault = "vault"
+params = { path = "Snippets/hello.md", expectedHash = "1c53d97d3cc4414fa544b128426d13a97ff73b768ff49093815f3b84a2d1a9d3", newPath = "Snippets/SUB/hello.md" }
+expect_error = "file.exists"
+expect_error_params = { path = "Snippets/sub" }
+expect_files = { "Snippets/SUB/hello.md" = false, "Snippets/sub/hello.md" = false, "Snippets/hello.md" = "---\nMDArtifact_Type: Snippet\ntags: [fixture]\n---\n# hello\nFixture snippet\n\n```bash\necho <VK-greeting> <VK-name>\n```\n\nvars:\n```yaml VKs\nVK-greeting: marker-7f3a\n```\n" }

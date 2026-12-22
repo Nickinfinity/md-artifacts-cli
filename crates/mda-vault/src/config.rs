@@ -8,8 +8,10 @@ use std::path::{Path, PathBuf};
 
 use mda_core::registry::ArtifactType;
 
+use mda_core::hash::ContentHash;
+
+use crate::VaultError;
 use crate::contain::MAX_PATH_BYTES;
-use crate::{Root, VaultError, contain, content_hash, create_new, read_bounded, replace};
 
 /// Largest config file read; checked on metadata before reading.
 pub const MAX_CONFIG_BYTES: u64 = 65_536;
@@ -22,6 +24,8 @@ pub const VAULT_FILE: &str = ".mda/config.toml";
 
 /// The machine file: `default`, `vaults`, every other key kept in `rest`, and the hash of the bytes
 /// read (`None` when there was no file).
+///
+/// Pattern: DTO (machine config file).
 ///
 /// # Examples
 ///
@@ -38,6 +42,8 @@ pub struct MachineConfig {
 }
 
 /// The vault file: the whole table (unknown keys kept) and the hash of the bytes read.
+///
+/// Pattern: DTO (vault config file).
 ///
 /// # Examples
 ///
@@ -123,169 +129,93 @@ pub fn config_dir(os: &str, env: impl Fn(&str) -> Option<OsString>) -> Option<Pa
     }
 }
 
-/// Read the machine file in `dir`: missing dir or file → empty config, `hash: None`.
-///
-/// # Examples
-///
-/// ```
-/// let c = mda_vault::config::read_machine(std::path::Path::new("/nonexistent-mda-doc")).unwrap();
-/// assert!(c.vaults.is_empty());
-/// ```
-pub fn read_machine(dir: &Path) -> Result<MachineConfig, VaultError> {
-    let path = dir.join(MACHINE_FILE);
-    let Some(root) = machine_root(dir)? else {
-        return Ok(MachineConfig::default());
-    };
-    match read_table(&root, Path::new(MACHINE_FILE), &path)? {
-        None => Ok(MachineConfig::default()),
-        Some((t, hash)) => machine_from(t, hash, &path),
-    }
+/// Serialize a table; `err_path` names the file in `ConfigInvalid`.
+fn serialize(table: &toml::Table, err_path: &Path) -> Result<String, VaultError> {
+    toml::to_string(table).map_err(|_| VaultError::ConfigInvalid {
+        path: err_path.to_path_buf(),
+    })
 }
 
-/// Write the machine file in `dir` (created if missing): `create_new` when `cfg.hash` is `None`,
-/// else a hash-checked `replace`; a lost race is `Conflict`.
-///
-/// # Examples
-///
-/// ```no_run
-/// use mda_vault::config::{MachineConfig, write_machine};
-/// write_machine(std::path::Path::new("/tmp/mda-cfg"), &MachineConfig::default()).unwrap();
-/// ```
-pub fn write_machine(dir: &Path, cfg: &MachineConfig) -> Result<(), VaultError> {
-    let mut table = cfg.rest.clone();
-    if let Some(d) = &cfg.default {
-        table.insert("default".into(), d.clone().into());
-    }
-    table.insert("vaults".into(), cfg.vaults.clone().into());
-    // Same-directory-or-create: the dir must exist before it can be a Root.
-    std::fs::create_dir_all(dir).map_err(|e| crate::contain::io_err(dir, &e))?;
-    let root = Root::new(dir)?;
-    write_table(
-        &root,
-        Path::new(MACHINE_FILE),
-        &dir.join(MACHINE_FILE),
-        &table,
-        cfg.hash.as_deref(),
-    )
-}
-
-/// Read `<root>/.mda/config.toml`: missing `.mda` or file → empty config.
-///
-/// # Examples
-///
-/// ```no_run
-/// use mda_vault::{Root, config::read_vault_config};
-/// let root = Root::new(std::path::Path::new("/vault")).unwrap();
-/// let c = read_vault_config(&root).unwrap();
-/// # let _ = c;
-/// ```
-pub fn read_vault_config(root: &Root) -> Result<VaultConfig, VaultError> {
-    let path = root.path().join(VAULT_FILE);
-    if !mda_dir_exists(root)? {
-        return Ok(VaultConfig::default());
-    }
-    match read_table(root, Path::new(VAULT_FILE), &path)? {
-        None => Ok(VaultConfig::default()),
-        Some((table, hash)) => {
-            check_types(&table, &path)?;
-            Ok(VaultConfig {
-                table,
-                hash: Some(hash),
-            })
-        }
-    }
-}
-
-/// Write `<root>/.mda/config.toml` (`.mda/` created on first write), hash-checked like the machine
-/// file.
-///
-/// # Examples
-///
-/// ```no_run
-/// use mda_vault::{Root, config::{VaultConfig, write_vault_config}};
-/// let root = Root::new(std::path::Path::new("/vault")).unwrap();
-/// write_vault_config(&root, &VaultConfig::default()).unwrap();
-/// ```
-pub fn write_vault_config(root: &Root, cfg: &VaultConfig) -> Result<(), VaultError> {
-    mda_dir_exists(root)?; // `.mda` a file / escaping link is refused before any write
-    write_table(
-        root,
-        Path::new(VAULT_FILE),
-        &root.path().join(VAULT_FILE),
-        &cfg.table,
-        cfg.hash.as_deref(),
-    )
-}
-
-/// The config dir as a Root; a missing dir is `None` (no machine config yet).
-fn machine_root(dir: &Path) -> Result<Option<Root>, VaultError> {
-    match Root::new(dir) {
-        Ok(r) => Ok(Some(r)),
-        Err(VaultError::NotFound { .. }) => Ok(None),
-        Err(e) => Err(e),
-    }
-}
-
-/// Does `<root>/.mda` exist as a directory? Missing → false; a file → `NotDir`; an escaping
-/// symlink → `OutsideRoot`. Checked before any vault-file I/O.
-fn mda_dir_exists(root: &Root) -> Result<bool, VaultError> {
-    let dir = contain(root, Path::new(".mda"))?;
-    match std::fs::metadata(&dir) {
-        Ok(m) if m.is_dir() => Ok(true),
-        Ok(_) => Err(VaultError::NotDir { path: dir }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(e) => Err(crate::contain::io_err(&dir, &e)),
-    }
-}
-
-/// Read, cap, decode and parse one config file; `None` = absent. `err_path` names the file in
-/// `ConfigInvalid`. The hash is of the bytes parsed (never re-read).
-fn read_table(
-    root: &Root,
-    rel: &Path,
-    err_path: &Path,
-) -> Result<Option<(toml::Table, String)>, VaultError> {
+/// UTF-8 decode and toml-parse config bytes; the hash is of the bytes parsed.
+fn parse_table(bytes: &[u8], path: &Path) -> Result<(toml::Table, ContentHash), VaultError> {
     let invalid = || VaultError::ConfigInvalid {
-        path: err_path.to_path_buf(),
+        path: path.to_path_buf(),
     };
-    let bytes = match read_bounded(root, rel, MAX_CONFIG_BYTES) {
-        Ok(b) => b,
-        Err(VaultError::NotFound { .. }) => return Ok(None),
-        Err(VaultError::TooLarge { .. }) => return Err(invalid()),
-        Err(e) => return Err(e),
-    };
-    let text = std::str::from_utf8(&bytes).map_err(|_| invalid())?;
+    let text = std::str::from_utf8(bytes).map_err(|_| invalid())?;
     let table = text.parse::<toml::Table>().map_err(|_| invalid())?;
-    Ok(Some((table, content_hash(&bytes))))
+    Ok((table, ContentHash::of(bytes)))
 }
 
-/// Serialize and write: `create_new` when there was no file, else hash-checked `replace`. A lost
-/// create race (or a file where none was read) is `Conflict`, never an overwrite.
-fn write_table(
-    root: &Root,
-    rel: &Path,
-    err_path: &Path,
-    table: &toml::Table,
-    hash: Option<&str>,
-) -> Result<(), VaultError> {
-    let text = toml::to_string(table).map_err(|_| VaultError::ConfigInvalid {
-        path: err_path.to_path_buf(),
-    })?;
-    match hash {
-        Some(h) => replace(root, rel, text.as_bytes(), h, MAX_CONFIG_BYTES),
-        None => create_new(root, rel, text.as_bytes()).map_err(|e| match e {
-            VaultError::Exists { path } => {
-                let actual = read_bounded(root, rel, MAX_CONFIG_BYTES)
-                    .map(|b| content_hash(&b))
-                    .unwrap_or_default();
-                VaultError::Conflict {
-                    path,
-                    expected: String::new(),
-                    actual,
-                }
-            }
-            other => other,
-        }),
+impl MachineConfig {
+    /// The file's bytes (`default`, `vaults`, every other key kept); `path` names the file in
+    /// `ConfigInvalid`. A caller writes them through `ConfigStore::write` with `hash`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_vault::config::MachineConfig;
+    /// let b = MachineConfig::default().to_bytes(std::path::Path::new("/c/config.toml")).unwrap();
+    /// assert_eq!(b, b"vaults = []\n");
+    /// ```
+    pub fn to_bytes(&self, path: &Path) -> Result<Vec<u8>, VaultError> {
+        let mut table = self.rest.clone();
+        if let Some(d) = &self.default {
+            table.insert("default".into(), d.clone().into());
+        }
+        table.insert("vaults".into(), self.vaults.clone().into());
+        Ok(serialize(&table, path)?.into_bytes())
+    }
+    /// Parse and validate machine-file bytes (spec §12.1); `path` names the file in
+    /// `ConfigInvalid`. `hash` is the hash of `bytes`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_vault::config::MachineConfig;
+    /// let p = std::path::Path::new("/c/config.toml");
+    /// let c = MachineConfig::parse(b"vaults = []\n", p).unwrap();
+    /// assert!(c.vaults.is_empty() && c.hash.is_some());
+    /// assert!(MachineConfig::parse(b"vaults = 1", p).is_err());
+    /// ```
+    pub fn parse(bytes: &[u8], path: &Path) -> Result<MachineConfig, VaultError> {
+        let (t, hash) = parse_table(bytes, path)?;
+        machine_from(t, hash.as_str().to_owned(), path)
+    }
+}
+
+impl VaultConfig {
+    /// The file's bytes (the whole table, unknown keys kept); `path` names the file in
+    /// `ConfigInvalid`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_vault::config::VaultConfig;
+    /// let b = VaultConfig::default().to_bytes(std::path::Path::new("/v/.mda/config.toml")).unwrap();
+    /// assert!(b.is_empty());
+    /// ```
+    pub fn to_bytes(&self, path: &Path) -> Result<Vec<u8>, VaultError> {
+        Ok(serialize(&self.table, path)?.into_bytes())
+    }
+
+    /// Parse and validate vault-file bytes (`types` a table of tables whose `enabled` is a bool);
+    /// `path` names the file in `ConfigInvalid`. `hash` is the hash of `bytes`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mda_vault::config::VaultConfig;
+    /// let p = std::path::Path::new("/v/.mda/config.toml");
+    /// assert!(VaultConfig::parse(b"[types.Snippet]\nenabled = true\n", p).is_ok());
+    /// assert!(VaultConfig::parse(b"types = 1", p).is_err());
+    /// ```
+    pub fn parse(bytes: &[u8], path: &Path) -> Result<VaultConfig, VaultError> {
+        let (table, hash) = parse_table(bytes, path)?;
+        check_types(&table, path)?;
+        Ok(VaultConfig {
+            table,
+            hash: Some(hash.as_str().to_owned()),
+        })
     }
 }
 
@@ -345,4 +275,31 @@ fn check_types(t: &toml::Table, path: &Path) -> Result<(), VaultError> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adapters::FsConfigStore;
+    use mda_core::ports::{ConfigScope, ConfigStore};
+
+    #[test]
+    fn corrupt_machine_file_is_refused_and_never_overwritten() {
+        let d = std::env::temp_dir().join(format!("mda-cfg-corrupt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("config.toml"), "vaults = [").unwrap();
+        let store = FsConfigStore::machine(d.clone());
+        let (bytes, _) = store.read(ConfigScope::Machine).unwrap().unwrap();
+        assert!(matches!(
+            MachineConfig::parse(&bytes, &d.join(MACHINE_FILE)),
+            Err(VaultError::ConfigInvalid { .. })
+        ));
+        // A caller that never got a hash cannot clobber it.
+        let text = MachineConfig::default()
+            .to_bytes(&d.join(MACHINE_FILE))
+            .unwrap();
+        assert!(store.write(ConfigScope::Machine, &text, None).is_err());
+        assert_eq!(std::fs::read(d.join("config.toml")).unwrap(), b"vaults = [");
+    }
 }

@@ -2,16 +2,22 @@
 //! default name and the refusal a write would return before anything is written (spec §14.1).
 //! `naming.output` (ER-5): the output file name `artifact.write_file` would use (spec §5.1, §5.2).
 
+use crate::command::ExecutionContext;
 use mda_core::registry::ArtifactType;
 
-use mda_core::naming::output_name;
+use mda_core::naming::policy::output_name;
 
+use crate::OpError;
 use crate::artifact::{load_at, locate_generic};
-use crate::write_file::check_whole_file;
-use crate::{Ctx, OpError};
+use crate::index::path_error;
+use crate::services::delivery::{delivery_error, dest_error};
+use mda_core::delivery::{DestinationResolver, WHOLE_FILE_DELIVERY, WorkspaceAnchor};
+use mda_core::render::{Values, check_values};
 
 /// `naming.check` params: `fileName` (a stem, without `.md`) is checked as given; absent, the default
 /// stem is derived from `title`. `type` is validated and does not change the rule today.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -31,8 +37,24 @@ pub struct CheckRequest {
     pub file_name: Option<String>,
 }
 
+impl crate::command::OpMeta for CheckRequest {
+    const NAME: &'static str = "naming.check";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for CheckRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(check(cx, *self))
+    }
+}
+
 /// `naming.check` response: the stem checked, whether a write would accept it, and if not the
 /// `{code, params}` it would return.
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///
@@ -54,16 +76,19 @@ pub struct CheckResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, naming::{check, CheckRequest}};
+/// use mda_ops::{testing::Fixture, naming::{check, CheckRequest}};
 /// let req: CheckRequest = serde_json::from_value(serde_json::json!({"type": "Snippet"})).unwrap();
-/// let _ = check(&Ctx::new(None), req);
+/// let _ = Fixture::new(None).with(|cx| check(cx, req));
 /// ```
-pub fn check(_ctx: &Ctx, req: CheckRequest) -> Result<CheckResponse, OpError> {
+pub fn check(_cx: &ExecutionContext<'_>, req: CheckRequest) -> Result<CheckResponse, OpError> {
     let file_name = match req.file_name {
         Some(f) => f,
-        None => mda_core::naming::default_stem(req.title.as_deref().unwrap_or("")),
+        None => mda_core::naming::stem::StemTitle::from_typed(req.title.as_deref().unwrap_or(""))
+            .as_str()
+            .to_owned(),
     };
-    let error = mda_core::naming::validate_stem(&file_name)
+    let error = mda_core::naming::rules::STEM_RULES
+        .judge(&file_name)
         .err()
         .map(OpError::from);
     Ok(CheckResponse {
@@ -74,6 +99,8 @@ pub fn check(_ctx: &Ctx, req: CheckRequest) -> Result<CheckResponse, OpError> {
 }
 
 /// `naming.output` params: a whole-file artifact and the name the user typed, if any.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -88,20 +115,41 @@ pub struct OutputRequest {
     pub path: String,
     #[serde(default)]
     pub file_name: Option<String>,
+    /// Values for the tokens in the note's `MDArtifact_SugDir` entries (D-135).
+    #[serde(default)]
+    pub values: Values,
 }
 
-/// `naming.output` response: the output file name.
+impl crate::command::OpMeta for OutputRequest {
+    const NAME: &'static str = "naming.output";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for OutputRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(output(cx, *self))
+    }
+}
+
+/// `naming.output` response: the output file name and the destination candidates (the note's
+/// SugDir entries, then the anchor `""`; workspace-relative).
+///
+/// Pattern: DTO (response).
 ///
 /// # Examples
 ///
 /// ```
-/// let r = mda_ops::naming::OutputResponse { file_name: "Button.tsx".into() };
-/// assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"fileName":"Button.tsx"}"#);
+/// let r = mda_ops::naming::OutputResponse { file_name: "Button.tsx".into(), candidates: vec![String::new()] };
+/// assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"fileName":"Button.tsx","candidates":[""]}"#);
 /// ```
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OutputResponse {
     pub file_name: String,
+    pub candidates: Vec<String>,
 }
 
 /// `naming.output`: read the artifact, nothing written; refuses exactly what `artifact.write_file` refuses
@@ -110,13 +158,21 @@ pub struct OutputResponse {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, naming::{output, OutputRequest}};
+/// use mda_ops::{testing::Fixture, naming::{output, OutputRequest}};
 /// let req: OutputRequest = serde_json::from_value(serde_json::json!({"path": "Templates/a.md"})).unwrap();
-/// assert!(output(&Ctx::new(None), req).is_err());
+/// assert!(Fixture::new(None).with(|cx| output(cx, req)).is_err());
 /// ```
-pub fn output(ctx: &Ctx, req: OutputRequest) -> Result<OutputResponse, OpError> {
-    let p = load_at(&locate_generic(ctx, &req.path)?)?.artifact;
-    check_whole_file(&p)?;
+pub fn output(cx: &ExecutionContext<'_>, req: OutputRequest) -> Result<OutputResponse, OpError> {
+    let p = load_at(cx, &locate_generic(cx, &req.path)?)?.artifact;
+    WHOLE_FILE_DELIVERY.check(&p).map_err(delivery_error)?;
     let file_name = output_name(&p, req.file_name.as_deref())?;
-    Ok(OutputResponse { file_name })
+    check_values(&req.values)?;
+    let anchor = WorkspaceAnchor::new("", "").map_err(|e| path_error(e, ""))?;
+    let candidates = DestinationResolver::new()
+        .candidates(&anchor, "", &p, &req.values)
+        .map_err(dest_error)?;
+    Ok(OutputResponse {
+        file_name,
+        candidates,
+    })
 }

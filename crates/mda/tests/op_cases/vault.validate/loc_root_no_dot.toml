@@ -1,4 +1,5 @@
 # Template at B's root: `.obsidian/` is never walked; `Lib/s.md` and `deep/t.md` are counted (A's a.md too).
+# W12 format (D-181): `Lib/s.md` is a Snippet inside the Template location, a type mismatch.
 vault = "vault_loc_a"
 workspace = "vault_loc_b"
 machine_config = "[types.Template]\nvault=\"$WORKSPACE\"\nroot=true"
@@ -7,6 +8,8 @@ params = {}
 [expect]
 files = 3
 errors = 0
-warnings = 0
+warnings = 1
 truncated = false
-issues = []
+issues = [
+  { path = "Templates/Lib/s.md", code = "artifact.type_mismatch", severity = "warning", params = {path = "Templates/Lib/s.md", type = "Snippet", dir = "Templates"} },
+]

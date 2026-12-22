@@ -1,10 +1,10 @@
 ---
-artifactType: Snippet
-title: Quoted Default Snippet
-description: Tests verbatim default preservation with quoted strings.
-language: javascript
+MDArtifact_Type: Snippet
 tags: [ui, state]
 ---
+# Quoted Default Snippet
+Tests verbatim default preservation with quoted strings.
+
 <!-- canonical: single-block snippet, javascript, quoted default value preserved verbatim, 2 tags -->
 
 ```javascript

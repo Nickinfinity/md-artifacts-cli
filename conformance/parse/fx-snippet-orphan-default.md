@@ -1,9 +1,9 @@
 ---
-artifactType: Snippet
-title: Orphan Default Snippet
-description: Declares a variable default for a token not present in the code body.
-language: javascript
+MDArtifact_Type: Snippet
 ---
+# Orphan Default Snippet
+Declares a variable default for a token not present in the code body.
+
 <!-- canonical: single-block snippet, javascript, var declared in vks absent from code (declare-ahead / orphan) -->
 
 ```javascript

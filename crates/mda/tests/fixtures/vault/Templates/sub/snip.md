@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: Stray snippet
+MDArtifact_Type: Snippet
 ---
+# snip
 
 ```bash
 echo hi

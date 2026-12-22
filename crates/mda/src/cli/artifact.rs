@@ -8,6 +8,17 @@ use serde_json::{Value, json};
 
 use super::input::{self, WriteFileArgs, bad_request, patch_edit, read_input};
 
+/// The `--model` long help: every `ArtifactModel` field, so a client can write one from the help alone.
+const MODEL_HELP: &str = "The `ArtifactModel` JSON file, or `-` for stdin. Fields (camelCase; unknown fields are refused):
+  `artifactType` (required); `title` (the H1, = the file stem); `description`; `tags` [..];
+  `blocks` [{`heading`, `description`, `language`, `code`, `vars` [{`name`, `value`}]}]: one block = the body, else
+  `##` sections (a Variables file: its sub-sets); a var's `value` is a string or structured JSON (lists, maps)
+  (`artifact show --json` gives `defaultValue`, and `value` too when structured);
+  `layout` {`payload`: fence | flags | index, `regions` [{`name`, `notes`, `rule`}], `notes`} (format spec §7.6);
+  `index` (true on an index note); `sugDir` [..] (Template, AIAgentsInstructions);
+  `extension`, `outputFileName` (Template); `provider`, `model`, `version`, `target` (AIAgentsInstructions);
+  `env` (Command). `artifact prefill --json` builds a starting model from text.";
+
 /// `mda artifact …`
 #[derive(clap::Subcommand)]
 pub enum ArtifactCmd {
@@ -32,7 +43,7 @@ pub enum ArtifactCmd {
         /// Vault-relative path, `<TypeDir>/<rel>.md`.
         path: String,
         /// The `ArtifactModel` JSON file, or `-` for stdin.
-        #[arg(long)]
+        #[arg(long, long_help = MODEL_HELP)]
         model: String,
     },
     /// Rewrite an artifact file from a model, when its hash is `--hash`.
@@ -40,7 +51,7 @@ pub enum ArtifactCmd {
         /// Vault-relative path.
         path: String,
         /// The `ArtifactModel` JSON file, or `-` for stdin.
-        #[arg(long)]
+        #[arg(long, long_help = MODEL_HELP)]
         model: String,
         /// The content hash last read (`artifact show --json`).
         #[arg(long)]
@@ -70,6 +81,20 @@ pub enum ArtifactCmd {
         #[arg(long = "code-file", group = "edit")]
         code_file: Option<String>,
     },
+    /// Set the H1 to the file stem (the description is kept), when the hash is `--expected-hash`.
+    #[command(name = "repair-title")]
+    RepairTitle {
+        /// Vault-relative path.
+        path: String,
+        /// The content hash last read.
+        #[arg(long = "expected-hash", alias = "hash")]
+        expected_hash: String,
+    },
+    /// Add or delete a block of a multi-block artifact.
+    Block {
+        #[command(subcommand)]
+        cmd: BlockCmd,
+    },
     /// Render an artifact (or one block) with variable values.
     Render {
         /// Vault-relative path.
@@ -87,7 +112,7 @@ pub enum ArtifactCmd {
         #[arg(long)]
         join: Option<String>,
     },
-    /// Render a whole-file artifact (Template, AIAgentsConfig) into a workspace folder.
+    /// Render a whole-file artifact (Template, AIAgentsInstructions) into a workspace folder.
     #[command(name = "write-file")]
     WriteFile {
         /// Vault-relative path.
@@ -125,8 +150,8 @@ pub enum ArtifactCmd {
         /// The editor language id.
         #[arg(long = "language-id")]
         language_id: Option<String>,
-        /// The source file name (`file` source).
-        #[arg(long = "file-name")]
+        /// The source file name (required with `--source file`).
+        #[arg(long = "file-name", required_if_eq("source", "file"))]
         file_name: Option<String>,
     },
     /// Move an artifact file to a new name in its type directory, when its hash is `--hash`; never
@@ -140,7 +165,7 @@ pub enum ArtifactCmd {
         #[arg(long)]
         hash: String,
         /// An `ArtifactModel` JSON file (`-` = stdin) to write at the new path.
-        #[arg(long)]
+        #[arg(long, long_help = MODEL_HELP)]
         model: Option<String>,
         /// Also rewrite the links in the template indexes that point at the old path.
         #[arg(long)]
@@ -155,6 +180,66 @@ pub enum ArtifactCmd {
         #[arg(long)]
         hash: String,
     },
+}
+
+/// `mda artifact block …`
+#[derive(clap::Subcommand)]
+pub enum BlockCmd {
+    /// Append a block (a single-block note becomes multi-block), when the hash is `--hash`.
+    Add {
+        /// Vault-relative path.
+        path: String,
+        /// The content hash last read.
+        #[arg(long)]
+        hash: String,
+        /// The new block's heading.
+        #[arg(long)]
+        heading: String,
+        /// The new block's code (file, or `-` for stdin).
+        #[arg(long = "code-file")]
+        code_file: String,
+        /// The fence language (default: the first block's).
+        #[arg(long)]
+        language: Option<String>,
+    },
+    /// Delete block `--index`, when the hash is `--hash`; one block left renames the note after it.
+    Delete {
+        /// Vault-relative path.
+        path: String,
+        /// The content hash last read.
+        #[arg(long)]
+        hash: String,
+        /// Block index (as `artifact show` lists them).
+        #[arg(long)]
+        index: usize,
+    },
+}
+
+/// `artifact.block.add|delete` params from `mda artifact block …`.
+fn block_request(cmd: BlockCmd) -> (String, Result<Value, OpError>) {
+    match cmd {
+        BlockCmd::Add {
+            path,
+            hash,
+            heading,
+            code_file,
+            language,
+        } => (
+            "artifact.block.add".to_owned(),
+            read_input(&code_file).map(|code| {
+                let mut p =
+                    json!({ "path": path, "expectedHash": hash, "heading": heading, "code": code });
+                if let (Some(l), Some(o)) = (language, p.as_object_mut()) {
+                    o.insert("language".into(), json!(l));
+                }
+                p
+            }),
+        ),
+        BlockCmd::Delete { path, hash, index } => (
+            "artifact.block.delete".to_owned(),
+            Ok(json!({ "path": path, "expectedHash": hash, "index": index })),
+        ),
+    }
 }
 
 /// `mda artifact …`: write inputs (model, code) are read here, client side; the op does the vault I/O.
@@ -217,6 +302,14 @@ pub(super) fn artifact_request(cmd: ArtifactCmd) -> (String, Result<Value, OpErr
             let p = edit.map(|e| json!({ "path": path, "expectedHash": hash, "edit": e }));
             ("artifact.patch".to_owned(), p)
         }
+        ArtifactCmd::RepairTitle {
+            path,
+            expected_hash,
+        } => (
+            "artifact.repair_title".to_owned(),
+            Ok(json!({ "path": path, "expectedHash": expected_hash })),
+        ),
+        ArtifactCmd::Block { cmd } => block_request(cmd),
         ArtifactCmd::Read { path } => ("artifact.read".to_owned(), Ok(json!({ "path": path }))),
         ArtifactCmd::Tree { artifact_type, dir } => (
             "artifact.tree".to_owned(),

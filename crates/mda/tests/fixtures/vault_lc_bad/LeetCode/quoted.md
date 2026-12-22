@@ -1,6 +1,5 @@
 ---
-artifactType: "LeetCode"
-title: Quoted
+MDArtifact_Type: "LeetCode"
 ---
-
+# quoted
 Quoted discriminator.

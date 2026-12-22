@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: Users
-language: js
+MDArtifact_Type: Template
 ---
+# users
 
 ```js
 const users = [

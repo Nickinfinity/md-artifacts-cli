@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: Note
+MDArtifact_Type: Snippet
 ---
+# note
 
 ```sh
 echo hi

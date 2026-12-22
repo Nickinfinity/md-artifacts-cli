@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: Edit me
-language: ts
+MDArtifact_Type: Template
 ---
+# edit
 
 ```ts
 export const <VK-name> = 1;

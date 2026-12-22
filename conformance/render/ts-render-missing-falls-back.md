@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: ts-render-missing-falls-back
+MDArtifact_Type: Snippet
 ---
+# ts-render-missing-falls-back
 
 ```text
 <VK-port>

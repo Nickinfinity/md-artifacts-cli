@@ -1,0 +1,7 @@
+# 🔒 W13 (D-186): a new folder `Sub` beside the existing `sub` folds equal (§14.1b): refused on every OS, `path` the
+# existing folder (no `actual`: a folder has no hash); nothing is created.
+vault = "vault"
+params = { path = "Templates/Sub/deep.md", model = { artifactType = "Template", title = "deep", blocks = [{ code = "echo hi" }] } }
+expect_error = "file.exists"
+expect_error_params = { path = "Templates/sub" }
+expect_files = { "Templates/Sub/deep.md" = false, "Templates/sub/deep.md" = false }

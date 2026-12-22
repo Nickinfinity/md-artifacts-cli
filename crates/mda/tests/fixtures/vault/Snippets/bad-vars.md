@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: Bad vars
+MDArtifact_Type: Snippet
 ---
+# bad-vars
 
 ```bash
 echo <VK-a>

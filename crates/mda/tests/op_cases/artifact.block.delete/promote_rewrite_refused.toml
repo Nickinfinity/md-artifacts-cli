@@ -1,0 +1,6 @@
+# 🔒 F8.7 (D-92, D-105): the rename lands, then the rewrite is refused (a block has an unreadable vars fence): the rename is undone, the note keeps its old name and bytes.
+vault = "vault_blocks"
+params = { path = "Snippets/badduo.md", expectedHash = "86e62c232b49bec111ca7902e348071988adea96e6af2dc4d8839243b87afcb5", index = 1 }
+expect_error = "artifact.vars_invalid"
+expect_error_params = { path = "Snippets/badduo.md" }
+expect_files = { "Snippets/Keep.md" = false, "Snippets/badduo.md" = "---\nMDArtifact_Type: Snippet\n---\n# badduo\n\n## Keep\n\n```sh\necho <VK-a>\n```\n\nvars:\n```yaml VKs\nVK-a: x # c\n```\n\n## Drop\n\n```sh\necho drop\n```\n" }

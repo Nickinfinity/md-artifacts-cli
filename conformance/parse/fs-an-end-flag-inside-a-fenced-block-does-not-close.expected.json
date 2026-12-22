@@ -1,6 +1,6 @@
 {
   "blocks": [],
-  "code": "Wrap your prompt like this:\n```md\n%%oa:start%%\ntext\n%%oa:end%%\n```\nDone.",
+  "code": "Wrap your prompt like this:\n```md\n%%MD:start%%\ntext\n%%MD:end%%\n```\nDone.",
   "fileName": "fs-an-end-flag-inside-a-fenced-block-does-not-close",
   "filePath": "AIPrompts/fs-an-end-flag-inside-a-fenced-block-does-not-close.md",
   "frontmatter": {

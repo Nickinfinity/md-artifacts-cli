@@ -4,7 +4,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mda_vault::{Root, VaultError, list_dir};
+mod fs_helpers;
+use fs_helpers::list_dir;
+use mda_vault::{Root, VaultError};
 
 /// Fresh temp dir, removed on drop (std only).
 struct Tmp(PathBuf);

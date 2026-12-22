@@ -33,10 +33,5 @@
     "language": "javascript"
   },
   "relativePath": "pb-marker-text-vks-scoped-per-block-across-two-sect.md",
-  "vars": [
-    {
-      "defaultValue": "alpha",
-      "name": "VK-x"
-    }
-  ]
+  "vars": []
 }

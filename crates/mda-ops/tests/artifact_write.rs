@@ -11,12 +11,12 @@ use mda_ops::artifact_write::{
 };
 #[cfg(unix)]
 use mda_ops::artifact_write::{DeleteRequest, delete};
-use mda_ops::{Ctx, OpError, Root};
+use mda_ops::{OpError, Root, testing::Fixture};
 use serde_json::json;
 
 struct Vault {
     dir: PathBuf,
-    ctx: Ctx,
+    ctx: Fixture,
     canon: String,
 }
 
@@ -28,7 +28,7 @@ fn vault(name: &str) -> Vault {
     let canon = root.path().display().to_string();
     Vault {
         dir,
-        ctx: Ctx::new(Some(root)),
+        ctx: Fixture::new(Some(root)),
         canon,
     }
 }
@@ -61,11 +61,11 @@ impl Vault {
 }
 
 fn hash(s: &str) -> String {
-    mda_vault::content_hash(s.as_bytes())
+    content_hash(s.as_bytes())
 }
 
 fn model(code: &str) -> mda_core::model::ArtifactModel {
-    serde_json::from_value(json!({"artifactType":"Template","title":"T","blocks":[{"code":code}]}))
+    serde_json::from_value(json!({"artifactType":"Template","title":"a","blocks":[{"code":code}]}))
         .unwrap()
 }
 
@@ -75,15 +75,18 @@ fn upd(
     h: String,
     code: &str,
 ) -> Result<mda_ops::artifact_write::WriteResponse, OpError> {
-    update(
-        &v.ctx,
-        UpdateRequest {
-            path: path.into(),
-            expected_hash: h,
-            model: model(code),
-        },
-    )
-    .map_err(|e| v.no_abs(e))
+    v.ctx
+        .with(|cx| {
+            update(
+                cx,
+                UpdateRequest {
+                    path: path.into(),
+                    expected_hash: h,
+                    model: model(code),
+                },
+            )
+        })
+        .map_err(|e| v.no_abs(e))
 }
 
 fn pat(
@@ -91,40 +94,46 @@ fn pat(
     path: &str,
     h: String,
 ) -> Result<mda_ops::artifact_write::WriteResponse, OpError> {
-    let edit = PatchEdit::Title { value: "X".into() };
-    patch(
-        &v.ctx,
-        PatchRequest {
-            path: path.into(),
-            expected_hash: h,
-            edit,
-        },
-    )
-    .map_err(|e| v.no_abs(e))
+    let edit = PatchEdit::Description { value: "X".into() };
+    v.ctx
+        .with(|cx| {
+            patch(
+                cx,
+                PatchRequest {
+                    path: path.into(),
+                    expected_hash: h,
+                    edit,
+                },
+            )
+        })
+        .map_err(|e| v.no_abs(e))
 }
 
-const BODY: &str = "---\nartifactType: Template\ntitle: T\n---\n\n```\nold\n```\n";
+const BODY: &str = "---\nMDArtifact_Type: Template\n---\n# a\n\n```\nold\n```\n";
 
 #[cfg(unix)]
 #[test]
 fn symlink_target_is_never_written_or_deleted() {
     let v = vault("link");
-    let out_body = "---\nartifactType: Template\ntitle: Out\n---\n\n```\nsecret\n```\n";
+    let out_body = "---\nMDArtifact_Type: Template\n---\n# Out\n\n```\nsecret\n```\n";
     let out = v.link_out(out_body);
     let h = hash(out_body);
     // update/patch resolve through contain(): the target is outside the root.
     for e in [
         upd(&v, "Templates/out.md", h.clone(), "pwn").unwrap_err(),
         pat(&v, "Templates/out.md", h.clone()).unwrap_err(),
-        delete(
-            &v.ctx,
-            DeleteRequest {
-                path: "Templates/out.md".into(),
-                expected_hash: h,
-            },
-        )
-        .map_err(|e| v.no_abs(e))
-        .unwrap_err(),
+        v.ctx
+            .with(|cx| {
+                delete(
+                    cx,
+                    DeleteRequest {
+                        path: "Templates/out.md".into(),
+                        expected_hash: h,
+                    },
+                )
+            })
+            .map_err(|e| v.no_abs(e))
+            .unwrap_err(),
     ] {
         assert!(
             ["path.outside_root", "file.not_regular"].contains(&e.code),
@@ -144,14 +153,18 @@ fn error_params_hold_no_machine_path() {
     assert_eq!(e.params["path"], "Templates/a.md");
     let e = upd(&v, "Templates/gone.md", "0".repeat(64), "x").unwrap_err();
     assert_eq!(e.code, "path.not_found");
-    let e = create(
-        &v.ctx,
-        CreateRequest {
-            path: "Templates/a.md".into(),
-            model: model("x"),
-        },
-    )
-    .unwrap_err();
+    let e = v
+        .ctx
+        .with(|cx| {
+            create(
+                cx,
+                CreateRequest {
+                    path: "Templates/a.md".into(),
+                    model: model("x"),
+                },
+            )
+        })
+        .unwrap_err();
     assert_eq!(v.no_abs(e).code, "file.exists");
     assert_eq!(v.get("Templates/a.md"), BODY);
 }
@@ -160,14 +173,22 @@ fn error_params_hold_no_machine_path() {
 fn oversize_output_is_refused_and_nothing_written() {
     let v = vault("big");
     let big = "x".repeat(1 << 20);
-    let e = create(
-        &v.ctx,
-        CreateRequest {
-            path: "Templates/big.md".into(),
-            model: model(&big),
-        },
-    )
-    .unwrap_err();
+    let e = v
+        .ctx
+        .with(|cx| {
+            create(
+                cx,
+                CreateRequest {
+                    path: "Templates/big.md".into(),
+                    model: {
+                        let mut m = model(&big);
+                        m.title = "big".into();
+                        m
+                    },
+                },
+            )
+        })
+        .unwrap_err();
     assert_eq!(v.no_abs(e.clone()).code, "file.too_large");
     assert_eq!(e.params["path"], "Templates/big.md");
     assert!(!v.dir.join("Templates/big.md").exists());
@@ -181,21 +202,29 @@ fn oversize_output_is_refused_and_nothing_written() {
 fn read_update_read_hashes_agree() {
     let v = vault("rur");
     v.put("Templates/a.md", BODY);
-    let r1 = read(
-        &v.ctx,
-        ReadRequest {
-            path: "Templates/a.md".into(),
-        },
-    )
-    .unwrap();
+    let r1 = v
+        .ctx
+        .with(|cx| {
+            read(
+                cx,
+                ReadRequest {
+                    path: "Templates/a.md".into(),
+                },
+            )
+        })
+        .unwrap();
     let w = upd(&v, "Templates/a.md", r1.hash, "new").unwrap();
-    let r2 = read(
-        &v.ctx,
-        ReadRequest {
-            path: "Templates/a.md".into(),
-        },
-    )
-    .unwrap();
+    let r2 = v
+        .ctx
+        .with(|cx| {
+            read(
+                cx,
+                ReadRequest {
+                    path: "Templates/a.md".into(),
+                },
+            )
+        })
+        .unwrap();
     assert_eq!(r2.hash, w.hash);
 }
 
@@ -205,7 +234,7 @@ fn conflict_is_reported_before_refusals() {
     let v = vault("order");
     v.put(
         "Templates/f.md",
-        "---\nartifactType: Template\n---\n%%oa:start%%\nx\n%%oa:end%%\n",
+        "---\nMDArtifact_Type: Template\n---\n%%MD:start%%\nx\n%%MD:end%%\n",
     );
     let e = upd(&v, "Templates/f.md", "0".repeat(64), "x").unwrap_err();
     assert_eq!(e.code, "file.conflict");
@@ -217,15 +246,18 @@ fn patch_edit(
     h: String,
     edit: PatchEdit,
 ) -> Result<mda_ops::artifact_write::WriteResponse, OpError> {
-    patch(
-        &v.ctx,
-        PatchRequest {
-            path: path.into(),
-            expected_hash: h,
-            edit,
-        },
-    )
-    .map_err(|e| v.no_abs(e))
+    v.ctx
+        .with(|cx| {
+            patch(
+                cx,
+                PatchRequest {
+                    path: path.into(),
+                    expected_hash: h,
+                    edit,
+                },
+            )
+        })
+        .map_err(|e| v.no_abs(e))
 }
 
 #[test]
@@ -278,9 +310,9 @@ fn bom_is_dropped_by_a_patch_like_update() {
     let got = fs::read(v.dir.join("Templates/a.md")).unwrap();
     assert_eq!(
         String::from_utf8(got.clone()).unwrap(),
-        BODY.replace("title: T", "title: X")
+        BODY.replace("# a\n", "# a\nX\n")
     );
-    assert_eq!(w.hash, mda_vault::content_hash(&got));
+    assert_eq!(w.hash, content_hash(&got));
 }
 
 #[test]
@@ -299,8 +331,8 @@ fn invalid_utf8_is_rewritten_lossily_like_update() {
     let mut raw = BODY.as_bytes().to_vec();
     raw.extend_from_slice(&[0xFF, 0xFE]);
     fs::write(v.dir.join("Templates/a.md"), &raw).unwrap();
-    pat(&v, "Templates/a.md", mda_vault::content_hash(&raw)).unwrap();
-    let want = format!("{}\u{fffd}\u{fffd}", BODY.replace("title: T", "title: X"));
+    pat(&v, "Templates/a.md", content_hash(&raw)).unwrap();
+    let want = format!("{}\u{fffd}\u{fffd}", BODY.replace("# a\n", "# a\nX\n"));
     assert_eq!(v.get("Templates/a.md"), want);
 }
 
@@ -310,12 +342,14 @@ fn create_into_existing_nfd_dir() {
     let v = vault("nfd");
     fs::create_dir_all(v.dir.join("Templates/Cafe\u{301}")).unwrap();
     let mk = |path: &str| {
-        create(
-            &v.ctx,
-            serde_json::from_value(json!({"path": path, "model":
-                {"artifactType":"Template","title":"T","blocks":[{"code":"c"}]}}))
-            .unwrap(),
-        )
+        v.ctx.with(|cx| {
+            create(
+                cx,
+                serde_json::from_value(json!({"path": path, "model":
+                {"artifactType":"Template","title":"x","blocks":[{"code":"c"}]}}))
+                .unwrap(),
+            )
+        })
     };
     mk("Templates/Cafe\u{301}/x.md").unwrap();
     let e = mk("Templates/Cafe\u{301}/new\u{301}/y.md").unwrap_err();
@@ -325,4 +359,8 @@ fn create_into_existing_nfd_dir() {
         Some("new\u{301}")
     );
     assert!(!v.dir.join("Templates/Cafe\u{301}/new\u{301}").exists());
+}
+
+fn content_hash(bytes: &[u8]) -> String {
+    mda_core::hash::ContentHash::of(bytes).as_str().to_owned()
 }

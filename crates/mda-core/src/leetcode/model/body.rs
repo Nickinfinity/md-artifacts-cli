@@ -9,6 +9,8 @@ use super::{LeetCodeDifficulty, LeetCodeStatus, LeetcodeType};
 /// objects): array-index keys (`0`, `[1-9][0-9]*` ≤ 2³²−2) first, ascending, then every other key in
 /// insertion order. The `Vec` keeps insertion order; only the wire is reordered (W4 review).
 ///
+/// Pattern: Value Object (ordered map, keeps declared key order).
+///
 /// # Examples
 ///
 /// ```
@@ -214,6 +216,8 @@ impl Serialize for TestCase {
 
 /// One `## Examples` line pair.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -229,6 +233,8 @@ pub struct Example {
 }
 
 /// Starter code for one language, from a `# Setup` `## <Language>` fence.
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///
@@ -246,6 +252,8 @@ pub struct ExerciseSetup {
 }
 
 /// One stored solution from `# Solutions`.
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///
@@ -270,6 +278,8 @@ pub struct LeetCodeSolution {
 }
 
 /// One recorded run from `# Attempts`.
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///
@@ -300,6 +310,8 @@ pub struct Attempt {
 
 /// An attempt to append: [`Attempt`] without its language.
 ///
+/// Pattern: DTO (wire shape).
+///
 /// # Examples
 ///
 /// ```
@@ -322,6 +334,8 @@ pub struct AttemptEntry {
 }
 
 /// What the exercise picker needs: the frontmatter-only parse.
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///

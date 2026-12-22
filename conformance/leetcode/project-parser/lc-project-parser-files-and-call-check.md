@@ -1,12 +1,11 @@
 ---
-artifactType: LeetCode
-leetcodeType: package
-title: Case
-difficulty: easy
-status: unsolved
+MDArtifact_Type: LeetCode
+LeetCode_Type: package
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
 tags: [leetcode]
 ---
-
+# Case
 ```yaml leetcode
 test:
   timeoutMs: 10000
@@ -36,7 +35,7 @@ body {}
 [{"input": {"n": 1}, "expected": [1]}]
 ```
 
-# Solutions
+## Solutions
 
 ```typescript path=src/lib/cat.ts
 export function f() { return [1]; }

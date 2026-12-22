@@ -1,0 +1,5 @@
+# D-118: a Markdown payload fence is refused on read (no tolerance); a fence nested in flags is content.
+vault = "vault_mdfence"
+params = { path = "Snippets/mdfence.md" }
+expect_error = "artifact.markdown_fence"
+expect_error_params = { path = "Snippets/mdfence.md" }

@@ -1,0 +1,6 @@
+# 🔒 W13 (D-186): a derived folder `SUB` beside the existing `sub` is refused; nothing is written.
+vault = "vault"
+params = { type = "Template", dir = "Templates", paths = ["SUB/x.md"] }
+expect_error = "file.exists"
+expect_error_params = { path = "Templates/sub" }
+expect_files = { "Templates/SUB/x.md" = false, "Templates/sub/x.md" = false, "Templates/MDA_Index.md" = false }

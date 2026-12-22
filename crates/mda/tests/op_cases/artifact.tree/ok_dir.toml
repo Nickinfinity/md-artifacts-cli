@@ -5,4 +5,4 @@ dirs = []
 [[expect.files]]
 path = "Snippets/sub/nested.md"
 name = "nested"
-title = "Nested"
+title = "nested"

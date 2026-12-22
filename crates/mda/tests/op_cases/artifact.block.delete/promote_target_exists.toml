@@ -1,0 +1,6 @@
+# 🔒 F8.7: the promotion would name the note Taken, which exists: refused before anything moves.
+vault = "vault_blocks"
+params = { path = "Snippets/clash.md", expectedHash = "822c5d71bbfe2c18c8dfb7634cda84966a045b00909c850c98f47c4b28562475", index = 1 }
+expect_error = "file.exists"
+expect_error_params = { path = "Snippets/Taken.md", actual = "a51d936f77c013ebf754ded2d0895b341b277f6d51716461b5e1efaf8602276d" }
+expect_files = { "Snippets/clash.md" = "---\nMDArtifact_Type: Snippet\n---\n# clash\n\n## Taken\n\n```sh\na\n```\n\n## Other\n\n```sh\nb\n```\n" }

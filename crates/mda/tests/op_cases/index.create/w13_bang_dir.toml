@@ -1,0 +1,7 @@
+# W13 (was `unsluggable`): a segment with no letters or digits is a name like any other since members
+# keep their names (`StemTitle::from_typed`); `!` passes the stem and segment rules. Code
+# `index.unsluggable` is gone.
+vault = "vault"
+params = { type = "Template", dir = "Templates/gen", paths = ["!!!/b.ts"] }
+expect = { results = [{ status = "written", relPath = "!!!/b.ts", path = "Templates/gen/!!!/b.md", hash = "f46c3f476b29c008e84e8ce14195d41069770d6e0b4cefc1a40f6b492a349da7", warnings = [], containsEscape = false }, { status = "written", relPath = "", path = "Templates/gen/MDA_Index.md", hash = "c764a2d381e86a1b3c2530d8fdd0199da988a927d663ec4573aef659a32784b7", warnings = [], containsEscape = false }], written = 2, skipped = 0 }
+expect_files = { "Templates/gen/MDA_Index.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# MDA_Index\n\n> [!example] Index:\n> - [[!!!/b]]\n" }

@@ -1,0 +1,6 @@
+# 🔒 F8.5: renaming onto a case-variant of ANOTHER file is refused; both files keep their bytes.
+vault = "vault"
+params = { path = "Snippets/hello.md", expectedHash = "1c53d97d3cc4414fa544b128426d13a97ff73b768ff49093815f3b84a2d1a9d3", newPath = "Snippets/Bad-Vars.md" }
+expect_error = "file.exists"
+expect_error_params = { path = "Snippets/bad-vars.md", actual = "dd7a92aef632ba09f4a7b6f7377d383c171dde66ffc670a259dcc53691906d73" }
+expect_files = { "Snippets/bad-vars.md" = "---\nMDArtifact_Type: Snippet\n---\n# bad-vars\n\n```bash\necho <VK-a>\n```\n\nvars:\n```yaml VKs\nVK-a: x # c\n```\n", "Snippets/hello.md" = "---\nMDArtifact_Type: Snippet\ntags: [fixture]\n---\n# hello\nFixture snippet\n\n```bash\necho <VK-greeting> <VK-name>\n```\n\nvars:\n```yaml VKs\nVK-greeting: marker-7f3a\n```\n" }

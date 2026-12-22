@@ -3,7 +3,7 @@ vault_flag = false
 params = { path = "$VAULT" }
 [expect]
 path = "$VAULT"
-created = ["Snippets", "AIAgentsConf", "AIPrompts"]
+created = ["Snippets", "AIAgentsInstructions", "AIPrompts"]
 [expect_config_files]
 "config.toml" = '''
 default = "$VAULT"

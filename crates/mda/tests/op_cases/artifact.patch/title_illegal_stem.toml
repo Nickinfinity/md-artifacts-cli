@@ -1,0 +1,5 @@
+# 🔒 F8.6: the derived stem passes STEM_RULES first (`C#` has a wikilink character): nothing moves.
+vault = "vault"
+params = { path = "Templates/edit.md", expectedHash = "2da3ae717d395d1a5101b571f0991808849455c3414746bea0060500dab79433", edit = { field = "title", value = "C# tips" } }
+expect_error = "naming.illegal_char"
+expect_files = { "Templates/C#_tips.md" = false, "Templates/edit.md" = "---\nMDArtifact_Type: Template\n---\n# edit\n\n```ts\nexport const <VK-name> = 1;\n```\n\nvars:\n```yaml VKs\nVK-name: widget\n```\n" }

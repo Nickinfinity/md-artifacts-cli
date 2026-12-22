@@ -1,0 +1,4 @@
+# The fallback is the file stem, never the H1 ("Other title"): mismatch.md -> mismatch.ts.
+vault = "vault_output"
+params = { path = "Templates/mismatch.md" }
+expect = { fileName = "mismatch.ts", candidates = [""] }

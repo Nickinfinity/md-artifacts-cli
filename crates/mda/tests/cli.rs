@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // reason: tests
 
 use clap::CommandFactory;
-use mda_ops::{Ctx, OpError, dispatch, error};
+use mda_ops::{OpError, error, testing::Fixture};
 use serde_json::{Value, json};
 
 mod common;
@@ -13,12 +13,14 @@ fn s(b: &[u8]) -> String {
 }
 
 #[test]
-fn version_json_equals_dispatch() {
+fn version_json_equals_the_client_response() {
     let out = run(&["system", "version", "--json"], b"");
     assert_eq!(out.status.code(), Some(0), "{}", s(&out.stderr));
     let lines = json_lines(&out.stdout);
     assert_eq!(lines.len(), 1);
-    let want = dispatch(&Ctx::new(None), "system.version", json!({})).unwrap();
+    let want = Fixture::new(None)
+        .call("system.version", json!({}))
+        .unwrap();
     assert_eq!(lines[0], want);
 }
 

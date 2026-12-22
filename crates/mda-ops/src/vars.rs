@@ -2,103 +2,32 @@
 //! describe / delete sub-sets, add / rename / set / delete variables. Every edit but `file.new`
 //! carries the hash the client last read and goes through the one rewrite path (X-12).
 
-use std::path::Path;
+use crate::command::ExecutionContext;
 
-use mda_core::model::ArtifactModel;
-use mda_core::naming::{default_stem, validate_stem};
-use mda_core::parse::text::js_trim;
-use mda_core::serialize::serialize;
-use mda_core::variables::{self, EditError};
-use mda_vault::{content_hash, create_new};
+use crate::OpError;
+use crate::artifact_write::WriteResponse;
 
-use crate::artifact::{
-    artifact_path, bad_path, check_dirs_at, locate, no_dot_below_root, segments,
-};
-use crate::artifact_rewrite::rewrite_at;
-use crate::artifact_write::{WriteResponse, map_serialize, max_bytes};
-use crate::location::physical;
-use crate::write_file::exists_actual;
-use crate::{ArtifactType, Ctx, OpError, error, index_create};
-
+mod create;
 mod list;
 mod requests;
 mod scan;
+pub(crate) use create::create_variables_file;
 pub use list::*;
 pub use requests::*;
 pub(crate) use scan::to_virtual;
 pub(crate) use scan::{Scanned, scan, walk_types};
-
-/// The one edit path: the file must sit under `Variables/` **and** parse as a Variables file (a
-/// Snippet parked there must not be rewritten as vars), then `f` edits the model and `rewrite`
-/// does the hash check, serialize + guard and atomic replace.
-fn edit(
-    ctx: &Ctx,
-    path: &str,
-    hash: &str,
-    f: impl FnOnce(&mut ArtifactModel) -> Result<(), EditError>,
-) -> Result<WriteResponse, OpError> {
-    if artifact_path(path)? != ArtifactType::Variables {
-        return Err(bad_path(path));
-    }
-    rewrite_at(&locate(ctx, path)?, hash, |cur| {
-        if cur.frontmatter.artifact_type != ArtifactType::Variables {
-            return Err(bad_path(path));
-        }
-        let mut m = variables::model_of(&cur)?;
-        f(&mut m)?;
-        Ok(m)
-    })
-}
-
-/// Create `<dir>/<slug(title)>.md` from `model`, never overwriting (`file.exists`). `dir` defaults
-/// to `Variables` and must be it or under it. Shared with `varsets.save` (W5b).
-pub(crate) fn create_variables_file(
-    ctx: &Ctx,
-    dir: Option<&str>,
-    model: ArtifactModel,
-) -> Result<WriteResponse, OpError> {
-    let dir = dir.unwrap_or(ArtifactType::Variables.info().dir);
-    let segs = segments(dir).map_err(|()| bad_path(dir))?;
-    if segs.first() != Some(&ArtifactType::Variables.info().dir) {
-        return Err(bad_path(dir));
-    }
-    let at = physical(ctx, dir)?;
-    no_dot_below_root(&at.place, &at.rel, dir)?;
-    check_dirs_at(&at.place, mid_dirs_of(&segs))?;
-    let stem = default_stem(&model.title);
-    validate_stem(&stem)?;
-    let path = format!("{dir}/{stem}.md");
-    let text = serialize(&model, max_bytes()).map_err(|e| map_serialize(e, &path))?;
-    // `rel` is empty for `Variables` at a root location (the vault root itself).
-    let phys = if at.rel.is_empty() {
-        format!("{stem}.md")
-    } else {
-        format!("{}/{stem}.md", at.rel)
-    };
-    let (root, rel) = (&at.place.root, Path::new(&phys));
-    create_new(root, rel, text.as_bytes()).map_err(|e| exists_actual(root, rel, &path, e))?;
-    let hash = content_hash(text.as_bytes());
-    Ok(WriteResponse { path, hash })
-}
 
 /// `vars.file.new`: create a blank Variables file; never overwrites (`file.exists`).
 ///
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{file_new, NewFileRequest}};
+/// use mda_ops::{testing::Fixture, vars::{file_new, NewFileRequest}};
 /// let req: NewFileRequest = serde_json::from_value(serde_json::json!({"title": "Dev"})).unwrap();
-/// assert_eq!(file_new(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| file_new(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn file_new(ctx: &Ctx, req: NewFileRequest) -> Result<WriteResponse, OpError> {
-    let title = js_trim(&req.title);
-    if title.is_empty() {
-        return Err(OpError::new(error::VARS_BAD_TITLE));
-    }
-    let mut model = index_create::model(ArtifactType::Variables, title);
-    model.description = req.description;
-    model.tags = req.tags;
-    create_variables_file(ctx, req.dir.as_deref(), model)
+pub fn file_new(cx: &ExecutionContext<'_>, req: NewFileRequest) -> Result<WriteResponse, OpError> {
+    cx.services.variables.file_new(cx, req)
 }
 
 /// `vars.meta.tags`: replace the file's tags.
@@ -106,16 +35,13 @@ pub fn file_new(ctx: &Ctx, req: NewFileRequest) -> Result<WriteResponse, OpError
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{meta_tags, TagsRequest}};
+/// use mda_ops::{testing::Fixture, vars::{meta_tags, TagsRequest}};
 /// let req: TagsRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "tags": []})).unwrap();
-/// assert_eq!(meta_tags(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| meta_tags(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn meta_tags(ctx: &Ctx, req: TagsRequest) -> Result<WriteResponse, OpError> {
-    edit(ctx, &req.path, &req.expected_hash, |m| {
-        m.tags = req.tags;
-        Ok(())
-    })
+pub fn meta_tags(cx: &ExecutionContext<'_>, req: TagsRequest) -> Result<WriteResponse, OpError> {
+    cx.services.variables.tags(cx, req)
 }
 
 /// `vars.subset.add`: append an empty sub-set.
@@ -123,15 +49,16 @@ pub fn meta_tags(ctx: &Ctx, req: TagsRequest) -> Result<WriteResponse, OpError> 
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{subset_add, SubsetAddRequest}};
+/// use mda_ops::{testing::Fixture, vars::{subset_add, SubsetAddRequest}};
 /// let req: SubsetAddRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "heading": "P"})).unwrap();
-/// assert_eq!(subset_add(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| subset_add(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn subset_add(ctx: &Ctx, req: SubsetAddRequest) -> Result<WriteResponse, OpError> {
-    edit(ctx, &req.path, &req.expected_hash, |m| {
-        variables::add_subset(m, &req.heading)
-    })
+pub fn subset_add(
+    cx: &ExecutionContext<'_>,
+    req: SubsetAddRequest,
+) -> Result<WriteResponse, OpError> {
+    cx.services.variables.subset_add(cx, req)
 }
 
 /// `vars.subset.rename`: rename a sub-set.
@@ -139,15 +66,16 @@ pub fn subset_add(ctx: &Ctx, req: SubsetAddRequest) -> Result<WriteResponse, OpE
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{subset_rename, SubsetRenameRequest}};
+/// use mda_ops::{testing::Fixture, vars::{subset_rename, SubsetRenameRequest}};
 /// let req: SubsetRenameRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "subset": {"index": 0, "heading": "A"}, "heading": "B"})).unwrap();
-/// assert_eq!(subset_rename(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| subset_rename(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn subset_rename(ctx: &Ctx, req: SubsetRenameRequest) -> Result<WriteResponse, OpError> {
-    edit(ctx, &req.path, &req.expected_hash, |m| {
-        variables::rename_subset(m, &req.subset, &req.heading)
-    })
+pub fn subset_rename(
+    cx: &ExecutionContext<'_>,
+    req: SubsetRenameRequest,
+) -> Result<WriteResponse, OpError> {
+    cx.services.variables.subset_rename(cx, req)
 }
 
 /// `vars.subset.describe`: set or remove a sub-set's description.
@@ -155,15 +83,16 @@ pub fn subset_rename(ctx: &Ctx, req: SubsetRenameRequest) -> Result<WriteRespons
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{subset_describe, SubsetDescribeRequest}};
+/// use mda_ops::{testing::Fixture, vars::{subset_describe, SubsetDescribeRequest}};
 /// let req: SubsetDescribeRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "subset": {"index": 0, "heading": "A"}, "description": "d"})).unwrap();
-/// assert_eq!(subset_describe(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| subset_describe(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn subset_describe(ctx: &Ctx, req: SubsetDescribeRequest) -> Result<WriteResponse, OpError> {
-    edit(ctx, &req.path, &req.expected_hash, |m| {
-        variables::describe_subset(m, &req.subset, &req.description)
-    })
+pub fn subset_describe(
+    cx: &ExecutionContext<'_>,
+    req: SubsetDescribeRequest,
+) -> Result<WriteResponse, OpError> {
+    cx.services.variables.subset_describe(cx, req)
 }
 
 /// `vars.subset.delete`: delete a sub-set.
@@ -171,15 +100,16 @@ pub fn subset_describe(ctx: &Ctx, req: SubsetDescribeRequest) -> Result<WriteRes
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{subset_delete, SubsetDeleteRequest}};
+/// use mda_ops::{testing::Fixture, vars::{subset_delete, SubsetDeleteRequest}};
 /// let req: SubsetDeleteRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "subset": {"index": 0, "heading": "A"}})).unwrap();
-/// assert_eq!(subset_delete(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| subset_delete(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn subset_delete(ctx: &Ctx, req: SubsetDeleteRequest) -> Result<WriteResponse, OpError> {
-    edit(ctx, &req.path, &req.expected_hash, |m| {
-        variables::delete_subset(m, &req.subset)
-    })
+pub fn subset_delete(
+    cx: &ExecutionContext<'_>,
+    req: SubsetDeleteRequest,
+) -> Result<WriteResponse, OpError> {
+    cx.services.variables.subset_delete(cx, req)
 }
 
 /// `vars.var.add`: add a variable.
@@ -187,15 +117,13 @@ pub fn subset_delete(ctx: &Ctx, req: SubsetDeleteRequest) -> Result<WriteRespons
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{var_add, VarAddRequest}};
+/// use mda_ops::{testing::Fixture, vars::{var_add, VarAddRequest}};
 /// let req: VarAddRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "name": "VK-a"})).unwrap();
-/// assert_eq!(var_add(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| var_add(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn var_add(ctx: &Ctx, req: VarAddRequest) -> Result<WriteResponse, OpError> {
-    edit(ctx, &req.path, &req.expected_hash, |m| {
-        variables::add_var(m, req.subset.as_ref(), &req.name, req.value)
-    })
+pub fn var_add(cx: &ExecutionContext<'_>, req: VarAddRequest) -> Result<WriteResponse, OpError> {
+    cx.services.variables.var_add(cx, req)
 }
 
 /// `vars.var.rename`: rename a variable, keeping its value.
@@ -203,15 +131,16 @@ pub fn var_add(ctx: &Ctx, req: VarAddRequest) -> Result<WriteResponse, OpError> 
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{var_rename, VarRenameRequest}};
+/// use mda_ops::{testing::Fixture, vars::{var_rename, VarRenameRequest}};
 /// let req: VarRenameRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "name": "VK-a", "newName": "VK-b"})).unwrap();
-/// assert_eq!(var_rename(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| var_rename(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn var_rename(ctx: &Ctx, req: VarRenameRequest) -> Result<WriteResponse, OpError> {
-    edit(ctx, &req.path, &req.expected_hash, |m| {
-        variables::rename_var(m, req.subset.as_ref(), &req.name, &req.new_name)
-    })
+pub fn var_rename(
+    cx: &ExecutionContext<'_>,
+    req: VarRenameRequest,
+) -> Result<WriteResponse, OpError> {
+    cx.services.variables.var_rename(cx, req)
 }
 
 /// `vars.var.set`: set a variable's value.
@@ -219,15 +148,13 @@ pub fn var_rename(ctx: &Ctx, req: VarRenameRequest) -> Result<WriteResponse, OpE
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{var_set, VarSetRequest}};
+/// use mda_ops::{testing::Fixture, vars::{var_set, VarSetRequest}};
 /// let req: VarSetRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "name": "VK-a", "value": "x"})).unwrap();
-/// assert_eq!(var_set(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| var_set(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn var_set(ctx: &Ctx, req: VarSetRequest) -> Result<WriteResponse, OpError> {
-    edit(ctx, &req.path, &req.expected_hash, |m| {
-        variables::set_var(m, req.subset.as_ref(), &req.name, req.value)
-    })
+pub fn var_set(cx: &ExecutionContext<'_>, req: VarSetRequest) -> Result<WriteResponse, OpError> {
+    cx.services.variables.var_set(cx, req)
 }
 
 /// `vars.var.delete`: delete a variable (every var of that name).
@@ -235,18 +162,32 @@ pub fn var_set(ctx: &Ctx, req: VarSetRequest) -> Result<WriteResponse, OpError> 
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, vars::{var_delete, VarDeleteRequest}};
+/// use mda_ops::{testing::Fixture, vars::{var_delete, VarDeleteRequest}};
 /// let req: VarDeleteRequest = serde_json::from_value(serde_json::json!(
 ///     {"path": "Variables/a.md", "expectedHash": "h", "name": "VK-a"})).unwrap();
-/// assert_eq!(var_delete(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| var_delete(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn var_delete(ctx: &Ctx, req: VarDeleteRequest) -> Result<WriteResponse, OpError> {
-    edit(ctx, &req.path, &req.expected_hash, |m| {
-        variables::delete_var(m, req.subset.as_ref(), &req.name)
-    })
+pub fn var_delete(
+    cx: &ExecutionContext<'_>,
+    req: VarDeleteRequest,
+) -> Result<WriteResponse, OpError> {
+    cx.services.variables.var_delete(cx, req)
 }
 
-/// The directory segments below the type dir of `dir`'s segments (all of them; `dir` has no file).
-fn mid_dirs_of<'a>(segs: &'a [&'a str]) -> &'a [&'a str] {
-    segs.get(1..).unwrap_or_default()
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mda_core::ports::ArtifactReader;
+    use std::path::Path;
+
+    #[test]
+    fn file_new_writes_through_the_store() {
+        crate::services::memory::run("vars-file-new", |cx, store| {
+            let req: NewFileRequest =
+                serde_json::from_value(serde_json::json!({"title": "Dev"})).unwrap();
+            let got = file_new(cx, req).unwrap();
+            let bytes = store.read(Path::new("Variables/Dev.md"), 1 << 20).unwrap();
+            assert_eq!(got.hash, mda_core::hash::ContentHash::of(&bytes).as_str());
+        });
+    }
 }

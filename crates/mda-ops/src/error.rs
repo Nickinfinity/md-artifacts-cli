@@ -2,38 +2,40 @@
 
 use std::collections::BTreeMap;
 
-use mda_vault::{Root, VaultError};
-
 pub use mda_core::error::{
-    ARTIFACT_UNREPRESENTABLE, LEETCODE_CHECKS_BUILD_NEEDS_ARGV,
+    ARTIFACT_DEFAULTS_DUPLICATE, ARTIFACT_DEFAULTS_UNBOUND, ARTIFACT_MARKDOWN_FENCE,
+    ARTIFACT_NO_PAYLOAD, ARTIFACT_PAYLOAD_SHAPE, ARTIFACT_TYPE_MISMATCH, ARTIFACT_UNKNOWN_TYPE,
+    ARTIFACT_UNREPRESENTABLE, INDEX_SECOND_CALLOUT, LEETCODE_CHECKS_BUILD_NEEDS_ARGV,
     LEETCODE_CHECKS_CALL_NEEDS_FUNCTION, LEETCODE_CHECKS_FENCE_UNBOUND,
     LEETCODE_CHECKS_FENCE_UNKNOWN_CHECK, LEETCODE_CHECKS_HTTP_NEEDS_PACKAGE,
     LEETCODE_CHECKS_NEEDS_FILE, LEETCODE_CHECKS_NOT_A_LIST, LEETCODE_CHECKS_RESERVED_KIND,
     LEETCODE_CHECKS_UNKNOWN_KIND, LEETCODE_CONFIG_DUPLICATE_KEY,
     LEETCODE_CONFIG_HIDDEN_BY_OPEN_FENCE, LEETCODE_CONFIG_INDENTED,
     LEETCODE_CONFIG_KEY_IN_FRONTMATTER, LEETCODE_CONFIG_UNKNOWN_KEY,
-    LEETCODE_CONFIG_UNTERMINATED_FENCE, LEETCODE_FILES_UNKNOWN_ROLE,
-    LEETCODE_FRONTMATTER_IGNORED_KEY, LEETCODE_LIBS_NO_REGISTRY, LEETCODE_LIBS_REJECTED,
-    LEETCODE_NOT_SERIALIZABLE, LEETCODE_PACKAGES_ARGV_EMPTY, LEETCODE_PACKAGES_ARGV_NOT_ARRAY,
-    LEETCODE_PACKAGES_ARGV_SUBSTITUTION, LEETCODE_PACKAGES_CYCLE, LEETCODE_PACKAGES_DIR_REJECTED,
-    LEETCODE_PACKAGES_DUPLICATE_NAME, LEETCODE_PACKAGES_EXPOSE_NAME_INVALID,
-    LEETCODE_PACKAGES_EXPOSE_NAME_RESERVED, LEETCODE_PACKAGES_EXPOSE_VALUE_NOT_LOOPBACK,
-    LEETCODE_PACKAGES_MISSING_FIELD, LEETCODE_PACKAGES_MISSING_NAME, LEETCODE_PACKAGES_NOT_A_LIST,
-    LEETCODE_PACKAGES_TOO_MANY, LEETCODE_PROGRAM_ENTRY_REJECTED, LEETCODE_PROGRAM_NO_CHANNEL,
-    LEETCODE_PROGRAM_UNKNOWN_CHANNEL, LEETCODE_RULE_BODY_KEY, LEETCODE_RULE_CODES,
-    LEETCODE_RULE_DISCRIMINATOR, LEETCODE_RULE_KEY_ORDER, LEETCODE_RULE_LEGACY_TYPE,
-    LEETCODE_TYPE_UNKNOWN, LEETCODE_WARNING_CODES, MIGRATE_LEADING_BLANK, MIGRATE_QUOTED_TYPE,
-    NAMING_CONTROL_CHAR, NAMING_EDGE_DOT, NAMING_EDGE_SPACE, NAMING_EMPTY, NAMING_ILLEGAL_CHAR,
+    LEETCODE_CONFIG_UNTERMINATED_FENCE, LEETCODE_FILES_UNKNOWN_ROLE, LEETCODE_LIBS_NO_REGISTRY,
+    LEETCODE_LIBS_REJECTED, LEETCODE_NOT_SERIALIZABLE, LEETCODE_PACKAGES_ARGV_EMPTY,
+    LEETCODE_PACKAGES_ARGV_NOT_ARRAY, LEETCODE_PACKAGES_ARGV_SUBSTITUTION, LEETCODE_PACKAGES_CYCLE,
+    LEETCODE_PACKAGES_DIR_REJECTED, LEETCODE_PACKAGES_DUPLICATE_NAME,
+    LEETCODE_PACKAGES_EXPOSE_NAME_INVALID, LEETCODE_PACKAGES_EXPOSE_NAME_RESERVED,
+    LEETCODE_PACKAGES_EXPOSE_VALUE_NOT_LOOPBACK, LEETCODE_PACKAGES_MISSING_FIELD,
+    LEETCODE_PACKAGES_MISSING_NAME, LEETCODE_PACKAGES_NOT_A_LIST, LEETCODE_PACKAGES_TOO_MANY,
+    LEETCODE_PROGRAM_ENTRY_REJECTED, LEETCODE_PROGRAM_NO_CHANNEL, LEETCODE_PROGRAM_UNKNOWN_CHANNEL,
+    LEETCODE_RULE_CODES, LEETCODE_RULE_DISCRIMINATOR, LEETCODE_RULE_KEY_ORDER,
+    LEETCODE_TYPE_UNKNOWN, LEETCODE_WARNING_CODES, NAMING_CONTROL_CHAR, NAMING_EDGE_DOT,
+    NAMING_EDGE_SPACE, NAMING_EDGE_UNDERSCORE, NAMING_EMPTY, NAMING_ILLEGAL_CHAR,
     NAMING_MD_EXTENSION, NAMING_NOT_NFC, NAMING_PATH_INJECTION, NAMING_RESERVED, NAMING_TOO_LONG,
     PATH_ABSOLUTE, PATH_BACKSLASH, PATH_CODES, PATH_CONTROL_CHAR, PATH_DRIVE_OR_SCHEME, PATH_EMPTY,
     PATH_PARENT_SEGMENT, RENDER_EACH_NOT_LIST, RENDER_JOIN_EMPTY, RENDER_JOIN_RECORD,
     RENDER_NOT_SCALAR, RENDER_SELF_NESTED, RENDER_UNKNOWN_VAR, RENDER_UNMATCHED_END,
-    RENDER_UNTERMINATED, RENDER_WARNING_CODES, VKS_BAD_KEY, VKS_CONTROL_CHAR, VKS_DUPLICATE_KEY,
-    VKS_INDENT, VKS_INLINE_COMMENT, VKS_LIMIT, VKS_MIXED_DIALECT, VKS_MIXED_LIST, VKS_SYNTAX,
-    VKS_UNREPRESENTABLE, VKS_UNSUPPORTED,
+    RENDER_UNTERMINATED, RENDER_WARNING_CODES, SUGDIR_DUPLICATE, TEMPLATE_EXTENSION_MISMATCH,
+    VARS_MIXED_FILE, VKS_BAD_KEY, VKS_CONTROL_CHAR, VKS_DUPLICATE_KEY, VKS_INDENT,
+    VKS_INLINE_COMMENT, VKS_LIMIT, VKS_MIXED_LIST, VKS_SYNTAX, VKS_UNREPRESENTABLE,
+    VKS_UNSUPPORTED,
 };
 
 /// The only error shape clients see: a stable code plus string parameters, never prose.
+///
+/// Pattern: Value Object.
 ///
 /// # Examples
 ///
@@ -96,7 +98,7 @@ pub const ARTIFACT_VARS_INVALID: &str = "artifact.vars_invalid";
 /// No block with the given index and heading. Param `block` (index, or `""`).
 pub const ARTIFACT_BLOCK_NOT_FOUND: &str = "artifact.block_not_found";
 /// The engine will not rewrite this file. Param `reason` (`flagged` | `index` | `variables` |
-/// `no_frontmatter` | `no_fence`).
+/// `no_fence`).
 pub const ARTIFACT_NOT_SERIALIZABLE: &str = "artifact.not_serializable";
 
 /// A render expansion limit was reached; the whole render is refused. Params `limit`
@@ -119,10 +121,14 @@ pub const ARTIFACT_IS_INDEX: &str = "artifact.is_index";
 
 /// `index.plan`/`index.run` on a file that is not a template index. Param `path`.
 pub const INDEX_NOT_INDEX: &str = "index.not_index";
-/// `index.create`: a path segment with no letters or digits to slug. Param `segment`.
-pub const INDEX_UNSLUGGABLE: &str = "index.unsluggable";
-/// An index size limit (spec §8.2). Params `limit` (`links` | `steps`), `max`.
+/// An index size limit (spec §8.2). Params `limit` (`links` | `steps` | `sug_dir`), `max`.
 pub const INDEX_LIMIT: &str = "index.limit";
+/// A member link inside the index callout is not a plain wikilink (heading, block, embed or
+/// Markdown link): the step is skipped. Params `form`.
+pub const INDEX_LINK_FORM: &str = "index.link_form";
+/// Two steps would write one workspace path: `index.plan` reports it per step, `index.run` refuses
+/// before any write. Params `path`, `members` (relPaths, one per line).
+pub const INDEX_OUTPUT_CONFLICT: &str = "index.output_conflict";
 
 /// Not an Obsidian vault: no `.obsidian/` directory (spec §12.1). Param `path`.
 pub const VAULT_NOT_OBSIDIAN: &str = "vault.not_obsidian";
@@ -158,19 +164,6 @@ pub const VARS_BAD_TITLE: &str = "vars.bad_title";
 /// A folder walk hit a cap (spec §11, §13.2; renamed from `vars.limit` in W6, M-2). Params `limit`
 /// (`depth` | `files` | `bytes`), `max`.
 pub const WALK_LIMIT: &str = "walk.limit";
-/// Migration apply: the rewrite on the fresh bytes finds nothing to change (spec §11). No params.
-pub const MIGRATE_UP_TO_DATE: &str = "migrate.up_to_date";
-/// Validate warning: a migration is pending for this file. Param `kind` (`frontmatter`; `vks` was
-/// removed with the vks migration in W7e).
-pub const MIGRATE_PENDING: &str = "migrate.pending";
-/// Validate warning: a `## ` section with no defaults fence in a Variables file (dropped by every rewrite,
-/// #54). Param `heading`.
-pub const VARS_FENCELESS_SECTION: &str = "vars.fenceless_section";
-/// Validate warning: a Variables fence sits before the first `## ` section (spec §13.1). No params.
-pub const VARS_MIXED_FILE: &str = "vars.mixed_file";
-/// Validate warning: a fence holding `VK-` keys that is not a ```` ```yaml VKs ```` defaults fence, so
-/// its values are not read (W7d, spec §9). Param `info` (its info string, e.g. `yaml`, `vks`).
-pub const VARS_UNTAGGED_DEFAULTS: &str = "vars.untagged_defaults";
 /// `artifact.rename` warning: a template index links the old path (spec §14.3). Params `index` (its vault
 /// path), `link` (the raw link text).
 pub const RENAME_INDEX_LINK: &str = "rename.index_link";
@@ -183,7 +176,10 @@ pub const RENAME_LINKS_UNCHECKED: &str = "rename.links_unchecked";
 pub const RENAME_LINK_UPDATE_FAILED: &str = "rename.link_update_failed";
 /// A generic content op on a type with its own format (spec §15; LeetCode exercises, D-22). Param `type`.
 pub const ARTIFACT_UNSUPPORTED_TYPE: &str = "artifact.unsupported_type";
-/// A `.md` under `LeetCode/` without `artifactType: LeetCode` (a tree row's `error`, D-25). Param `path`.
+/// A note's H1 is not its file stem (spec §1.5, D-90, D-91): a read warning, a write error. Params `h1`
+/// (`""` when absent), `stem`.
+pub const ARTIFACT_TITLE_MISMATCH: &str = "artifact.title_mismatch";
+/// A `.md` under `LeetCode/` without `MDArtifact_Type: LeetCode` (a tree row's `error`, D-25). Param `path`.
 pub const LEETCODE_NOT_EXERCISE: &str = "leetcode.not_exercise";
 /// `types.move.apply`: a target file already exists; nothing is clobbered (spec §15). Param `path`
 /// (virtual).
@@ -236,7 +232,6 @@ pub const ALL_CODES: &[&str] = &[
     VKS_INLINE_COMMENT,
     VKS_CONTROL_CHAR,
     VKS_LIMIT,
-    VKS_MIXED_DIALECT,
     VKS_UNREPRESENTABLE,
     FILE_CONFLICT,
     FILE_EXISTS,
@@ -257,6 +252,7 @@ pub const ALL_CODES: &[&str] = &[
     NAMING_TOO_LONG,
     NAMING_MD_EXTENSION,
     NAMING_NOT_NFC,
+    NAMING_EDGE_UNDERSCORE,
     ARTIFACT_NOT_WHOLE_FILE,
     ARTIFACT_MULTI_BLOCK,
     ARTIFACT_IS_INDEX,
@@ -267,8 +263,10 @@ pub const ALL_CODES: &[&str] = &[
     PATH_ABSOLUTE,
     PATH_PARENT_SEGMENT,
     INDEX_NOT_INDEX,
-    INDEX_UNSLUGGABLE,
     INDEX_LIMIT,
+    INDEX_LINK_FORM,
+    INDEX_OUTPUT_CONFLICT,
+    INDEX_SECOND_CALLOUT,
     VAULT_NOT_OBSIDIAN,
     PATH_NOT_DIR,
     VAULT_UNKNOWN,
@@ -284,13 +282,7 @@ pub const ALL_CODES: &[&str] = &[
     VARS_UNTITLED_DESCRIPTION,
     VARS_BAD_TITLE,
     WALK_LIMIT,
-    MIGRATE_UP_TO_DATE,
-    MIGRATE_LEADING_BLANK,
-    MIGRATE_QUOTED_TYPE,
-    MIGRATE_PENDING,
-    VARS_FENCELESS_SECTION,
     VARS_MIXED_FILE,
-    VARS_UNTAGGED_DEFAULTS,
     RENAME_INDEX_LINK,
     RENAME_LINKS_UNCHECKED,
     RENAME_LINK_UPDATE_FAILED,
@@ -301,9 +293,17 @@ pub const ALL_CODES: &[&str] = &[
     MOVE_LEFT_BEHIND,
     MOVE_SOURCE_KEPT,
     ARTIFACT_UNSUPPORTED_TYPE,
+    ARTIFACT_NO_PAYLOAD,
+    ARTIFACT_MARKDOWN_FENCE,
+    ARTIFACT_DEFAULTS_UNBOUND,
+    ARTIFACT_DEFAULTS_DUPLICATE,
+    ARTIFACT_TITLE_MISMATCH,
+    ARTIFACT_PAYLOAD_SHAPE,
+    ARTIFACT_TYPE_MISMATCH,
+    ARTIFACT_UNKNOWN_TYPE,
+    TEMPLATE_EXTENSION_MISMATCH,
+    SUGDIR_DUPLICATE,
     LEETCODE_NOT_EXERCISE,
-    LEETCODE_RULE_BODY_KEY,
-    LEETCODE_RULE_LEGACY_TYPE,
     LEETCODE_RULE_KEY_ORDER,
     LEETCODE_RULE_DISCRIMINATOR,
     LEETCODE_NOT_SERIALIZABLE,
@@ -314,111 +314,11 @@ pub const ALL_CODES: &[&str] = &[
     PROTOCOL_INVALID_REQUEST,
 ];
 
-/// Map a vault error from an op that holds `root`: every `path` param becomes vault-relative POSIX,
-/// so no machine path reaches a client. A path not under the root (an `OutsideRoot` candidate is
-/// client text) is echoed as given. Every op holding a `Root` maps through this, never `From`.
-///
-/// # Examples
-///
-/// ```
-/// use mda_ops::{Root, error::vault_error};
-/// use mda_vault::VaultError;
-/// let root = Root::new(&std::env::temp_dir()).unwrap();
-/// let e = vault_error(VaultError::NotFound { path: root.path().join("Snippets/x.md") }, &root);
-/// assert_eq!(e.params["path"], "Snippets/x.md");
-/// ```
-pub fn vault_error(mut e: VaultError, root: &Root) -> OpError {
-    // `Limit` carries no path (the whole walk is refused); every other variant is relativized.
-    if let VaultError::OutsideRoot { path }
-    | VaultError::NotFound { path }
-    | VaultError::TooLarge { path, .. }
-    | VaultError::NotRegular { path }
-    | VaultError::Conflict { path, .. }
-    | VaultError::Exists { path }
-    | VaultError::NotDir { path }
-    | VaultError::NotObsidian { path }
-    | VaultError::ConfigInvalid { path }
-    | VaultError::Io { path, .. } = &mut e
-        && let Ok(rel) = path.strip_prefix(root.path())
-    {
-        let posix: Vec<_> = rel
-            .components()
-            .map(|c| c.as_os_str().to_string_lossy())
-            .collect();
-        *path = posix.join("/").into();
-    }
-    OpError::from(e)
-}
-
-/// [`vault_error`] for a file named by a **virtual** path (spec §15, D-1): the `path` param
-/// becomes `virt`, so no physical or location-dependent name reaches a client.
-///
-/// # Examples
-///
-/// ```
-/// use mda_ops::{Root, error::vault_error_at};
-/// use mda_vault::VaultError;
-/// let root = Root::new(&std::env::temp_dir()).unwrap();
-/// let e = vault_error_at(VaultError::NotFound { path: root.path().join("Lib/x.md") }, &root, "Snippets/x.md");
-/// assert_eq!(e.params["path"], "Snippets/x.md");
-/// ```
-pub fn vault_error_at(e: VaultError, root: &Root, virt: &str) -> OpError {
-    let mut o = vault_error(e, root);
-    if let Some(p) = o.params.get_mut("path") {
-        virt.clone_into(p);
-    }
-    o
-}
-
-// For root-less errors only (`Root::new` on the user's own `--vault`): the path is the user's.
-// ponytail: paths become params via display(), lossy on non-UTF-8 names; carry raw bytes if a
-// client ever needs to round-trip such a name.
-impl From<VaultError> for OpError {
-    fn from(e: VaultError) -> Self {
-        match e {
-            VaultError::OutsideRoot { path } => {
-                Self::new(PATH_OUTSIDE_ROOT).with("path", shown(&path))
-            }
-            VaultError::NotFound { path } => Self::new(PATH_NOT_FOUND).with("path", shown(&path)),
-            VaultError::TooLarge { path, size, max } => Self::new(FILE_TOO_LARGE)
-                .with("path", shown(&path))
-                .with("size", size.to_string())
-                .with("max", max.to_string()),
-            VaultError::NotRegular { path } => {
-                Self::new(FILE_NOT_REGULAR).with("path", shown(&path))
-            }
-            VaultError::Conflict {
-                path,
-                expected,
-                actual,
-            } => Self::new(FILE_CONFLICT)
-                .with("path", shown(&path))
-                .with("expected", expected)
-                .with("actual", actual),
-            VaultError::Exists { path } => Self::new(FILE_EXISTS).with("path", shown(&path)),
-            VaultError::NotDir { path } => Self::new(PATH_NOT_DIR).with("path", shown(&path)),
-            VaultError::NotObsidian { path } => {
-                Self::new(VAULT_NOT_OBSIDIAN).with("path", shown(&path))
-            }
-            VaultError::ConfigInvalid { path } => {
-                Self::new(CONFIG_INVALID).with("path", shown(&path))
-            }
-            VaultError::LocationInvalid { ty, reason } => Self::new(CONFIG_LOCATION_INVALID)
-                .with("type", ty)
-                .with("reason", reason),
-            VaultError::Limit { limit, max } => Self::new(WALK_LIMIT)
-                .with("limit", limit.as_str())
-                .with("max", max.to_string()),
-            VaultError::Io { path, kind } => Self::new(IO_FAILED)
-                .with("path", shown(&path))
-                .with("kind", kind.to_string()),
-        }
-    }
-}
-
 /// A path as a client sees it: no Windows `\\?\` prefix (`plain_path`).
 pub(crate) fn shown(p: &std::path::Path) -> String {
-    mda_vault::plain_path(p).display().to_string()
+    mda_vault::adapters::Containment::plain(p)
+        .display()
+        .to_string()
 }
 
 // A rejected client value (render `values`): the codec's `{code, params}` moved over unchanged.
@@ -459,9 +359,34 @@ impl From<mda_core::variables::EditError> for OpError {
                 .with("block", i.map(|i| i.to_string()).unwrap_or_default()),
             EditError::Mixed => Self::new(ARTIFACT_NOT_SERIALIZABLE)
                 .with("reason", mda_core::error::Refusal::Variables.as_str()),
+            // W8: rewriter maps these with the path (D-112); never constructed yet.
+            EditError::Patch(_) => Self::new(ARTIFACT_NOT_SERIALIZABLE),
+            EditError::WrongType(_) => Self::new(ARTIFACT_BAD_PATH),
+            // The create-time refusal of several blocks on a one-block kind, same params.
+            EditError::NotMultiBlock(_) => Self::new(ARTIFACT_UNREPRESENTABLE)
+                .with("field", "blocks")
+                .with("reason", mda_core::error::FieldReason::MultiBlock.as_str()),
+            EditError::BadBlock(reason) => Self::new(OP_BAD_REQUEST).with("reason", reason),
+            EditError::TooLarge { size } => {
+                Self::new(FILE_TOO_LARGE).with("size", size.to_string())
+            }
+            EditError::LeetCode(r) => leetcode_refused(r),
         }
     }
 }
+
+/// `leetcode.not_serializable{reason, field?}` for a refused LeetCode write or outcome; `field`
+/// only when the refusal names one (never an empty string).
+pub(crate) fn leetcode_refused(r: mda_core::error::Refused) -> OpError {
+    let e = OpError::new(LEETCODE_NOT_SERIALIZABLE).with("reason", r.reason.as_str());
+    match r.field {
+        Some(f) if !f.is_empty() => e.with("field", f),
+        _ => e,
+    }
+}
+
+pub mod translate;
+pub use translate::ErrorTranslator;
 
 #[cfg(test)]
 mod tests;

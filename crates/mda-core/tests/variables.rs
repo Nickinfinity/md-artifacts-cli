@@ -2,26 +2,29 @@
 //! addressing (index + heading), shape transitions, validate-before-mutate, error order.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)] // reason: test helpers outside #[test] fns
 
+use mda_core::document::DocumentParser;
+use mda_core::document::{DocumentWriter, SerializeError};
+use mda_core::edit::{
+    AddSubset, AddVar, DeleteSubset, DeleteVar, DescribeSubset, RenameSubset, RenameVar, SetVar,
+};
 use mda_core::error::FieldReason;
 use mda_core::model::ArtifactModel;
-use mda_core::parse::parse_from_content;
-use mda_core::serialize::{SerializeError, serialize};
 use mda_core::variables::{EditError as E, SubsetRef, *};
 use mda_core::vks::{VksRecord, VksValue};
 
-const FM: &str = "---\nartifactType: Variables\ntitle: Flat\n---\n";
-const FLAT: &str = "---\nartifactType: Variables\ntitle: Flat\n---\n\n```yaml VKs\nVK-host: localhost\nVK-port: '3000'\n```\n";
-const SETS: &str = "---\nartifactType: Variables\ntitle: Sets\ntags: [env, dev]\n---\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\n```\n";
-const BLANK: &str = "---\nartifactType: Variables\ntitle: Blank\n---\n";
+const FM: &str = "---\nMDArtifact_Type: Variables\n---\n# Flat\n";
+const FLAT: &str = "---\nMDArtifact_Type: Variables\n---\n# Flat\n\n```yaml VKs\nVK-host: localhost\nVK-port: '3000'\n```\n";
+const SETS: &str = "---\nMDArtifact_Type: Variables\ntags: [env, dev]\n---\n# Sets\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\n```\n";
+const BLANK: &str = "---\nMDArtifact_Type: Variables\n---\n# Blank\n";
 const ONE_SET: &str =
-    "---\nartifactType: Variables\ntitle: One\n---\n\n## Only\n\n```yaml VKs\nVK-a: x\n```\n";
-const LEGACY: &str = "---\nartifactType: Variables\ntitle: Legacy\n---\n\n```yaml VKs\nVK-host: localhost\nAPI_URL: 'http://a'\n```\n";
-const MIXED: &str = "---\nartifactType: Variables\ntitle: Mixed\n---\n\n```yaml VKs\nVK-top: t\n```\n\n## A\n\n```yaml VKs\nVK-a: a\n```\n";
+    "---\nMDArtifact_Type: Variables\n---\n# One\n\n## Only\n\n```yaml VKs\nVK-a: x\n```\n";
+const LEGACY: &str = "---\nMDArtifact_Type: Variables\n---\n# Legacy\n\n```yaml VKs\nVK-host: localhost\nAPI_URL: 'http://a'\n```\n";
+const MIXED: &str = "---\nMDArtifact_Type: Variables\n---\n# Mixed\n\n```yaml VKs\nVK-top: t\n```\n\n## A\n\n```yaml VKs\nVK-a: a\n```\n";
 const FIRST_EMPTY: &str =
-    "---\nartifactType: Variables\ntitle: F\n---\n\n## A\n\n## B\n\n```yaml VKs\nVK-b: 1\n```\n";
+    "---\nMDArtifact_Type: Variables\n---\n# F\n\n## A\n\n## B\n\n```yaml VKs\nVK-b: 1\n```\n";
 
 fn m(src: &str) -> ArtifactModel {
-    model_of(&parse_from_content(src, "Variables/x.md")).unwrap()
+    model_of(&DocumentParser::new().parse(src, "Variables/x.md")).unwrap()
 }
 fn s(v: &str) -> VksValue {
     VksValue::Str(v.into())
@@ -32,8 +35,77 @@ fn at(index: usize, heading: &str) -> SubsetRef {
         heading: heading.into(),
     }
 }
+fn add_var(
+    m: &mut ArtifactModel,
+    at: Option<&SubsetRef>,
+    name: &str,
+    value: VksValue,
+) -> Result<(), E> {
+    AddVar {
+        at: at.cloned(),
+        name: name.into(),
+        value,
+    }
+    .run(m)
+}
+fn rename_var(
+    m: &mut ArtifactModel,
+    at: Option<&SubsetRef>,
+    name: &str,
+    new_name: &str,
+) -> Result<(), E> {
+    RenameVar {
+        at: at.cloned(),
+        name: name.into(),
+        new_name: new_name.into(),
+    }
+    .run(m)
+}
+fn set_var(
+    m: &mut ArtifactModel,
+    at: Option<&SubsetRef>,
+    name: &str,
+    value: VksValue,
+) -> Result<(), E> {
+    SetVar {
+        at: at.cloned(),
+        name: name.into(),
+        value,
+    }
+    .run(m)
+}
+fn delete_var(m: &mut ArtifactModel, at: Option<&SubsetRef>, name: &str) -> Result<(), E> {
+    DeleteVar {
+        at: at.cloned(),
+        name: name.into(),
+    }
+    .run(m)
+}
+fn add_subset(m: &mut ArtifactModel, heading: &str) -> Result<(), E> {
+    AddSubset {
+        heading: heading.into(),
+    }
+    .run(m)
+}
+fn rename_subset(m: &mut ArtifactModel, at: &SubsetRef, heading: &str) -> Result<(), E> {
+    RenameSubset {
+        at: at.clone(),
+        heading: heading.into(),
+    }
+    .run(m)
+}
+fn describe_subset(m: &mut ArtifactModel, at: &SubsetRef, description: &str) -> Result<(), E> {
+    DescribeSubset {
+        at: at.clone(),
+        description: description.into(),
+    }
+    .run(m)
+}
+fn delete_subset(m: &mut ArtifactModel, at: &SubsetRef) -> Result<(), E> {
+    DeleteSubset { at: at.clone() }.run(m)
+}
 fn bytes(m: &ArtifactModel) -> String {
-    serialize(m, 1 << 20).unwrap()
+    DocumentWriter::new().write(m, 1 << 20).unwrap()
 }
 /// A refusal must leave the model untouched (validate before mutate).
 fn refuse(m: &mut ArtifactModel, f: impl FnOnce(&mut ArtifactModel) -> Result<(), E>, want: E) {
@@ -92,7 +164,7 @@ fn add_var_shapes() {
         bytes(&b),
         format!(
             "{}\n```yaml VKs\nVK-new: x\n```\n",
-            "---\nartifactType: Variables\ntitle: Blank\n---\n"
+            "---\nMDArtifact_Type: Variables\n---\n# Blank\n"
         )
     );
 
@@ -246,7 +318,7 @@ fn add_subset_cases() {
     let mut g = m(SETS);
     add_subset(&mut g, "A\n## B").unwrap();
     assert!(matches!(
-        serialize(&g, 1 << 20),
+        DocumentWriter::new().write(&g, 1 << 20),
         Err(SerializeError::Field {
             reason: FieldReason::RoundTrip,
             ..
@@ -308,7 +380,7 @@ fn delete_subset_cases() {
     assert!(bytes(&x).contains("## Dev\n"));
     let mut o = m(ONE_SET);
     delete_subset(&mut o, &at(0, "Only")).unwrap();
-    assert_eq!(bytes(&o), "---\nartifactType: Variables\ntitle: One\n---\n");
+    assert_eq!(bytes(&o), "---\nMDArtifact_Type: Variables\n---\n# One\n");
     let mut f = m(FLAT);
     delete_subset(&mut f, &at(0, "")).unwrap();
     assert_eq!(bytes(&f), FM);
@@ -325,12 +397,12 @@ fn model_of_shapes() {
     assert_eq!(m(SETS).blocks.len(), 2);
     assert_eq!(m(BLANK).blocks.len(), 0);
     assert_eq!(
-        model_of(&parse_from_content(MIXED, "Variables/x.md")),
+        model_of(&DocumentParser::new().parse(MIXED, "Variables/x.md")),
         Err(E::Mixed)
     );
     // A2 #1: a fenceless first section is not a mixed file; the parser drops it (accepted limit, spec §13.1).
     assert_eq!(
-        model_of(&parse_from_content(FIRST_EMPTY, "Variables/x.md"))
+        model_of(&DocumentParser::new().parse(FIRST_EMPTY, "Variables/x.md"))
             .unwrap()
             .blocks
             .len(),

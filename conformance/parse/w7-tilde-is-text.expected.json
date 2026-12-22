@@ -1,0 +1,21 @@
+{
+  "blocks": [],
+  "code": "~~~",
+  "fileName": "w7-tilde-is-text",
+  "filePath": "AIPrompts/w7-tilde-is-text.md",
+  "frontmatter": {
+    "artifactType": "AIPrompt",
+    "language": "markdown"
+  },
+  "layout": {
+    "notes": "~~~\ntail\n%%MD:end%%",
+    "payload": "flags",
+    "regions": [
+      {
+        "name": ""
+      }
+    ]
+  },
+  "relativePath": "w7-tilde-is-text.md",
+  "vars": []
+}

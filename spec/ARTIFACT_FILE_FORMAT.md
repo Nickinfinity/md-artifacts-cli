@@ -12,15 +12,15 @@ client (CLI, VS Code extension, TUI, MCP) sees vault content only through the en
 > (`md-artifacts-snippets_and_tools-vscode` @ `b368c20`). §1–§8 describe the same format the extension
 > reads and writes today; only the implementation references changed. **§9 and §10 are new** (YAML
 > variable bodies, structured values, directives); the decisions they cite (D-2…D-11) were **ruled at
-> the engine-port plan's W1 Role A pass 1 (2026-10-09)**. §11.2 stays proposed until W6. Until the extension cuts over to the
+> the engine-port plan's W1 Role A pass 1 (2026-10-09)**. Until the extension cuts over to the
 > engine, parity with the extension's behaviour is measured by `conformance/`, not by reading code.
 > **§7.6 (lossless layout) and the Obsidian-style frontmatter (§1.1, §1.4, §8.7) were ruled at engine
 > W7c (2026-10-19)**: `create(read(f))` loses nothing the format defines, and a file in canonical layout
 > is written back byte for byte. Recorded deviations from the extension: `deviates_from_ts` in
 > `conformance/manifest.toml`.
 > **The defaults fence is ```` ```yaml VKs ```` since engine W7d (2026-10-20, §9)**; ```` ```vks ```` is no
-> longer read. **The `KEY=value` dialect, the unfenced `vars:` section and the vks migration are gone since
-> W7e** (2026-10-20, §9.6, §11.2).
+> longer read. **Protocol 3.0 reads no older layout**: no `KEY=value` dialect, no unfenced `vars:` section,
+> no `type:` key, no bare body, no migration op (§7.5, §9.6, §11).
 
 > Examples use `~~~` as the outer fence so inner ```` ``` ```` fences render literally. In a real file
 > every fence is a standard triple backtick.
@@ -32,11 +32,13 @@ client (CLI, VS Code extension, TUI, MCP) sees vault content only through the en
 | Frontmatter, code fence, `##` blocks, flags, tokens | `mda-core/src/parse/` |
 | The `vks` body (both dialects) | `mda-core/src/vks/` (codec) |
 | Token substitution and directive resolution (§4.1, §10) | `mda-core/src/render/` |
-| Emission | `mda-core/src/serialize/` (`mod.rs`; flags and bare bodies `payload.rs`; the round-trip guard `guard.rs`) |
+| Emission | `mda-core/src/serialize/` (`mod.rs`; flags `payload.rs`; the round-trip guard `guard.rs`) |
 | Artifact types, directories, per-type properties | `mda-core/src/registry.rs` |
 | Language names, fence aliases, file extensions | `mda-core/src/language.rs` |
-| Output file names (whole-file types), vault file-name stems, the default slug (§14) | `mda-core/src/naming.rs` |
-| Index links and vault-authored relative paths | `mda-core/src/multi_index.rs` (`safe_rel_path`) |
+| Output file names (whole-file types), vault file-name stems, the typed-title stem (§14) | `mda-core/src/naming.rs` |
+| Index links and vault-authored relative paths | `mda-core/src/index/` (`LinkResolver::safe_rel_path`, `WikiLink`) |
+| Index members (the callout), output conflicts, link healing (§8.2, §8.5, §8.8) | `mda-core/src/index/` (`LinkResolver::members`, `ArtifactIndex::conflicts`, `LinkHealer`), `mda-core/src/edit/heal.rs` (`HealLinks`) |
+| Destinations: SugDir candidates, the folder rule (§8.5) | `mda-core/src/delivery/destinations.rs` (`DestinationResolver`) |
 
 Parse and validation failures are reported as **error codes with parameters** (e.g.
 `vks.duplicate_key { key, line }`), never as prose. Every code is listed in `mda-ops/src/error.rs` (`ALL_CODES`); the `vks.*` constants
@@ -48,12 +50,11 @@ are defined in `mda-core/src/error.rs`, which cannot depend on the ops crate.
 
 ~~~md
 ---
-artifactType: Snippet
-title: Human-readable title
-description: Short explanation
-language: javascript
+MDArtifact_Type: Snippet
 tags: [tag1, tag2]
 ---
+# Human-readable title
+Short explanation
 
 ```javascript
 const x = <VK-variableName>;
@@ -68,29 +69,61 @@ VK-variableName: defaultValue
 ### 1.1 Frontmatter
 
 YAML-*looking* lines between `---` fences at the very start of the file. **It is not parsed as YAML:**
-each line is split on its **first** `:`; the key and value are trimmed. Unknown keys are ignored.
+each line is split on its **first** `:`; the key and value are trimmed. The type is resolved first
+(the last valid `MDArtifact_Type` wins, else the directory, §5); then **only the keys of that type**
+are read (the table below and §5): a key of another type is ignored like any unknown key, and a
+model carrying a value the type has no key for is refused on write (`artifact.unrepresentable{field, reason: round_trip}`,
+never dropped). Own keys are `<Prefix>_<Property>` (prefix per type, §5); `tags` is shared
+and unprefixed. The title and the description are **not** frontmatter
+keys: they live in the body (§1.5); a `title:` / `description:` line is an unknown key (LeetCode keeps
+its own keys, `LEETCODE_FILE_FORMAT.md`).
 
 | Key | Kind | Notes |
 |---|---|---|
-| `artifactType` | string | **Required in spirit.** Exact, case-sensitive PascalCase match against the registry: `Snippet`, `AIAgentsConfig`, `Command`, `Template`, `Variables`, `AIPrompt`. Missing or unrecognised → the type derived from the artifact's **directory** (§5). Never a hardcoded default, never a case-insensitive match |
-| `title`, `description`, `language`, `env`, `target` | string | single line |
-| `extension` | string | `Template` only (§5.1) |
-| `provider`, `model`, `version` | string | `AIAgentsConfig` only (§5.2) |
-| `tags`, `paths` | inline array or block list | `[a, b]`; brackets optional; split on `,`, trimmed, empties dropped. Or, with an empty value, the following `- item` lines (any indent; one pair of matching quotes stripped; empties dropped) — the form Obsidian's property editor writes (engine only; the extension reads inline arrays). **Emitted as a block list** (W7c). `paths` is index-only (§8) |
-| `index` | boolean | **only the exact value `true`** is true (§8) |
+| `MDArtifact_Type` | string | **Required in spirit.** Exact, case-sensitive PascalCase match against the registry: `Snippet`, `AIAgentsInstructions`, `Command`, `Template`, `Variables`, `AIPrompt`. Missing or unrecognised → the type derived from the artifact's **directory** (§5). Never a hardcoded default, never a case-insensitive match |
+| `Template_Extension`, `Template_FileName` | string | `Template` only (§5.1); single line |
+| `AIAgentsIns_Provider`, `AIAgentsIns_Model`, `AIAgentsIns_Version`, `AIAgentsIns_Target` | string | `AIAgentsInstructions` only (§5.2); single line |
+| `Command_Env` | string | `Command` only; single line |
+| `tags` | inline array or block list | `[a, b]`; brackets optional; split on `,`, trimmed, empties dropped. Or, with an empty value, the following `- item` lines (any indent; one pair of matching quotes stripped; empties dropped) — the form Obsidian's property editor writes (engine only; the extension reads inline arrays). **Emitted as a block list** (W7c) |
+| `MDArtifact_Index` | boolean | **only the exact value `true`** is true (§8) |
+| `MDArtifact_SugDir` | block list | `Template` and `AIAgentsInstructions` only (and LeetCode, W11; protocol 3.0, W10): the folders a delivered file is suggested into, relative to the client's anchor, first entry = the default (§8.5); read like `tags`, written back unchanged by every rewrite (wire `sugDir`). Variable tokens are allowed in its entries (rendered before the rule, §8.5), never in a title or stem (`<` `>` are illegal stem characters, §14.1) |
 
-- **`artifactType` is the only type key.** A legacy `type: <lowercase>` line is **not read** — not as
+There is **no `language` key**: the payload carries its language (the fence info string; `markdown`
+for a flags or index payload, or the type's fixed language). A `language:` line is an unknown key.
+
+- **`MDArtifact_Type` is the only type key.** A legacy `type: <lowercase>` line is **not read** — not as
   a fallback, not as a second key. It is an unrecognised line; the other keys still parse, and the type
-  falls back to the directory default. The way forward for such files is the frontmatter migration
-  (`mda migrate frontmatter`, §11.1).
-- **`index` and `paths` are emitted** when the model sets them (§8.7; `paths` since W7c).
-- A blank line after the closing `---` is optional.
+  falls back to the directory default.
+- **`MDArtifact_Index` is emitted** when the model sets it (§8.7). There is no `paths` key (protocol 3.0, W10): destinations come from each member's `MDArtifact_SugDir`.
+- The line right after the closing `---` is the title line (§1.5); without a title, a blank line
+  after the closing `---` is optional.
 
 ### 1.2 Code block
 
-The **first fenced block** after the frontmatter that is not a ```` ```yaml VKs ```` fence. Its info string
-may be a language (`javascript`), `code`, or **empty** (plain text). Trailing whitespace is trimmed on
-parse; the emitter trims too. A file may instead delimit its payload with **flags** (§7).
+The **first fenced block** after the title and description that is not a ```` ```yaml VKs ```` fence. Its
+info string may be a language (`javascript`), `code`, or **empty** (plain text). Trailing whitespace is
+trimmed on parse; the emitter trims too. A file may instead delimit its payload with **flags** (§7).
+
+**Fences** *(protocol 3.0, W7)*: one rule everywhere (payload, defaults, flag scanning, `##` sections). A
+fence opens on a line of up to 3 spaces, a run of **3 or more backticks**, then the info string; it closes
+on a line holding (after up to 3 spaces) a backtick run **at least as long** as the opener's, then only
+spaces or tabs. A backtick run in the middle of a line never closes a fence; `~~~` is plain text. An
+opener without a closer runs to the end of the file. The writer makes each code fence one backtick longer
+than the longest backtick run inside the code (at least 3), so any code can be carried; the
+```` ```yaml VKs ```` fence is always exactly three backticks (a vks body cannot hold a run of three). A code block whose
+language is `yaml VKs` cannot be written (it would read back as the defaults section):
+`artifact.unrepresentable{field: language, reason: round_trip}`. A line breaks only at `\n` (a CR before it is
+dropped); a lone CR is not a line break.
+
+**Markdown is flags, everything else is a fence** *(D-118)*: a payload whose language is Markdown (`markdown`, `md` and
+their aliases) is always delimited by flags (§7), never by a fence; every other payload is a fenced code block with its
+language. A type whose language is fixed to Markdown (`AIPrompt`) therefore always uses flags, whatever a fence's
+info string says. The writer turns a model whose blocks are all Markdown into flags (one region, or one named region per block);
+a model mixing Markdown and other blocks is refused `artifact.unrepresentable{field: language, reason: round_trip}`. A
+note whose payload fence (the file's code fence or a block's, not the ```` ```yaml VKs ```` defaults and not a fence inside
+flagged Markdown) carries a Markdown info string, or belongs to a type whose language is fixed to Markdown, is refused on every load and rewrite `artifact.markdown_fence{path}`
+and reported as an error by `vault.validate`; it is never read or converted. The parser itself stays pure; the refusal
+lives in the operations that load a note, as for `artifact.no_payload`.
 
 ### 1.3 Variable defaults
 
@@ -104,28 +137,70 @@ Keys use the full `VK-` prefix (`VK-host`). Variables are also **auto-detected**
 code (§4), so a defaults section is only needed to supply values. A var that appears only in the
 defaults section is kept, after the detected ones.
 
+**Scope** *(protocol 3.0, W9)*: a defaults fence binds by the note's kind (`ArtifactKind::var_scope`).
+
+- **Fragment** kinds (`Snippet`, `Command`, `AIPrompt`) bind defaults **per block only**: a block's fence comes
+  **after** its code (after the code fence; for a flag region, in the gap after its `%%MD:end%%`, before the next
+  start flag or the end of the note). A one-block note's top-level `vars` are its block's vars; a multi-block note's
+  top-level `vars` are `[]` (each block carries its own).
+- **WholeFile** kinds (`Template`, `AIAgentsInstructions`) have **one** defaults fence, shared by every region. An index
+  note (§8) also has one fence, bound to the member list.
+- A fence that binds to no block is refused by every op that loads or rewrites the note, **code**
+  `artifact.defaults_unbound{path}`: in a Fragment, a fence before the first `##`, before a single block's code fence, or
+  before the first `%%MD:start%%`, and a `##` block (or a one-block note) whose **first** fence is `yaml VKs` followed by a code fence (with no code fence at all the note is `artifact.no_payload`, checked first). A second fence in one block's gap
+  (Fragment), or anywhere in a WholeFile or index note, is **code** `artifact.defaults_duplicate{path}` (no first-wins).
+  Both are `vault.validate` errors (§11). A `yaml VKs` fence **inside** a flag region is payload (regions are opaque).
+
 ### 1.4 Emission rules (single block)
 
-- **Frontmatter key order** (W7c: `tags` last, where Obsidian's property editor keeps it):
-  `artifactType`, `title`, `description`, `language`, `extension`, `provider`, `model`, `version`,
-  `env`, `target`, `index`, `paths`, `tags`. Empty values are omitted (`artifactType` is always
-  emitted); `index` only as `index: true` (§8.7). `paths` and `tags` are YAML block lists
-  (`tags:` then one `  - item` line each).
-- **Single-line values.** `title`, `description`, `env`, `target`, `extension`, `provider`, `model`,
-  `version`: every `\r\n` / `\r` / `\n` becomes one space, runs of spaces collapse. A newline would
-  otherwise inject a sibling key on re-parse. A `tags` / `paths` item must not contain `\n` or `\r`
+- **Frontmatter key order** (per type; `tags` last, where Obsidian's property editor keeps it):
+  `MDArtifact_Type`, `MDArtifact_SugDir`, then the type's own keys (`Template_Extension`,
+  `Template_FileName` · `AIAgentsIns_Provider`, `AIAgentsIns_Model`, `AIAgentsIns_Version`,
+  `AIAgentsIns_Target` · `Command_Env`), then `MDArtifact_Index`, `tags`. Empty values are
+  omitted (`MDArtifact_Type` is always emitted); `MDArtifact_Index` only as `MDArtifact_Index: true`
+  (§8.7). `MDArtifact_SugDir` and `tags` are YAML block lists (`tags:` then one `  - item` line each).
+  `initialize.types` reports each type's list as `propertyKeys`.
+- **Single-line values.** Every string key: every `\r\n` / `\r` / `\n` becomes one space, runs of spaces collapse. A newline would
+  otherwise inject a sibling key on re-parse. (Title and description are body text, §1.5, and are never
+  collapsed.) A `tags` / `MDArtifact_SugDir` item must not contain `\n` or `\r`
   and must not be wrapped in one pair of matching quotes (the reader strips them); the round-trip guard
   refuses such an item (`artifact.unrepresentable`). A `,` is fine in a block list (W7c).
-- **Language in both places:** a single-block file emits `language:` in the frontmatter **and** on the
-  fence; the parser hoists the fence language into the model when frontmatter lacks it.
-- **Plain text** (`language` empty): a bare ```` ``` ```` fence and **no** `language` key at all.
+- **Language on the fence only:** the block's language is written as the fence info string and read
+  back from it; the frontmatter never carries it (W6).
+- **Plain text** (language empty): a bare ```` ``` ```` fence (longer when the code holds a backtick run, §1.2).
+- **Title and description** (§1.5) right after the frontmatter, then a blank line, then the payload;
+  without a title the frontmatter is followed by a blank line and the payload.
 - **Defaults:** a `vars:` label then a ```` ```yaml VKs ```` fence, emitted **only if** at least one var has
   a non-empty value or a structured value (§9.3). Body per §9.5.
-- **Empty whole-file body:** a `Template` / `AIAgentsConfig` model with empty code and no defaults to
-  emit is written as **frontmatter only** (no fence), which reads back with empty code and **no** language
-  (§7.5: an empty bare body falls through to the fenced reading).
-  *(W3b R-28(1); the extension writes an empty fence, which its own parser then reads back as the fence
-  text — recorded deviation.)*
+- **Empty whole-file body:** a `Template` / `AIAgentsInstructions` model with empty code is written with an
+  **empty fence** (```` ``` ```` then ```` ``` ````, no language), which reads back as one empty block. *(Protocol 3.0;
+  was frontmatter only, which §7.5 now refuses as having no payload.)*
+
+### 1.5 Title and description *(protocol 3.0, W7)*
+
+- **Title:** the first line after the closing `---`, when it is `# <text>` (one `#`, one space, non-empty
+  text), is the title, verbatim. No blank line may come between: if the first body line is not such an H1,
+  the note has no title and no description.
+- **Title = file stem** *(W8)*: the title must equal the file's stem (§14.1), compared literally. Reading a
+  note whose title differs, or that has none, answers with the warning `artifact.title_mismatch{h1, stem}`
+  (`h1` is `""` when absent) in `artifact.read`'s `warnings` and in `vault.validate`. Every write whose outgoing
+  H1 is not the target stem is refused `artifact.title_mismatch{h1, stem}` before anything is written — also a
+  Variables edit on such a file. `artifact.repair_title {path, expectedHash}` sets the H1 to `# <stem>`: an existing H1 is
+  replaced (the description is kept); a note with no H1 gets one right after the frontmatter, followed by a blank line
+  when the next line would otherwise become its description, so the rest of the note reads as before. LeetCode exercises follow the same H1 rule (W11; `leetcode.write` refuses, `vault.validate` warns) but `artifact.repair_title` answers them `artifact.unsupported_type`: their H1 is written through `leetcode.write`.
+- **Description:** the lines right after the H1 up to, not including, the first blank line, flag line,
+  fence opener, or line starting `#` (`##` included), `>`, `-` or `---`; joined with `\n`; may be empty or
+  multi-line; opaque text. These lines are never payload, flag-region notes or block text.
+- **Writing:** `# <title>`, the description lines, a blank line, the payload. A title with a line break or
+  any control character, a description without a title, and a description line that would end the
+  description early (blank, or starting with `#`, `>`, `-`, `---`, a fence or a flag) are refused
+  `artifact.unrepresentable{field: title|description, reason: round_trip}` — never collapsed. On the wire
+  they stay `frontmatter.title` / `frontmatter.description` (read) and `title` / `description` (model).
+- `artifact.patch` with `description` edits these body lines. **A title patch is a rename** *(W8)*: the typed
+  title's stem (§14.1) must pass the stem rule; equal to the current stem it rewrites the H1 only, otherwise the note
+  moves to `<same dir>/<stem>.md` with H1 `# <stem>` in one publish (no clobber, case collisions refused, index links
+  warned, never rewritten — §14.2, §14.3). Removing the title while a description exists is refused
+  (`artifact.unrepresentable{field: description}`).
 
 ---
 
@@ -136,27 +211,38 @@ file**. Each section is a block.
 
 - Sections split on `## ` **only**; `###`+ stays inside a block. An emitter never writes `## ` inside code.
 - The text between a `## Heading` line and the section's code fence is that block's **description**.
-  The frontmatter `description` is the file-level description; both may coexist.
+  The note's description (§1.5, under the H1) is the file-level description; both may coexist.
+- A `## ` line inside a fence is code, never a heading.
 - A section may carry its own defaults: a ```` ```yaml VKs ```` fence **anywhere after** its code fence
   (blank lines, a `### VKs:` marker, prose in between are ignored). Per-block vars = tokens detected in
-  that block's code, overlaid with that fence's values (code order kept; vks-only keys appended).
+  that block's code, overlaid with that fence's values (code order kept; vks-only keys appended). In a
+  Fragment this is the **only** place defaults live (§1.3 Scope): the note's top-level `vars` are `[]`; a fence
+  before the first `##` is `artifact.defaults_unbound`, a second fence in one section `artifact.defaults_duplicate`.
 - A section whose **first** fence is ```` ```yaml VKs ```` is a pure **sub-set** (Variables files, §3).
 - **The same token in two blocks is two separate vars** — block-scoped.
+
+- **Adding and deleting blocks** *(W8)*: `artifact.block.add` appends `## <heading>` + the code fence (a one-block
+  note becomes multi-block: its block gets `## <title>` and a copy of the note's description); headings stay unique
+  and non-empty. `artifact.block.delete` removes block `index`; deleting down to one block **promotes** it: the note is
+  renamed to the remaining heading's stem (§14.1; no rename when it equals the current stem), its heading becomes the
+  H1, its description the note's description, and it is written as a one-block note. The rename and the rewrite are one
+  step sequence: if the rewrite fails the rename is undone, so the old name and bytes are kept. Only multi-block types
+  take block edits.
 
 ### 2.1 Emission rules (multi-block)
 
 - **Nothing before the first `##`**: no top-level code fence and no top-level vks fence. The parser
   reads the first fence and first vks fence of the file unconditionally, so emitting one would hoist a
   block's content to file level on re-parse.
-- **No `language:` in frontmatter**; each block's fence carries its own.
+- Each block's fence carries its own language (no frontmatter `language`, §1.1).
 - **Per block:** `## <heading>`, optional one-line description, blank line, the code fence, then the
   optional defaults fence (same emit-when rule as §1.4).
 
 ~~~md
 ---
-artifactType: Snippet
-title: API URLs
+MDArtifact_Type: Snippet
 ---
+# API URLs
 
 ## Development
 Local dev server.
@@ -180,17 +266,16 @@ https://api.example.com
 
 ---
 
-## 3. `artifactType: Variables` files
+## 3. `MDArtifact_Type: Variables` files
 
 The content **is** the ```` ```yaml VKs ```` fence; there is no code fence. Used for environment variables
 and for **variable sets** (§6).
 
 ~~~md
 ---
-artifactType: Variables
-title: Local services
-env: dev
+MDArtifact_Type: Variables
 ---
+# Local services
 
 ```yaml VKs
 VK-api_url: http://localhost:3000
@@ -202,7 +287,7 @@ VK-db_url: mongodb://localhost:27017
 
 | Shape | On disk |
 |---|---|
-| `blank` | frontmatter only |
+| `blank` | frontmatter only (an H1 and description may follow) |
 | `flat` | one **untitled** ```` ```yaml VKs ```` fence |
 | `sets` | one or more `## Title` + fence — **even one** titled section is `sets` |
 
@@ -229,7 +314,7 @@ VK-db_url: mongodb://localhost:27017
   re-scanned**: a value containing `<VK-y>` is output as those characters. *(Engine-port W3 R-11; the
   extension's two-pass `resolveVars` re-scans values placed by an adjacent pair — recorded deviation.)*
 - **What is a variable when rendering:** every default (§1.3 / §9) **plus every token detected in the
-  code being rendered**, in every layout (fenced, flagged, bare body). *(W3 R-25(1); the extension's
+  code being rendered**, in every layout (fenced, flagged). *(W3 R-25(1); the extension's
   fenced reader knows declared defaults only, so a fenced token without a default could never be
   filled — recorded deviation. `artifact.read` still reports a fenced file's defaults only.)*
 - **Unknown variables stay literal**, so partial substitution is safe. Supplied values whose name matches
@@ -292,15 +377,15 @@ over-refuse on purpose — the scanner is a line scanner, not a shell parser (Po
 Each type lives in a fixed vault directory (directory names are not configurable, decision E-10). The
 registry (`registry.rs`) is the single source for these properties.
 
-| `artifactType` | Directory | `language` | Payload | Multi-block | Whole-file | Notes |
+| `MDArtifact_Type` | Directory | Language | Payload | Multi-block | Whole-file | Notes |
 |---|---|---|---|---|---|---|
-| `Snippet` | `Snippets/` | free (or plain text) | code fence | yes | no | |
-| `Command` | `Commands/` | **locked to `bash`** | code fence | yes | no | The emitter writes `bash` in frontmatter (single-block) and on every fence; `sh` or an empty fence still parses and is normalised on write |
-| `Template` | `Templates/` | free | code fence, flags, or bare body | **no** | **yes** | §5.1. May be an index (§8) |
-| `AIAgentsConfig` | `AIAgentsConf/` | optional | flags, code fence, or bare body | yes (authoring) / one region to write | **yes** | §5.2. May be an index (§8) |
-| `Variables` | `Variables/` | n/a | the vks fence | yes (sub-sets) | no | §3, §6 |
-| `AIPrompt` | `AIPrompts/` | always `markdown` | **flags** | yes (named regions) | no | §5.3 |
-| `LeetCode` | `LeetCode/` | n/a | its own format | n/a | no | Exercises: `spec/LEETCODE_FILE_FORMAT.md` (registry `format: leetcode`, disabled by default). Generic content ops answer `artifact.unsupported_type`; tree, rename (without a model), delete and `naming.check` accept it |
+| `Snippet` | `Snippets/` | free (or plain text) | code fence | yes | no | Prefix `Snippet` (no own keys) |
+| `Command` | `Commands/` | **locked to `bash`** | code fence | yes | no | Prefix `Command`, own key `Command_Env`. The emitter writes `bash` on every fence; `sh` or an empty fence still parses and is normalised on write |
+| `Template` | `Templates/` | free | code fence or flags | **no** | **yes** | §5.1. Prefix `Template`. May be an index (§8) |
+| `AIAgentsInstructions` | `AIAgentsInstructions/` | optional | flags or code fence | yes (authoring) / one region to write | **yes** | §5.2. Prefix `AIAgentsIns`. May be an index (§8) |
+| `Variables` | `Variables/` | n/a | the vks fence | yes (sub-sets) | no | §3, §6. Prefix `Variables` (no own keys) |
+| `AIPrompt` | `AIPrompts/` | always `markdown` | **flags** | yes (named regions) | no | §5.3. Prefix `AIPrompt` (no own keys) |
+| `LeetCode` | `LeetCode/` | n/a | its own format | n/a | no | Exercises: `spec/LEETCODE_FILE_FORMAT.md` (registry `format: leetcode`, disabled by default). Own keys `LeetCode_Type`, `LeetCode_Difficulty`, `LeetCode_Status`, `LeetCode_Algorithm` (+ `MDArtifact_SugDir`, `tags`); the H1 is the stem as for every note (§1.5; W11); `##` sections. Generic content ops answer `artifact.unsupported_type`; tree, rename (without a model), delete and `naming.check` accept it |
 
 **Whole-file types** produce a file in a workspace folder instead of text for insertion. Only these
 two types may be indexes. The engine performs that write (decision E-1), contained to a root the client
@@ -309,12 +394,21 @@ supplies.
 ### 5.1 `Template`
 
 - **Single block only.** A 2+ block template is a validation error at write time; nothing is written.
-- **Output file name — precedence:** the name the user typed (if it carries an extension it wins whole)
-  → frontmatter `extension:` (leading dot optional) → the extension of **frontmatter `language`**
-  (`language.rs`). A typed name without an extension gets the extension appended. The stem, when not
-  typed, is the **raw title**, else the vault file's name (without `.md`), else `template` — trailing
-  dots stripped, never slugified (W3 R-25(2), extension parity).
-- **Every input is a path-injection surface** — the typed name, `extension:` and the title fallback: a
+- **Payload form** *(protocol 3.0, W7)*: a Template whose output is Markdown (`Template_Extension` a Markdown language id —
+  `md`, `markdown`, any case — or `Template_FileName` ending in `.md`) is written with **flags** (§7, one unnamed region), and its block
+  language must be empty or Markdown (`artifact.unrepresentable{field: language}` otherwise); every other
+  Template with **one code fence** in its own language (D-118). A non-Markdown Template model in the flags
+  layout is refused (`artifact.unrepresentable{field: layout, reason: round_trip}`), and one whose block language is
+  Markdown is refused (`{field: language}`): a `markdown` fence is never written. A flagged Template refuses `artifact.patch` code edits
+  (`artifact.not_serializable{reason: flagged}`), as every flagged note does.
+- **Output file name — precedence (protocol 3.0, W10):** the name the user typed (if it carries an extension it
+  wins whole; without one it gets the extension below appended) → `Template_FileName` (wire `outputFileName`), used
+  as written → the vault file's **stem** + `Template_Extension:` (leading dot optional) → the stem + the extension of
+  the **payload language** (`language.rs`; the fence info string). The H1 is never used (it equals the stem, §1.5);
+  trailing dots stripped, never slugified. `vault.validate` warns `template.extension_mismatch{extension, language}`
+  when `Template_Extension` and the fence language name different extensions (compared normalised: `ts` and
+  `typescript` agree).
+- **Every input is a path-injection surface** — the typed name, `Template_FileName`, `Template_Extension:` and the stem: a
   value containing `/`, `\`, `..` or NUL is **rejected, never sanitised** (`naming.path_injection`).
   The final name is also validated, first failure wins: more than 255 bytes; empty; a leading or trailing
   space; a **trailing** dot (or all dots — a leading dot is allowed: `.env`, `.cursorrules`); any of
@@ -322,34 +416,34 @@ supplies.
   dot with trailing spaces removed (`CON.txt`, `CON .txt`), case-insensitive (W3 R-6, R-7, R-16, R-25(3, 21); the reserved-stem and leading-dot
   rules differ from the extension's input box).
 
-### 5.2 `AIAgentsConfig`
+### 5.2 `AIAgentsInstructions`
 
 ~~~md
 ---
-artifactType: AIAgentsConfig
-title: Code reviewer
-provider: Claude
-model: Opus
-version: "4.8"
-target: CLAUDE.md
+MDArtifact_Type: AIAgentsInstructions
+AIAgentsIns_Provider: Claude
+AIAgentsIns_Model: Opus
+AIAgentsIns_Version: "4.8"
+AIAgentsIns_Target: CLAUDE.md
 ---
+# Code reviewer
 ~~~
 
-- `provider` / `model` / `version`: optional, free text, single line, metadata only (they change no
+- `AIAgentsIns_Provider` / `AIAgentsIns_Model` / `AIAgentsIns_Version`: optional, free text, single line, metadata only (they change no
   behaviour). Empty values are omitted. They round-trip.
-- **Output file name:** `target:` **verbatim** (e.g. `CLAUDE.md`, `.cursorrules`), never
-  extension-appended; absent → the **raw title**, else the vault file's name (trailing dots stripped,
-  not slugified) + `.md` unless it already carries an extension, else `agent.md`. A typed name is used
-  verbatim. The typed name, `target:` and the fallback are path-injection surfaces (same rejection and
+- **Output file name (protocol 3.0, W10):** a typed name, verbatim → `AIAgentsIns_Target:` **verbatim** (e.g.
+  `CLAUDE.md`, `.cursorrules`), never extension-appended → the vault file's **stem** (trailing dots stripped, not
+  slugified) + `.md` unless it already carries an extension. The H1 is never used. The typed name, `AIAgentsIns_Target:` and the fallback are path-injection surfaces (same rejection and
   validation rules as §5.1).
 - Writing requires a single block/region, even though authoring may use several.
-- Usually authored with flags (§7); a fence or a bare body also works (§7.5).
+- Usually authored with flags (§7); a fence also works (§7.5).
 
 ### 5.3 `AIPrompt`
 
-Authored with flags exactly like an agent config's markdown payload; language is always `markdown`.
-It is **not** a whole-file type, so the bare-body fallback (§7.5) never applies: a prompt with **no
-flags and no fence parses to an empty payload**. That is accepted behaviour, not a bug. It is the only
+Authored with flags exactly like an agent config's markdown payload; language is always `markdown`. A prompt is a
+Fragment: each region's defaults fence follows its own `%%MD:end%%` (§1.3, §7.3).
+A prompt with **no flags and no fence** has no payload and is refused on read (`artifact.no_payload`,
+§7.5). It is the only
 type whose rendered output may be delivered to either an editor or a terminal (clients decide which;
 the engine only renders).
 
@@ -357,7 +451,7 @@ the engine only renders).
 
 ## 6. Variable sets — storage shape
 
-Variable sets are `artifactType: Variables` files in `Variables/` (any depth). A flat file is one set;
+Variable sets are `MDArtifact_Type: Variables` files in `Variables/` (any depth). A flat file is one set;
 a `sets` file holds one independent sub-set per `## Heading`. Matching against an artifact uses the
 full `VK-…` name, exact and case-sensitive. Scoring, apply, save and the shape transitions are engine
 behaviour, specified in §13.
@@ -366,20 +460,21 @@ behaviour, specified in §13.
 
 ## 7. Flags — plain-markdown payloads
 
-When the payload is itself markdown (agent configs, prompts), a fence is wrong (the payload may contain
+When the payload is itself markdown (agent configs, prompts) it **must** use flags (§1.2, D-118); a fence is wrong (the payload may contain
 fences) and a `##` heading would swallow the author's notes. **Flags** delimit it, using Obsidian's
 comment syntax so they are invisible in reading view:
 
 ~~~md
 ---
-artifactType: AIAgentsConfig
-title: Code reviewer
-target: CLAUDE.md
+MDArtifact_Type: AIAgentsInstructions
+AIAgentsIns_Target: CLAUDE.md
 ---
+# Code reviewer
+One-line description of the agent.
 
 Scratch notes — not part of the artifact.
 
-%%oa:start%%
+%%MD:start%%
 # Reviewer
 
 Review <VK-repo_name> and report findings.
@@ -387,20 +482,22 @@ Review <VK-repo_name> and report findings.
 ```bash
 npm test
 ```
-%%oa:end%%
+%%MD:end%%
 ~~~
 
 ### 7.1 Syntax
 
 | Flag | Form |
 |---|---|
-| Start | `%%oa:start%%` or `%%oa:start Some name%%` |
-| End | `%%oa:end%%` |
+| Start | `%%MD:start%%` or `%%MD:start Some name%%` |
+| End | `%%MD:end%%` |
 | Visual rule | `***` alone on a line **inside** a region — dropped from the payload |
 
-- A flag is the only thing on its line; surrounding whitespace and spaces inside `%%…%%` are tolerated
-  (`%% oa:start Dev %%`). The name is everything after `oa:start`, trimmed. Case-sensitive, lowercase.
-- One module spells the marker: `mda-core/src/parse/` (flags).
+- *(protocol 3.0, W7)* A flag is a **whole line at column 0**, spelled exactly: `%%MD:start%%`,
+  `%%MD:start <name>%%` (one space, then a name without `%` or a line break) or `%%MD:end%%`. Uppercase
+  `MD`, case-sensitive; no surrounding whitespace, no spaces inside `%%…%%`. Anything else (`%%md:start%%`,
+  ` %%MD:start%%`, the pre-3.0 lowercase marker) is plain text. Flags are recognised only outside code fences.
+- One module spells the marker: `mda-core/src/payload/read/flags.rs`.
 
 ### 7.2 Parsing rules
 
@@ -409,12 +506,14 @@ npm test
 - **Text outside the flags is not payload.** It never reaches render or insert; `artifact.read` reports
   it as **notes** (§7.6) so that writing the file back keeps it.
 - **Content is verbatim**, inner fences included; only blank lines at the two ends are trimmed.
-- **Fenced regions are skipped while scanning** (CommonMark rules: a fence closes on the same character,
-  same length or longer), so a payload documenting the flag syntax inside a sample fence does not end
-  itself.
+- **Fenced regions are skipped while scanning** (the one fence rule of §1.2: backtick fences, closed by a
+  run at least as long), so a payload documenting the flag syntax inside a sample fence does not end
+  itself — also inside an open region: an end flag inside a fence inside a region is content.
+- **A region is opaque:** `##` headings, fences and ```` ```yaml VKs ```` fences inside it are content,
+  never blocks or defaults.
 - **One region → single-block file** (its name is decorative). **Two or more → one block per region**,
   the flag name as the block heading.
-- `language` defaults to `markdown` (an explicit `language:` wins).
+- The payload language is `markdown`, or the type's fixed language (there is no frontmatter `language`, §1.1).
 - **Lenient:** an unterminated start runs to end of file; a second start inside an open region is content.
 - **`***` inside a region is chrome:** every line consisting only of asterisks (`***`, `*****`, padded)
   between a start and an end is dropped. `**`, `* * *`, `***text***` are content. Outside regions, in
@@ -422,8 +521,17 @@ npm test
 
 ### 7.3 Variables in flagged payloads
 
-Tokens in the payload are auto-detected. A ```` ```yaml VKs ```` defaults fence is **file-level** and goes
-**outside** the flags (anything between the flags is payload). Use a render-safe token spelling (§4.2).
+Tokens in the payload are auto-detected. A ```` ```yaml VKs ```` defaults fence goes **outside** the flags
+(anything between the flags is payload). Where it goes depends on the kind (§1.3 Scope):
+
+- **Fragment** (`AIPrompt`, a flagged `Snippet` / `Command`): each region's fence sits in the gap **after its
+  `%%MD:end%%`** (before the next start flag or the end of the note) and binds to that region only; the writer emits it
+  there. A fence before the first `%%MD:start%%` is `artifact.defaults_unbound`.
+- **WholeFile** (`AIAgentsInstructions`, a Markdown `Template`): one fence, after the last region, shared by every region;
+  the writer merges the blocks' defaults into it (blocks that disagree do not round-trip and are refused on write). A
+  second fence is `artifact.defaults_duplicate`.
+
+Use a render-safe token spelling (§4.2).
 
 ### 7.4 Whole-file types
 
@@ -432,18 +540,18 @@ flagged file exactly as to a fenced one. **Flags are written back** (W7c, §7.6)
 `flags` is emitted with its flags, notes and `***` wrapping, so a payload holding fences or `## ` lines
 survives a rewrite.
 
-### 7.5 Flags are optional for whole-file types
+### 7.5 Every note has a payload *(protocol 3.0)*
 
 Payload precedence, strictly ordered:
 
 1. **Flags** — if any region exists, that is the payload.
 2. **Code fence** — a ```` ```yaml VKs ```` fence does not count (it is the defaults section).
-3. **Bare body** — **only for whole-file types** (`Template`, `AIAgentsConfig`): the whole body minus
-   its `vars:` label and ```` ```yaml VKs ```` fence, with `language: markdown`.
-   An **empty** bare body (after trimming) does not take this rule: the payload is the empty fenced
-   reading — empty code, no language (W3b R-29; §1.4 relies on it).
 
-`Snippet`, `Command`, `Variables` and `AIPrompt` never take rule 3.
+There is **no bare body**: a note that is not an index (§8) and not a Variables file, with neither
+flags nor a code fence, has no payload. The parser reads it as `fence` with no blocks, and **every op
+that loads it refuses it** with `artifact.no_payload{path}` (nothing is written). A Variables file
+needs no payload (a blank one is valid, §8.1 of the sets shape); an index note's layout is `index` and
+its body is the member list (§8).
 
 
 ### 7.6 Layout — writing a file back losslessly *(ruled — engine W7c, 2026-10-19)*
@@ -461,112 +569,124 @@ the same object back. Absent (the default) means **fenced** (§1–§2).
 
 | Field | Meaning |
 |---|---|
-| `payload` | `fence` (default, omitted) · `bare` (§7.5 rule 3, whole-file types, one block) · `flags` (§7) |
+| `payload` | `fence` (default, omitted) · `flags` (§7) · `index` (an index note, §8: the body is the member list) |
 | `regions[i].name` | the flag name; with two or more regions it is block `i`'s heading |
-| `regions[i].notes` | the text between the previous region (or the frontmatter) and this start flag; omitted when empty |
+| `regions[i].notes` | the text between the previous region (or the frontmatter) and this start flag, **minus** the first ```` ```yaml VKs ```` fence in it and a `vars:` label just above that fence (a Fragment's region i−1 fence, §7.3); omitted when empty |
 | `regions[i].rule` | the region's first and last lines are `***` visual rules (chrome); omitted when false |
-| `notes` | the text after the last region, **minus** the defaults section: the first ```` ```yaml VKs ```` fence outside the regions and the `vars:` label just above it |
+| `notes` | the text after the last region, **minus** the first ```` ```yaml VKs ```` fence in it and a `vars:` label just above that fence (a WholeFile note's one defaults fence; a Fragment's last region's fence, §7.3) |
 
 - **Notes** are verbatim text with whole blank lines trimmed at both ends; they are never payload.
 - **Canonical flagged layout**, written by the emitter:
 
 ~~~md
 ---
-<frontmatter; no `language:` when it is the default `markdown`>
+<frontmatter (no `language`, §1.1)>
 ---
+# <title>
+<description>
 
 <regions[0].notes>
 
-%%oa:start <name>%%
+%%MD:start <name>%%
 ***
 <payload>
 ***
-%%oa:end%%
+%%MD:end%%
 
-<regions[1].notes, then region 1 …>
+```yaml VKs
+<Fragment only: region 0's valued defaults>
+```
+
+<regions[1].notes, then region 1 and (Fragment) its fence …>
 
 <notes>
 
 vars:
 ```yaml VKs
-<every valued default>
+<WholeFile only: every valued default>
 ```
 ~~~
 
-  Blank lines separate the parts; an empty part is left out with its blank line; `***` lines only
-  when `rule` is true. The defaults fence is file-level (§7.3) and holds **every valued var of every
-  block** (the reader gives every region every default, so blocks that disagree on a value are refused).
-- **Canonical bare layout:** frontmatter, a blank line, the trimmed body, then the defaults section.
-  A bare model with an empty body is the empty fenced shape (§1.4).
+  The title and description (§1.5) are written only with a title; without one the frontmatter is
+  followed by a blank line. Blank lines separate the parts; an empty part is left out with its blank line; `***` lines only
+  when `rule` is true. Defaults follow §7.3: a **Fragment** region's fence is written right after its
+  `%%MD:end%%`, with no `vars:` label, and holds that region's valued vars; a **WholeFile** note has one fence after
+  `<notes>`, below a `vars:` label, holding **every valued var of every block** (the reader gives every region every
+  default, so blocks that disagree on a value are refused).
 - **Normalisations** (the round-trip guard applies them to both sides, nothing else): notes and
   payload trimmed as the reader trims them; missing `regions` entries are default; with several
   regions the name is the heading; the payload language defaults to `markdown`.
 - **Refused, never written lossy** (`artifact.unrepresentable{field, reason: round_trip}`): notes holding
   a start flag, a defaults fence or an unclosed fence; a payload holding an end flag, an all-asterisk
-  line or an unclosed fence; `bare` on a non-whole-file type or with a fence in the body; `flags` on a
-  Variables file; regions or notes on a fenced model.
+  line or an unclosed fence; `flags` on a Variables file; regions or notes on a fenced model.
 - **Byte for byte:** for a file already in canonical layout, `serialize(from_parsed(parse(f))) == f`.
   A hand-written file converges in one rewrite; what changes is spacing, key order, list style, the
   defaults fence's position and key order, and a missing end flag — never text the reader saw.
 - **Ceilings:** an all-asterisk line in the **middle** of a region is chrome and is dropped (§7.2); only
   the wrapping pair is recorded. A fence-less `## ` section of a multi-block file is not a block (§2) and
   is not carried; neither is prose around the fence of a fenced file (§1.2).
-- **Older clients:** a 1.0 client never sends `layout` / `paths`. `artifact.update` (and every `vars.*`
-  edit) on a flagged file whose model is not `flags`, or on an index whose `paths` the model drops, stays
-  `artifact.not_serializable{reason: flagged | index}` — the pre-W7c answer, so such a client can never
-  erase notes or `paths`. A flagged **Variables** file is always refused (`flagged`). A frontmatter
-  `artifact.patch` is byte-surgical and allowed on a flagged file; a code patch there stays refused.
+- **Data-loss protection:** `artifact.update` (and every `vars.*` edit) on a flagged file whose model
+  is not `flags`, or on an index whose model drops its `index` layout, is refused
+  `artifact.not_serializable{reason: flagged | index}` with the file unchanged — the engine cannot
+  represent the request without erasing notes, regions or members. A flagged **Variables** file is
+  always refused (`flagged`). A title / description `artifact.patch` (§1.5) is byte-surgical and allowed on a
+  flagged file; a code patch there stays refused.
 ---
 
-## 8. Template indexes — `index: true`
+## 8. Template indexes — `MDArtifact_Index: true`
 
-A whole-file artifact carrying `index: true` whose body **links** sibling artifacts; running it writes
+A whole-file artifact carrying `MDArtifact_Index: true` whose body **links** sibling artifacts; running it writes
 **every linked file** in one run. No new type, directory or command is involved.
 
 ~~~md
 ---
-artifactType: Template
-title: React component scaffold
-index: true
-paths: [src/components, packages/ui/src]
+MDArtifact_Type: Template
+MDArtifact_Index: true
 ---
+# React component scaffold
+One run scaffolds the component, its test and the barrel.
 
-1. [[dir_2/subdir1/Button]]
-2. [T](dir_2/subdir1/Button.test.md)
-3. [[dir_1/barrel]]
+Prose links such as [[notes]] are not members.
+
+> [!example] Index:
+> - [[dir_2/subdir1/Button]]
+> - [[dir_2/subdir1/Button.test|Button test]]
+> - [[dir_1/barrel]]
 ~~~
 
 ### 8.1 Keys
 
 | Key | Meaning |
 |---|---|
-| `index` | Only the exact value `true` marks an index. Valid only on whole-file types; elsewhere it is ignored |
-| `paths` | Extra destination folders offered for every link: workspace-relative, POSIX, file-level, suggestions only |
+| `MDArtifact_Index` | Only the exact value `true` marks an index. Valid only on whole-file types; elsewhere it is ignored |
 
 An index is **never written verbatim**: running it writes the linked files, not itself.
 
-### 8.2 Links
+### 8.2 Members: the `Index` callout *(protocol 3.0, W10)*
 
-- Both Obsidian forms, matched in **one pass** over the index's body (the parsed payload) so document
-  order is run order: wikilinks `[[target]]` (alias `|text` stripped first, then anchor `#Heading`) and
-  markdown links `[text](target)`. Exact grammar (W3b, extension parity): wikilink target
-  `[^\[\]\n]+`, link text `[^\[\]\n]*`, markdown target `[^()\n]+`; targets are trimmed.
-- **Duplicates are preserved** (a link written twice is two steps).
-- **Images and embeds are not links**: `![alt](url)` and `![[Note]]` are ignored (a match preceded by
-  `!` is skipped and scanning resumes one character later, so `!![[n]]` and `![![…` floods stay linear).
-- **A link is single-line, and its target contains no `[` or `(`** — a hostile body of unclosed
-  `[[[[…` must cost linear time. Such a target is unlinkable, never truncated into a different path.
-- `.md` is appended when absent (checked case-insensitively: `Note.MD` stays as written). Any other
-  text is ignored.
-- **Limits:** at most **1 000 links** per index (`index.plan`), **1 000 steps** per `index.run` and
-  **1 000 paths** per `index.create`, and at most **64 `paths:` entries** per index (normalised once, before
-  planning — candidates are per link, so the response grows with links × entries), checked before any read
-  → `index.limit{limit: links|steps|paths, max}` (W3b, #26).
+- **Members are the links of the first callout whose header line is exactly `> [!example] Index:`** (no fold
+  marker, no title after the colon; trailing white space ignored). The callout runs from that line to the first
+  line not starting with `>`. Links anywhere else (the description, prose, other callouts) are not members.
+  A second `> [!example] Index:` callout is ignored and `vault.validate` warns `index.second_callout{path}`.
+- One member per line is the written form (`> - [[path]]`, a checkbox `> - [ ] [[path]]` is decoration); every
+  link inside the callout is a step, in document order. **Duplicates are preserved** (a link written twice is two steps).
+- **Only `[[path]]` and `[[path|display]]` are members.** Inside the callout a heading link `[[path#Heading]]`, a
+  block link `[[path#^id]]`, an embed `![[path]]` and a Markdown link `[text](path)` are steps that are **skipped**
+  with `index.link_form{form}` (`heading`, `block`, `embed`, `markdown`). The display text after `|` is ignored
+  when resolving.
+- Grammar (one pass, linear): wikilink inner text `[^\[\]\n]+`, Markdown text `[^\[\]\n]*`, Markdown target
+  `[^()\n]+`; targets are trimmed. A hostile line of unclosed `[[[[…` costs linear time; such a target is
+  unlinkable, never truncated into a different path.
+- `.md` is appended when absent (checked case-insensitively: `Note.MD` stays as written).
+- **Limits:** at most **1 000 links** per index (`index.plan`, `index.heal`), **1 000 steps** per `index.run` and
+  **1 000 paths** per `index.create`, checked before any read; at most **64** `MDArtifact_SugDir` entries per member
+  → `index.limit{limit: links|steps|sug_dir, max}` (W3b, #26; W10).
+- **Renames** (§14.3) still rewrite every link to the renamed file anywhere in an index's body, any form.
 
 ### 8.3 Resolution and the rejection list
 
 A link resolves **relative to the index file's own directory only**; there is no vault-wide search.
-Every vault-authored string that becomes a path (link targets and `paths:` entries) goes through
+Every vault-authored string that becomes a path (link targets and `MDArtifact_SugDir` entries) goes through
 **`safe_rel_path`**, which **rejects and never sanitises**:
 
 Checks run **in this order**; the first that matches decides the code (W3 R-20, extension parity):
@@ -588,17 +708,33 @@ read or write.
 
 ### 8.4 What a linked file must be
 
-Read and parsed as an ordinary artifact, then checked: a **whole-file type**, **single-block**, and
-**readable**. A failure **skips that step** with its reason; the rest of the run continues.
+Read and parsed as an ordinary artifact, then checked: a **whole-file type**, **single-block**, **not an index**
+and **readable**. A failure **skips that step** with its reason; the rest of the run continues. An index member is
+never an index, a Fragment or a Variables file, so nesting and cycles cannot happen.
 
-### 8.5 Destinations
+### 8.5 Destinations and output names *(protocol 3.0, W10)*
 
-Per step, offered in order: (1) the **mirrored folder** (the folder the run started from plus the
-link's own directory relative to the index), pre-selected; (2) each accepted `paths:` entry; (3) any
-other folder inside the workspace root. Candidates are deduplicated, first wins. Missing folders are
-created (intermediate levels included) **after** containment against the workspace root. A skipped
-step continues the run; an explicit abort stops it. A run ends with one summary: written / skipped
-counts and the reasons.
+- **Candidates** per step, in order, deduplicated (first wins): the member's `MDArtifact_SugDir` entries, then the
+  **mirrored folder** (the folder the run started from plus the link's own directory relative to the index). A
+  standalone write (`naming.output`) ends with the anchor (`""`) instead. The first candidate is the default.
+- **An entry** has its variable tokens rendered first (the request's `values`, then the member's own defaults);
+  then `.` (or `./`) is the anchor, a trailing `/` is fine, and every other form goes through `safe_rel_path`
+  (§8.3) and the cross-platform output-name rules per segment (§5.1: length, empty, edge space or dot,
+  `< > : " | ? *`, controls, Windows reserved names; spaces, `[ ]`, `#`, `^` and `_` are fine: a workspace folder
+  is not a vault note). A client's `destDir` gets the same rule. One refused entry refuses the member's whole list:
+  its step is skipped with the entry's code and **param** `entry` (the rendered text). `vault.validate` warns
+  `sugdir.duplicate{entry}` for an entry that repeats an earlier one after normalisation (`a` and `a/`).
+- **Output name:** §5.1 / §5.2 (typed → `Template_FileName` / `AIAgentsIns_Target` → stem + extension).
+- **Output conflicts:** two steps whose destinations name one workspace path (compared case-folded) are an
+  `index.output_conflict{path, members}` (`members`: the steps' `relPath`s, one per line): `index.plan` reports it
+  on each such step (`conflict`, using each step's first candidate and its own output name); `index.run`
+  refuses the whole run before any write.
+- **Folders:** missing folders are created one level at a time, each contained against the workspace root right
+  before its creation; a file in the way is `path.not_dir{path}`, a link out of the root `path.outside_root`.
+  Responses list the folders a write created, outermost first (`createdDirs`, absent when none); a step that fails
+  after creating folders keeps them and lists them. An existing target file is `file.exists`, never overwritten
+  (unless the client sends its hash).
+- A skipped step continues the run. A run ends with one summary: written / skipped counts and the reasons.
 
 ### 8.6 Variable carry-over
 
@@ -608,11 +744,31 @@ is in-memory and per run; nothing is written to the vault.
 
 ### 8.7 Emission
 
-`index` is an ordinary frontmatter property of the model (W3b Q4): a model with `index: true` emits
-`index: true` (unquoted) and `index: false` is never written. `paths` is a model field too since W7c,
-emitted right after `index` as a block list; `tags` follows (§1.4). `index.create` and
-`artifact.create` both use them. `artifact.update` rewrites an index file when the model carries its
-`paths` (a model that drops them is refused, §7.6).
+`MDArtifact_Index` is an ordinary frontmatter property (wire field `index`, W3b Q4): a model with
+`index: true` emits `MDArtifact_Index: true` (unquoted) and `false` is never written. `tags` follows
+(§1.4). `index.create` and `artifact.create` both use it. The index note's title and description are body lines
+(§1.5) written before the member callout.
+
+`index.create` (protocol 3.0, W10) names the index **`MDA_Index.md`** (`MDA_Index-2.md`, … when a sibling link has
+that name, case-folded as in §14.1b), writes the `> [!example] Index:` callout with one `> - [[link]]` line per sibling (no
+display text), and gives each sibling one `MDArtifact_SugDir` entry: the folder of the path it stands for
+(`src/Button.tsx` → `src`, `CLAUDE.md` → `.`). Each sibling's link is its source path with the names kept (§14.1, W13:
+`claude/CLAUDE.md` → `[[claude/CLAUDE]]`), its H1 the link's last segment; links are unique within one call **case-folded**
+(NFC, lower case, §14.1b) by a `-2`, `-3`, … suffix (`a.ts, A.md` → `a`, `A-2`; `a.ts, a.md, a-2.ts` → `a`, `a-2`, `a-2-2`).
+
+### 8.8 Healing broken member links *(protocol 3.0, W10)*
+
+When a member's file is missing (it was moved or renamed outside Obsidian), the engine looks for a `.md` file of
+the **same file name** (ASCII case-insensitive) under the **index's folder and its subfolders** (a bounded walk that
+reads no file; a name a link cannot spell, holding `# | [ ] ( )`, is never a candidate):
+
+- `index.plan` reports, on that step, `heal`: `{status: relocated, to}` (one match), `{status: ambiguous,
+  candidates}` (several: no guess) or `{status: missing}` (none). The walk runs only on a miss.
+- `index.heal {path, expectedHash, removeMissing}` applies it (hash-checked, through the one rewrite path):
+  every relocated member's link target is rewritten (the display text and a written `.md` kept); with
+  `removeMissing: true` the line of each member found nowhere is deleted (a moment of absence, a sync or a
+  branch switch, must not delete a line, so removal needs the client's confirmation). Ambiguous members are left
+  alone. Only callout wikilinks change. Nothing to change writes nothing (the hash is still checked).
 
 ---
 
@@ -627,8 +783,7 @@ keeps a defaults fence apart from a YAML **code** fence (a docker-compose or Kub
 a bare ```` ```yaml ```` would collide with. It is case-sensitive and the only info string with a space
 that opens a fence (§1.2: any other ```` ```lang words ```` opener is not a fence). The pre-W7d
 ```` ```vks ```` spelling is **no longer read**: such a fence is an ordinary code fence with language
-`vks`. `vault.validate` warns `vars.untagged_defaults{info}` on a ```` ```yaml ```` (any info but
-`VKs`) or ```` ```vks ```` fence whose first significant line is a `VK-` key. A read reports a
+`vks`. A read reports a
 defaults fence's `fenceLang` (and a Variables file's hoisted `language`) as `yaml VKs`.
 
 ### 9.1 Grammar — a strict YAML subset (D-1, closed: hand-rolled, no YAML library)
@@ -673,7 +828,6 @@ in `code font` are the fixed vocabulary, part of the protocol like the codes the
 | `vks.inline_comment` | — | ` #` after a value on the same line (`name: a # note`, `color: #fff`); never truncated |
 | `vks.control_char` | — | a C0 control character or DEL other than tab; a newline is legal only as a line break or `"\n"` |
 | `vks.limit` | `limit`: `body_bytes` · `depth` · `nodes` · `list_items` · `map_keys` · `block_defaults`; `max` | any §9.7 limit, checked before the work it bounds |
-| `vks.mixed_dialect` | — | a non-comment line that is not a valid entry or item, contains `=`, and has no `:` before its first `=` — a `KEY=value` line of the removed dialect (§9.6) |
 
 Emission has one more code, `vks.unrepresentable` (§9.5).
 
@@ -750,10 +904,9 @@ of records.
 ### 9.6 The `KEY=value` dialect is gone *(ruled — engine W7e, 2026-10-20; was D-6 dual-read)*
 
 A defaults body is read as YAML (§9.1) only. There is no per-fence classifier and no unfenced `vars:`
-section: a `KEY=value` line is `vks.mixed_dialect` (so a whole pre-§9 body is rejected with that code,
-on its first line), and `vars:` followed by bare `KEY=value` lines after the code is plain text. An empty
-or comment-only body still reads as no vars. The vks migration that converted old bodies was removed with
-it (§11); a vault from before §9 needs converting with an engine older than 0.10.0 first.
+section: a `KEY=value` line is an ordinary syntax error, `vks.syntax{rule: expected_entry}`, and `vars:`
+followed by bare `KEY=value` lines after the code is plain text. An empty or comment-only body still reads
+as no vars. The engine reads no older layout (protocol 3.0).
 
 ### 9.7 Limits (checked before the work they bound)
 
@@ -763,15 +916,15 @@ it (§11); a vault from before §9 needs converting with an engine older than 0.
 | nesting depth (containers) | 6 |
 | nodes (strings + containers) per body | 10 000 |
 | items per list / keys per map (top-level vars included) | 1 000 / 255 |
-| flagged regions × file defaults, per file (`block_defaults`) | 100 000 |
+| flagged regions × file defaults, per WholeFile note (`block_defaults`) | 100 000 |
 
 Counting: **depth** = containers inside one var's value (the top-level map is depth 0, so a var holding a
 record is depth 1); **nodes** = every value (strings, lists, records), not keys and not the top-level map.
 Each limit is checked before the push it bounds.
 On emission, a body over 64 KiB is refused (`vks.limit{limit: body_bytes}`) by every writer (§13.1).
 
-**`block_defaults`** bounds the parser, not the codec: every block of a flagged multi-block file (§7)
-receives every file default, so the output grows with regions × defaults. The product is checked
+**`block_defaults`** bounds the parser, not the codec: every block of a flagged multi-block **WholeFile** note (§7.3)
+receives every file default (a Fragment's regions bind their own fences and are not counted), so the output grows with regions × defaults. The product is checked
 before any per-block overlay; past it, the **file** carries `vks.limit{limit: block_defaults, max,
 line: 0}` and the flagged payload falls back exactly as for a rejected defaults fence (§7.3: detected
 tokens kept with `""`, no error on the blocks).
@@ -861,61 +1014,39 @@ const users = [
 
 ---
 
-## 11. Migrations *(ruled — engine-port W6 Role A pass 1, 2026-10-16)*
+## 11. Validation — `vault.validate` *(protocol 3.0: the migrations are gone)*
 
-One migration: a **plan** op that writes nothing and an **apply** op that rewrites files surgically,
-`migrate.frontmatter.plan|apply` (CLI `mda migrate frontmatter plan|apply`). Never automatic. (The vks
-migration, `migrate.vks.plan|apply`, was removed at W7e with the dialect it converted, §9.6.) Rules:
+The engine reads, detects and converts no older layout; there is no migration op. `vault.validate`
+checks the current format only.
 
-- **Scope:** every type's directory (`Snippets/`, `Commands/`, `Templates/`, `AIAgentsConf/`,
-  `AIPrompts/`, `Variables/`, `LeetCode/`; each at its location, §15), walked once with one shared budget (depth 32, 10 000 entries, 64 MiB
-  read; past it → `walk.limit{limit, max}`). Symlinked directories are **never descended** (deviation
-  from the extension, which descends contained ones); a symlinked `.md` file inside the vault is read
-  and written through (as `artifact.update`). `.obsidian/`, `.mda/`, `.git/`, `.trash/` are out of
-  scope by construction.
-- **Plan** → `{changes[…], skipped[{path, code, params}]}`; every change carries the file's `hash`.
-  A plan never carries variable values.
-- **Apply** takes `{files[{path, hash}]}` (≤ 10 000 entries; each path vault-relative, `.md`, under a
-  type directory, else the whole request is refused `artifact.bad_path` before any I/O). Per file:
-  bounded read (64 MiB budget across the call) → hash check (`file.conflict`) → the rewrite re-run on
-  the fresh bytes → atomic replace. Result per file: `written{hash}` or `skipped{code, params}`
-  (`migrate.up_to_date` when nothing is left to change), plus `written` / `skipped` counts. One file's
-  failure never aborts the rest; a file the plan cannot read is listed in `skipped` with its code.
-- **Bytes:** only the migrated span changes, except that the file is decoded lossily and written
-  without a BOM, as every engine write (§1); the plan flags such files with `normalises: [bom |
-  encoding]`. Idempotent: apply, then plan → no change.
-
-### 11.1 Frontmatter — `type:` → `artifactType:`
-
-Inside the first frontmatter block, when no `artifactType:` key exists, the first `type:` line whose
-trimmed value is a legacy name (the registry type name in lowercase, plus `agent` → `AIAgentsConfig`;
-`AIPrompt` and `LeetCode` have none) is rewritten to `artifactType: <TypeName>`, keeping its line ending. Unknown
-values are left silently. Skipped with a code: a blank line before the frontmatter
-(`migrate.leading_blank`), a quoted value (`migrate.quoted_type{value}`). Every other byte — `index:`,
-`paths:`, unknown keys, block-list `tags:`/`paths:` (§1.1; not normalised) — is preserved.
-
-**LeetCode discriminator** (since 2.6, D-37): when the frontmatter has exactly one `artifactType:` line and its trimmed
-value is exactly `leetcode`, that line becomes `artifactType: LeetCode`. A quoted `"leetcode"` / `'leetcode'` is skipped
-(`migrate.quoted_type{value}`); `LeetCode` (done), case variants (`LEETCODE`, `Leetcode`), a trailing comment and two
-`artifactType` lines are left silently. With an `artifactType:` line present the `type:` rule above never runs. The rule is
-**path-blind** (D-38): any file in the walk with exactly that value is rewritten, wherever its type directory.
-
-### 11.2 *(removed — W7e)*
-
-The `vks` migration (legacy `KEY=value` bodies → YAML) and its `migrate.unfenced_vars` report are gone with
-the dialect (§9.6).
-
-### 11.3 Validation — `vault.validate`
-
-Same scope and walk as §11. Response `{files, errors, warnings, truncated, issues[{path, code, params,
-severity}]}`, listing only files with issues; at most 10 000 issues are listed (`truncated: true`
-past that; the counts stay exact). A block's `varsError` carries `block` in its params and is not
-repeated when it equals the file-level one. **Errors:** a read failure (`file.too_large`,
-`file.not_regular`, `io.failed`, `path.outside_root`) or a file/block `varsError`. **Warnings:** a
-pending frontmatter migration (`migrate.pending{kind: frontmatter}`), a `## ` section with no defaults
-fence in a Variables file (dropped by every rewrite), a mixed Variables file (§13.1), and a fence with
-`VK-` keys that is not ```` ```yaml VKs ```` (`vars.untagged_defaults{info}`, §9). `mda vault
-validate` exits 1 when `errors > 0`, else 0.
+- **Scope:** every type's directory (`Snippets/`, `Commands/`, `Templates/`, `AIAgentsInstructions/`,
+  `AIPrompts/`, `Variables/`, `LeetCode/`; each at its location, §15), walked once with one shared
+  budget (depth 32, 10 000 entries, 64 MiB read; past it → `walk.limit{limit, max}`). Symlinked
+  directories are **never descended**; a symlinked `.md` file inside the vault is read through.
+  `.obsidian/`, `.mda/`, `.git/`, `.trash/` are out of scope by construction.
+- **Response** `{files, errors, warnings, truncated, issues[{path, code, params, severity}]}`, listing
+  only files with issues; at most 10 000 issues are listed (`truncated: true` past that; the counts
+  stay exact). A block's `varsError` carries `block` in its params and is not repeated when it equals
+  the file-level one.
+- **Errors:** a read failure (`file.too_large`, `file.not_regular`, `io.failed`, `path.outside_root`), a note the
+  loaders refuse (`artifact.no_payload`, `artifact.markdown_fence`, `artifact.defaults_unbound`, `artifact.defaults_duplicate`;
+  W12: exactly the one refusal the loaders give, in that order, and **nothing else** for that file),
+  a file/block `varsError`, and the LeetCode structural rules (`leetcode.rule.key_order`,
+  `leetcode.rule.discriminator`). **Warnings:** a mixed Variables file (§13.1), a `LeetCode/` note that
+  is not an exercise (`leetcode.not_exercise`), the LeetCode parse warnings, a note whose H1 is not its stem
+  (`artifact.title_mismatch{h1, stem}`, §1.5; LeetCode exercises included, W11), a note whose stem breaks the stem rule (the
+  `naming.*` code of §14.1), a Template whose `Template_Extension` and fence language disagree
+  (`template.extension_mismatch{extension, language}`, §5.1), a repeated SugDir entry (`sugdir.duplicate{entry}`,
+  §8.5), an index with a second member callout (`index.second_callout{path}`, §8.2), and (W12) a payload the writer
+  would emit in another form (`artifact.payload_shape{path, expected}`: a Command fence other than `bash` or a flagged
+  Command → `bash`; a Template with more than one block → `one_block`; a Variables fence other than ```` ```yaml VKs ```` →
+  `yaml_vks`; never for Snippets, AIPrompts, AIAgentsInstructions or index notes, §1 table), a note whose `MDArtifact_Type`
+  is not its folder's type (`artifact.type_mismatch{path, type, dir}`) and a `MDArtifact_Type` value that names no type
+  (`artifact.unknown_type{path, found}`; the note is read as its folder's type).
+- **The checks** are `ValidationRule`s run in a fixed order per file (`mda-core/src/validate/`): variable errors, the load
+  refusal, mixed Variables file, Template extension, second index callout, SugDir repeats, payload shape, type vs folder,
+  unknown type, title, stem; a `LeetCode/` file gets only the LeetCode rules. Issues are listed in walk order, then rule order.
+- `mda vault validate` exits 1 when `errors > 0`, else 0.
 
 ## 12. Engine configuration files *(ruled — engine-port W4 Role A pass 1, 2026-10-11)*
 
@@ -933,7 +1064,7 @@ default = "/abs/path/to/vault"          # optional; must be one of `vaults`
 vaults  = ["/abs/path/to/vault", "…"]   # known vaults: absolute, deduplicated by canonical path, at most 64
 ```
 
-Optional per-type **locations** (§15), one table per `artifactType`:
+Optional per-type **locations** (§15), one table per type name (`MDArtifact_Type` value):
 
 ```toml
 [types.Snippet]
@@ -959,7 +1090,7 @@ Travels with the vault. Created on first write (`.mda/` included); contained to 
 enabled = false
 ```
 
-Table names are `artifactType` values (§5). A type is **enabled** when its entry says so; with no entry, when its directory
+Table names are `MDArtifact_Type` values (§5); a table under any other name (such as a type's pre-FT-01 name) is not a type and is ignored — no alias is read. A type is **enabled** when its entry says so; with no entry, when its directory
 (§5) exists. Enabling creates the directory; disabling never deletes it (directories are create-only). Whether a type is enabled
 changes no engine operation — it is client UI state.
 
@@ -1006,8 +1137,8 @@ and description, var name and every string inside its value; a match keeps its a
   sub-set's unmatched variables are the artifact's minus its matched ones.
 - **Apply** returns the new values and one change per var: `filled` (old value absent or `""`), `overridden`, `kept`.
   Structured values are applied whole. Nothing is written.
-- **Save** creates `Variables/<slug>.md` (or under a given `Variables/` subdirectory); the stem is the default stem of the
-  title (§14.1: slugified, at most 252 bytes, `untitled` when empty) and must pass the vault stem rule (§14.1). An existing file is never overwritten. Empty values are kept (§3).
+- **Save** creates `Variables/<stem>.md` (or under a given `Variables/` subdirectory); the stem is the typed title's stem
+  (§14.1: trimmed, white-space runs → `_`, case kept) and must pass the vault stem rule (§14.1); the H1 is that stem. An existing file is never overwritten. Empty values are kept (§3).
 - **Render text** fills `<VK-…>` tokens in free text with values: the same response, rules and limits as rendering an
   artifact (§4.1, §10), with no file and no vault.
 
@@ -1024,43 +1155,65 @@ is stranded. The rule **rejects, never fixes**. Checks run **in this order**; th
 |---|---|---|
 | 1 | `<stem>.md` longer than 255 bytes (a stem over 252 bytes) | `naming.too_long{max: 255}` |
 | 2 | empty after trimming | `naming.empty` |
-| 3 | a leading or trailing space | `naming.edge_space` |
+| 3 | leading or trailing Unicode white space (space, TAB, NBSP, …) | `naming.edge_space` |
 | 4 | a **leading or trailing** dot (`.hidden`, `trail.`) | `naming.edge_dot` |
-| 5 | any of `\ / : * ? " < > \|` | `naming.illegal_char` |
-| 6 | a control character: C0, DEL or C1; or an invisible format character U+200B, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069, U+FEFF, U+2028, U+2029 (ZWNJ U+200C and ZWJ U+200D are allowed) | `naming.control_char` |
-| 7 | not in Unicode NFC form | `naming.not_nfc` |
-| 8 | a Windows reserved name, whole or before the first dot with trailing spaces removed (`CON`, `con.txt`, `CON .txt`), ASCII case-insensitive: `CON PRN AUX NUL CONIN$ CONOUT$`, `COM0`–`COM9`, `LPT0`–`LPT9`, `COM¹ COM² COM³ LPT¹ LPT² LPT³` (`COM10` is allowed) | `naming.reserved` |
-| 9 | ends in `.md`, ASCII case-insensitive (`x.md` would be `x.md.md`) | `naming.md_extension` |
+| 5 | a **leading or trailing** underscore (`_x`, `__init__`) *(W8)* | `naming.edge_underscore` |
+| 6 | any of `\ / : * ? " < > \|`; Obsidian's link characters `# ^ [ ]` *(W8)*; any inner Unicode white space (`a b`; also NEL, U+2028, U+2029) *(W8)* | `naming.illegal_char` |
+| 7 | a control character: C0, DEL or C1; or an invisible format character U+200B, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069, U+FEFF (ZWNJ U+200C and ZWJ U+200D are allowed) | `naming.control_char` |
+| 8 | not in Unicode NFC form | `naming.not_nfc` |
+| 9 | a Windows reserved name, whole or before the first dot with trailing spaces removed (`CON`, `con.txt`, `CON .txt`), ASCII case-insensitive: `CON PRN AUX NUL CONIN$ CONOUT$`, `COM0`–`COM9`, `LPT0`–`LPT9`, `COM¹ COM² COM³ LPT¹ LPT² LPT³` (`COM10` is allowed) | `naming.reserved` |
+| 10 | ends in `.md`, ASCII case-insensitive (`x.md` would be `x.md.md`) | `naming.md_extension` |
 
-Unicode letters are allowed in a typed stem (`café`, `日本語`); clients send names in **NFC** (`s.normalize("NFC")`). Obsidian's
-link characters `# ^ [ ]` are allowed (Obsidian allows the file; it warns only about links to it). The rule differs from the
-output-name rule (§5.1) in the leading dot, the 252-byte stem, the format characters, NFC and `naming.md_extension`. The
+Unicode letters are allowed in a typed stem (`café`, `日本語`); clients send names in **NFC** (`s.normalize("NFC")`). Since W8
+a stem is a linkable, space-free name: `# ^ [ ]`, inner white space and edge `_` are refused, so every note's name works as an
+Obsidian link and as its title (§1.5). The rule differs from the output-name rule (§5.1) in the leading dot, the 252-byte stem,
+the format characters, NFC, `naming.md_extension` and these W8 rules (output names still accept `# ^ [ ]`, inner spaces and edge `_`).
+A reserved name with a space before its dot (`CON .txt`) is now refused as `naming.illegal_char` (rule 6 runs first); it stays
+refused. The
 reserved list follows Microsoft's "Naming Files, Paths, and Namespaces" and applies on every OS, so a vault stays portable.
 
-**Default stem** of a title: `slugify(title)` — the title (first 1024 characters) in NFC, lower-cased, in NFC again; letters and
-digits of any script kept (with a combining mark that follows one), every other run → one `-`, edge `-` trimmed — cut to at most
-252 bytes on a character boundary, trailing `-` trimmed, `untitled` when empty (`Button Group` → `button-group`, `Café notes` →
-`café-notes`, `日本語 メモ` → `日本語-メモ`, `!!!` → `untitled`). ASCII titles give the same names as before 0.14.0. The same slug
-names `index.create`'s derived files and directories. A default that fails the rule (`Con` → `con`) is reported, never altered. `naming.check`
-answers both questions without a vault: a given `fileName` is checked as given; without one the default stem of
-`title` is derived and checked.
+**Typed title → stem** *(W8)*: `StemTitle::from_typed(title)` — the title trimmed, every run of Unicode white space replaced by
+one `_`; nothing else changes (case kept, no slugging, no truncation, no fallback): `Button Group` → `Button_Group`, `Café notes` →
+`Café_notes`, `!!!` → `!!!`. The stem must then pass the rule; a failure is reported, never altered (`Con` →
+`naming.reserved`, an empty title → `naming.empty`, over 252 bytes → `naming.too_long`). `vars.file.new` and `varsets.save` name
+their file this way and write that stem as the H1. `index.create` *(W13)* names what it derives the same way, case kept: each
+directory segment of a source path, and the file's name minus its extension, is `from_typed(segment)` with its **leading dots
+dropped** (a dot only hides a name, and Obsidian ignores hidden files and folders: `.github` → `github`, `.cursorrules` →
+`cursorrules`, `.env.example` → `env`); `claude/CLAUDE.md` → `claude/CLAUDE.md` with H1 `CLAUDE`. A segment left empty is
+refused `naming.empty{segment}` (`segment` the source segment as given: `" .."`, `.`), a stem left empty `naming.empty`; then
+§14.1a judges the directories and this rule the stem, rejecting, never fixing (`__init__.py` → `naming.edge_underscore`,
+`Cafe\u0301.ts` (NFD) → `naming.not_nfc`). The member's `MDArtifact_SugDir` keeps the source folder as given (`.github`). `naming.check` answers both questions without a vault: a
+given `fileName` is checked as given; without one the stem of `title` is derived and checked.
 
 ### 14.1a Directory segments
 
 Each **new** directory segment below the type directory of a name-creating write — the path of `artifact.create`, the `newPath`
 of `artifact.rename`, the `dir` of `index.create` and the directories it derives, the `dir` of `vars.file.new` /
-`varsets.save` — passes the stem rule without `md_extension` and with a leading dot allowed: `too_long` (255 bytes), `empty`,
-`edge_space`, `edge_dot` (trailing only), `illegal_char`, `control_char`, `not_nfc`, `reserved`. A refusal carries the param
-`segment`; the check runs before anything is created, so a refusal creates no directory. A segment whose directory **already
+`varsets.save` — passes the stem rule without `md_extension` and with a leading dot allowed (a typed segment; the directories
+`index.create` derives have lost theirs already, §14.1): `too_long` (255 bytes), `empty`,
+`edge_space`, `edge_dot` (trailing only), `edge_underscore`, `illegal_char`, `control_char`, `not_nfc`, `reserved`. A refusal carries the param
+`segment`; the W8 rules (edge `_`, `# ^ [ ]`, inner white space) apply to new segments too; the check runs before anything is created, so a refusal creates no directory. A segment whose directory **already
 exists** is accepted even if it fails a rule (a Finder-made NFD folder keeps working) — except a **reserved** name, which is
 always refused. `index.create` therefore refuses a source path with a directory named like a device (`aux/x.ts`). Directory
-segments are checked before the stem.
+segments are checked before the stem. A segment that is not already a folder under exactly its name is also judged by the
+case rule of §14.1b (W13).
 
 ### 14.1b Across operating systems
 
 The rules are the union of what Windows, macOS and Linux refuse, so a vault that passes them can be opened on any of the three.
-NTFS and APFS fold case (`Café.md` and `CAFÉ.md` are one file there): creating one when the other exists is `file.exists`,
-never an overwrite. Every accepted name in the engine's test list (`# ^ [ ]`, Unicode, a 252-byte stem) is created and read
+NTFS and APFS fold case (`Café.md` and `CAFÉ.md` are one file there). Since W8 the engine refuses on **every** OS a new
+name that folds equal (NFC, then lower case) to another entry in its folder: `file.exists{path, actual}`, `path` naming the
+existing file — for `artifact.create`, `artifact.rename`, a title patch, a block promotion, `vars.file.new`, `varsets.save`,
+`index.create`, `leetcode.create` and `leetcode.write`; never an overwrite. Since W13 the same holds for every **new directory
+segment** of those writes (§14.1a): a segment that is not a folder under exactly its name and folds equal to another entry of
+its parent (`Snippets/Claude/x.md` beside `Snippets/claude/`) is `file.exists{path}`, `path` the existing folder (no `actual`:
+a folder has no hash), nothing created. The comparison is on exact names, not the file system's lookup, so the answer is the
+same on every OS. A folder already present under its exact name is used, never judged (a vault that holds both `a/` and `A/`
+keeps working). For a type located at the vault root (§15) the parent's entries include other types' folders; `path` is then
+the colliding entry re-rooted under the type folder. Clients send folder names exactly as `artifact.tree` lists them (a
+`Gen/` request beside `gen/` is refused on macOS and Windows too). Within one `index.create` the folders it derives are folded against each other too: `claude/x.md` and
+`Claude/y.md` in one request are refused `file.exists{path}`, `path` the first spelling's folder under `dir`; never rewritten,
+nothing written. Every accepted name in the engine's test list (`a_b`, Unicode, a 252-byte stem) is created and read
 back on each OS in CI.
 
 ### 14.2 Rename
@@ -1071,12 +1224,13 @@ is `artifact.bad_path`; `newPath == path` is `op.bad_request`. Every path rule i
 (`file.conflict`). An existing target is never overwritten (`file.exists`). Without a model the bytes move
 verbatim (the hash is unchanged, the file is never parsed); with a model the moved file is written from it with
 exactly the guards of `artifact.update`. The new file is published by hard link before the old one is removed, so
-a crash leaves the old file, or both, never neither. A rename that changes only letter case on a
-case-insensitive file system renames in place.
+a crash leaves the old file, or both, never neither. A rename that changes only letter case renames in place (the source is
+not a collision with itself, §14.1b). With a model the new H1 must be the new stem (§1.5).
 
 ### 14.3 Links on rename
 
-- **Template-index links** (§8.2) to the old path are found in the old path's type directory (a link resolves only below its
+- **Template-index links** to the old path, in every link form and anywhere in an index's body (not only its member
+  callout, §8.2; protocol 3.0, W10), are found in the old path's type directory (a link resolves only below its
   index's own directory, §8.3) with the bounded walk (§13.2 caps); the comparison is ASCII case-insensitive and byte-exact
   otherwise, so an NFD link does not match an NFC name. A walk that stops early adds one `rename.links_unchecked` (`limit`,
   `max` when a cap stopped it); the rename itself has succeeded.
@@ -1120,7 +1274,7 @@ store a physical path; the location is the only place a user names one.
   included): no two types share one canonical vault + directory; a type at `root = true` has its vault to itself.
 - **Session vault** (`--vault`, `vault.use`, the default) applies to types without their own `vault`.
 - **Root locations** hide `.`-prefixed entries from listings and walks, and refuse any path with a `.`-prefixed segment.
-- Index links and `paths:` (§8) are relative inside a type, so they are unaffected by its location.
+- Index links (§8) are relative inside a type, so they are unaffected by its location.
 - The machine file is read per operation: a hand edit takes effect on the next call; a corrupt file makes type-scoped
   operations return `config.invalid`, also under `--vault`.
 

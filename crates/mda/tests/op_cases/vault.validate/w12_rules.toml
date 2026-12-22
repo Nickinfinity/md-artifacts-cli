@@ -1,0 +1,22 @@
+# W12 format (D-168, D-177, D-179, D-181): a payload-less note is an error (one refusal per refused
+# file: the payload-less AIPrompt reports `no_payload`, as `artifact.read` does, not
+# `markdown_fence`); a payload the writer would emit differently, a type that disagrees with its
+# folder and an unknown type are warnings. `flagged_py.md` keeps only its extension mismatch.
+vault = "vault_validate_w12"
+params = {}
+
+[expect]
+files = 9
+errors = 2
+warnings = 6
+truncated = false
+issues = [
+  { path = "Snippets/bogus.md", code = "artifact.unknown_type", severity = "warning", params = {path = "Snippets/bogus.md", found = "Bogus"} },
+  { path = "Snippets/cmd_in_snippets.md", code = "artifact.type_mismatch", severity = "warning", params = {path = "Snippets/cmd_in_snippets.md", type = "Command", dir = "Snippets"} },
+  { path = "Snippets/nopay.md", code = "artifact.no_payload", severity = "error", params = {path = "Snippets/nopay.md"} },
+  { path = "Commands/py.md", code = "artifact.payload_shape", severity = "warning", params = {path = "Commands/py.md", expected = "bash"} },
+  { path = "Templates/flagged_py.md", code = "template.extension_mismatch", severity = "warning", params = {extension = "py", language = "markdown"} },
+  { path = "Templates/two.md", code = "artifact.payload_shape", severity = "warning", params = {path = "Templates/two.md", expected = "one_block"} },
+  { path = "Variables/pyfence.md", code = "artifact.payload_shape", severity = "warning", params = {path = "Variables/pyfence.md", expected = "yaml_vks"} },
+  { path = "AIPrompts/empty_prompt.md", code = "artifact.no_payload", severity = "error", params = {path = "AIPrompts/empty_prompt.md"} },
+]

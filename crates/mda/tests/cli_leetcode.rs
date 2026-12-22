@@ -47,7 +47,7 @@ fn read_prints_a_summary() {
     let t = String::from_utf8(out.stdout).unwrap();
     assert_eq!(
         t.trim(),
-        "Two Sum (function, easy, unsolved)\nwarnings: 0\nhash: e95b5c2dab84bad8a2c484916fbeae855b3df7c77de98bc1c775873dee8cba77"
+        "fn (function, easy, unsolved)\nwarnings: 0\nhash: 8cd833e6ebde069d09faa0e01104a905616b69b5fa609828f3e04211d9af7f63"
     );
 }
 
@@ -59,7 +59,7 @@ fn bom_crlf_exercise_reads() {
     let out = read(&v, &cfg, "LeetCode/b.md", true);
     assert_eq!(out.status.code(), Some(0), "{:?}", out.stderr);
     let j: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(j["exercise"]["title"], "Two Sum");
+    assert_eq!(j["exercise"]["title"], "fn");
     // The hash is of the raw bytes (BOM and CRLF included): the generic read of the same bytes agrees.
     std::fs::create_dir_all(v.join("Snippets")).unwrap();
     std::fs::write(v.join("Snippets/b.md"), &src).unwrap();
@@ -89,7 +89,7 @@ fn oversize_is_refused_unparsed() {
     assert_eq!(out.status.code(), Some(1));
     let t = String::from_utf8(out.stdout).unwrap();
     assert!(t.contains("file.too_large"), "{t}");
-    assert!(!t.contains("Two Sum") && !t.contains("exercise"), "{t}");
+    assert!(!t.contains("fn (") && !t.contains("exercise"), "{t}");
 }
 
 #[cfg(unix)]
@@ -98,7 +98,7 @@ fn symlink_out_of_the_vault_is_refused_without_leaking() {
     let (v, cfg) = vault("sym");
     let outside = tmp("sym-out");
     let secret = outside.join("secret.md");
-    std::fs::write(&secret, FN.replace("Two Sum", "OUTSIDE-SECRET")).unwrap();
+    std::fs::write(&secret, FN.replacen("# fn\n", "# OUTSIDE-SECRET\n", 1)).unwrap();
     std::os::unix::fs::symlink(&secret, v.join("LeetCode/link.md")).unwrap();
     let out = read(&v, &cfg, "LeetCode/link.md", true);
     assert_eq!(out.status.code(), Some(1));
@@ -120,7 +120,7 @@ fn human_summary_escapes_terminal_controls() {
     let (v, cfg) = vault("esc");
     std::fs::write(
         v.join("LeetCode/e.md"),
-        FN.replace("Two Sum", "A\u{1b}[31mB\u{7f}"),
+        FN.replacen("# fn\n", "# A\u{1b}[31mB\u{7f}\n", 1),
     )
     .unwrap();
     let out = read(&v, &cfg, "LeetCode/e.md", false);

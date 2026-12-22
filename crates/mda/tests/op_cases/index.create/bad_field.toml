@@ -2,4 +2,4 @@
 vault = "vault"
 params = { type = "Template", dir = "Templates/gen", paths = ["a.ts"], nope = 1 }
 expect_error = "op.bad_request"
-expect_files = { "Templates/gen/a.md" = false, "Templates/gen/index.md" = false }
+expect_files = { "Templates/gen/a.md" = false, "Templates/gen/MDA_Index.md" = false }

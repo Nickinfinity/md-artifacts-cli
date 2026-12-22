@@ -1,4 +1,4 @@
 ---
-artifactType: LeetCode
-title: a b
+MDArtifact_Type: LeetCode
 ---
+# a b

@@ -1,0 +1,5 @@
+# 🔒 a stale hash is file.conflict; the mismatching bytes are kept.
+vault = "vault_titles"
+params = { path = "Snippets/Shout.md", expectedHash = "0000000000000000000000000000000000000000000000000000000000000000" }
+expect_error = "file.conflict"
+expect_files = { "Snippets/Shout.md" = "---\nMDArtifact_Type: Snippet\n---\n# shout\nWrong case title\n\n```sh\necho hi\n```\n" }

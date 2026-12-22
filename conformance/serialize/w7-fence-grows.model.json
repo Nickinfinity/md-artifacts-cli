@@ -1,0 +1,13 @@
+{
+  "artifactType": "Snippet",
+  "title": "T",
+  "blocks": [
+    {
+      "heading": "",
+      "description": "",
+      "language": "sh",
+      "code": "a\n```\nb",
+      "vars": []
+    }
+  ]
+}

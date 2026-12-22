@@ -1,0 +1,5 @@
+# W9 (D-122, D-130): a Fragment fence before the first ## binds to no block
+vault = "vault_defaults"
+params = { path = "Snippets/Before_H2.md" }
+expect_error = "artifact.defaults_unbound"
+expect_error_params = { path = "Snippets/Before_H2.md" }

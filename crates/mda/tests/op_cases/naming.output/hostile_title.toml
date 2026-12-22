@@ -1,4 +1,4 @@
+# W10 F10.5: the fallback name is the file stem, never the H1: `# ../evil` no longer reaches the name.
 vault = "vault"
 params = { path = "Templates/hostile.md" }
-expect_error = "naming.path_injection"
-expect_error_params = { field = "title" }
+expect = { fileName = "hostile.txt", candidates = [""] }

@@ -1,0 +1,6 @@
+# F8.7: the only block cannot be deleted.
+vault = "vault_blocks"
+params = { path = "Snippets/solo.md", expectedHash = "c03421fdabadc453c31e73d5e4a32c08cd6205f0fc8ed6ecf61ec89d08d9a83f", index = 0 }
+expect_error = "op.bad_request"
+expect_error_params = { reason = "last_block" }
+expect_files = { "Snippets/solo.md" = "---\nMDArtifact_Type: Snippet\n---\n# solo\nOne block\n\n```sh\nls\n```\n" }

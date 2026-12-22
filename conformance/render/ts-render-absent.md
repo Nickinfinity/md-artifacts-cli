@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: ts-render-absent
+MDArtifact_Type: Snippet
 ---
+# ts-render-absent
 
 ```text
 <VK-unknown>

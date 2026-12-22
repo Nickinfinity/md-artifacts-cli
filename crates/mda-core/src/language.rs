@@ -75,6 +75,7 @@ pub const LANG_EXT: &[(&str, &str)] = &[
     ("objective-cpp", "mm"),
     ("dockerfile", "dockerfile"),
     ("plaintext", "txt"),
+    ("text", "txt"),
 ];
 
 fn lookup(t: &'static [(&'static str, &'static str)], k: &str) -> Option<&'static str> {
@@ -126,4 +127,17 @@ pub fn ext_for_lang(id: &str) -> &str {
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
     if safe { id } else { "txt" }
+}
+
+/// Whether a fence info string / language id names Markdown (`markdown`, `md`, any case): the one
+/// owner of D-118, "a Markdown payload is `%%MD:` flags, never a fence".
+///
+/// # Examples
+///
+/// ```
+/// use mda_core::language::is_markdown;
+/// assert!(is_markdown("md") && is_markdown("Markdown") && !is_markdown("ts") && !is_markdown(""));
+/// ```
+pub fn is_markdown(lang: &str) -> bool {
+    normalize_lang_id(lang) == "markdown"
 }

@@ -1,5 +1,5 @@
-%%oa:start A%%
+%%MD:start A%%
 one
-%%oa:start B%%
+%%MD:start B%%
 two
-%%oa:end%%
+%%MD:end%%

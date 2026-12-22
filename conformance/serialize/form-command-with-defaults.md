@@ -1,11 +1,10 @@
 ---
-artifactType: Command
-title: Deploy Command
-description: Deploy to a named environment and region.
-language: bash
+MDArtifact_Type: Command
 tags:
   - deploy
 ---
+# Deploy Command
+Deploy to a named environment and region.
 
 ```bash
 ./deploy.sh <VK-env> <VK-region>

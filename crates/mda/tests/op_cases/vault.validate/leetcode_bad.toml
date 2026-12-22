@@ -1,13 +1,15 @@
 vault = "vault_lc_bad"
 params = {}
 
-# Legacy `type:` is a rule error, not not_exercise. Quoted discriminator: rule 3, no not_exercise. Generic-looking fences in a LeetCode body: no vars.* issue.
+# A `type:` file is no exercise (not_exercise); the old legacy_type rule is gone. Quoted discriminator: rule 3, no not_exercise. Generic-looking fences in a LeetCode body: no vars.* issue.
+# W11 (D-155): the H1 is mandatory on an exercise; a missing one is reported like any note's (`artifact.title_mismatch`, h1 "").
 [expect]
-files = 3
-errors = 2
-warnings = 0
+files = 4
+errors = 1
+warnings = 2
 truncated = false
 issues = [
-  { path = "LeetCode/legacy_type.md", code = "leetcode.rule.legacy_type", severity = "error", params = {} },
+  { path = "LeetCode/legacy_type.md", code = "leetcode.not_exercise", severity = "warning", params = {} },
+  { path = "LeetCode/no_h1.md", code = "artifact.title_mismatch", severity = "warning", params = {h1 = "", stem = "no_h1"} },
   { path = "LeetCode/quoted.md", code = "leetcode.rule.discriminator", severity = "error", params = {found = "\"LeetCode\""} },
 ]

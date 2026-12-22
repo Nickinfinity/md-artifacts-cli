@@ -1,6 +1,6 @@
 //! `mda serve` end to end through the real binary: a long traced session, backpressure, EOF in
 //! the middle of a request, and SIGKILL during a write. Expected hashes and bytes come from
-//! in-process `dispatch` on a scratch vault, computed before the binary runs.
+//! an in-process client on a scratch vault, computed before the binary runs.
 #![allow(
     clippy::panic,
     clippy::expect_used,
@@ -14,11 +14,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 
-use mda_ops::{Ctx, Root, dispatch};
+use mda_ops::{Root, testing::Fixture};
 use serde_json::{Value, json};
 
 const SIZE: usize = 150_000;
-const INIT: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":"2.0"}}"#;
+const INIT: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":"3.0"}}"#;
 
 /// Removes this test's `mda-e2e-<pid>-<tag>*` temp dirs on drop (also on panic).
 struct Clean(&'static str);
@@ -45,10 +45,10 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 /// A vault dir (with `.obsidian/`) and an in-process context on it.
-fn vault(name: &str) -> (PathBuf, Ctx) {
+fn vault(name: &str) -> (PathBuf, Fixture) {
     let v = tmp(name);
     std::fs::create_dir_all(v.join(".obsidian")).unwrap();
-    let ctx = Ctx::new(Some(Root::new(&v).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&v).unwrap()));
     (v, ctx)
 }
 
@@ -88,15 +88,11 @@ fn pa(extra: Value) -> Value {
 fn precompute_h1_h2() -> (String, String) {
     let (_scratch, ctx) = vault("long-scratch");
     let h1 = hash_of(
-        &dispatch(
-            &ctx,
-            "artifact.create",
-            pa(json!({"model": model("A", "one")})),
-        )
-        .unwrap(),
+        &ctx.call("artifact.create", pa(json!({"model": model("a", "one")})))
+            .unwrap(),
     );
-    let upd = pa(json!({"expectedHash": h1, "model": model("A", "two")}));
-    let h2 = hash_of(&dispatch(&ctx, "artifact.update", upd).unwrap());
+    let upd = pa(json!({"expectedHash": h1, "model": model("a", "two")}));
+    let h2 = hash_of(&ctx.call("artifact.update", upd).unwrap());
     assert_ne!(h1, h2);
     (h1, h2)
 }
@@ -112,18 +108,18 @@ fn long_session_hashes_select_under_trace() {
         req(
             3,
             "artifact.create",
-            &pa(json!({"model": model("A", "one")})),
+            &pa(json!({"model": model("a", "one")})),
         ),
         req(4, "artifact.read", &pa(json!({}))),
         req(
             5,
             "artifact.update",
-            &pa(json!({"expectedHash": h1, "model": model("A", "two")})),
+            &pa(json!({"expectedHash": h1, "model": model("a", "two")})),
         ),
         req(
             6,
             "artifact.update",
-            &pa(json!({"expectedHash": h1, "model": model("A", "three")})),
+            &pa(json!({"expectedHash": h1, "model": model("a", "three")})),
         ),
         req(7, "artifact.read", &pa(json!({}))),
         req(8, "system.ops", &json!({})),
@@ -188,10 +184,9 @@ fn pipelined_under_backpressure() {
 fn eof_mid_request() {
     let _clean = Clean("eof");
     let (v, ctx) = vault("eof");
-    let m = model("A", "one");
+    let m = model("a", "one");
     let h = hash_of(
-        &dispatch(
-            &ctx,
+        &ctx.call(
             "artifact.create",
             json!({"path": "Templates/a.md", "model": m}),
         )
@@ -201,7 +196,7 @@ fn eof_mid_request() {
     let full = req(
         2,
         "artifact.update",
-        &json!({"path": "Templates/a.md", "expectedHash": h, "model": model("A", "two")}),
+        &json!({"path": "Templates/a.md", "expectedHash": h, "model": model("a", "two")}),
     );
     let cut = &full[..full.len() - 10]; // no trailing newline
     let input = format!("{INIT}\n{cut}");
@@ -221,21 +216,25 @@ fn eof_mid_request() {
 const KILL_PATH: &str = "Templates/big.md";
 
 /// Bytes and hash of `Templates/big.md` as the A-file (all 'a') and the B-file (all 'b'), via
-/// in-process dispatch; leaves A on disk.
-fn seed_ab(ctx: &Ctx, abs: &Path) -> (Vec<u8>, String, Vec<u8>, String) {
+/// an in-process client; leaves A on disk.
+fn seed_ab(ctx: &Fixture, abs: &Path) -> (Vec<u8>, String, Vec<u8>, String) {
     // ponytail: 150 000 bytes, not 900 000 — a debug-build parse costs ~0.55 s/MB, so the larger
     // payload cannot fit 40 kill points in 10 s; still far above one pipe buffer.
-    let read = || hash_of(&dispatch(ctx, "artifact.read", json!({"path": KILL_PATH})).unwrap());
-    let m = |c: char| model("Big", &c.to_string().repeat(SIZE));
-    dispatch(
-        ctx,
+    let read = || {
+        hash_of(
+            &ctx.call("artifact.read", json!({"path": KILL_PATH}))
+                .unwrap(),
+        )
+    };
+    let m = |c: char| model("big", &c.to_string().repeat(SIZE));
+    ctx.call(
         "artifact.create",
         json!({"path": KILL_PATH, "model": m('a')}),
     )
     .unwrap();
     let (bytes_a, hash_a) = (std::fs::read(abs).unwrap(), read());
     let upd = json!({"path": KILL_PATH, "expectedHash": hash_a, "model": m('b')});
-    dispatch(ctx, "artifact.update", upd).unwrap();
+    ctx.call("artifact.update", upd).unwrap();
     let (bytes_b, hash_b) = (std::fs::read(abs).unwrap(), read());
     assert_ne!(bytes_a, bytes_b);
     std::fs::write(abs, &bytes_a).unwrap(); // seed A
@@ -274,7 +273,7 @@ fn kill_during_write_leaves_old_or_new() {
         } else {
             ('a', &hash_b, &bytes_a)
         };
-        let upd = json!({"path": KILL_PATH, "expectedHash": h, "model": model("Big", &to.to_string().repeat(SIZE))});
+        let upd = json!({"path": KILL_PATH, "expectedHash": h, "model": model("big", &to.to_string().repeat(SIZE))});
         kill_once(&v, &cfg, &upd, i * 5);
         let now = std::fs::read(&abs).unwrap();
         assert!(
@@ -292,7 +291,9 @@ fn kill_during_write_leaves_old_or_new() {
         }
     }
     // Characterization: the tree lists only .md names, so temps never show.
-    let tree = dispatch(&ctx, "artifact.tree", json!({"type": "Template"})).unwrap();
+    let tree = ctx
+        .call("artifact.tree", json!({"type": "Template"}))
+        .unwrap();
     let paths: Vec<_> = tree["files"]
         .as_array()
         .unwrap()
@@ -305,4 +306,27 @@ fn kill_during_write_leaves_old_or_new() {
         40 - new
     );
     assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+}
+
+/// 🔒 sink: stdout. Under `MDA_LOG=trace` the frame traces go to stderr only, so a malformed
+/// frame, `initialize` and two requests give exactly four stdout lines, all JSON.
+#[test]
+fn trace_lines_never_reach_stdout() {
+    let _clean = Clean("trace");
+    let input = format!(
+        "not json\n{INIT}\n{}\n{}\n",
+        req(2, "system.version", &json!({})),
+        req(3, "system.ops", &json!({}))
+    );
+    let mut cmd = common::bin();
+    cmd.env("MDA_LOG", "trace")
+        .env("MDA_CONFIG_DIR", tmp("trace-cfg"));
+    let out = common::run_with(cmd, &["serve"], input.as_bytes());
+    assert!(out.status.success());
+    assert_eq!(common::json_lines(&out.stdout).len(), 4);
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        err.contains("serve in: ") && err.contains("serve out: "),
+        "{err}"
+    );
 }

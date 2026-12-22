@@ -1,9 +1,9 @@
 ---
-artifactType: Snippet
-title: Hello
-description: Fixture snippet
+MDArtifact_Type: Snippet
 tags: [fixture]
 ---
+# hello
+Fixture snippet
 
 ```bash
 echo <VK-greeting> <VK-name>

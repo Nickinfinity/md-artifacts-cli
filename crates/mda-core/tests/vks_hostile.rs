@@ -148,7 +148,12 @@ fn mixed_lists_and_comments() {
     case("VK-a:\n  - x # y", VKS_INLINE_COMMENT, 2, &[]);
     case("VK-a:\n  - #a: b\n    c: d", VKS_INLINE_COMMENT, 2, &[]);
     case("VK-a:\n  - #a: b", VKS_INLINE_COMMENT, 2, &[]);
-    case("VK-a: 1\nVK-b=2", VKS_MIXED_DIALECT, 2, &[]);
+    case(
+        "VK-a: 1\nVK-b=2",
+        VKS_SYNTAX,
+        2,
+        &[("rule", "expected_entry")],
+    );
 }
 
 #[test]

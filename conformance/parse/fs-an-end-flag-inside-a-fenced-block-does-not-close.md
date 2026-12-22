@@ -1,9 +1,9 @@
-%%oa:start%%
+%%MD:start%%
 Wrap your prompt like this:
 ```md
-%%oa:start%%
+%%MD:start%%
 text
-%%oa:end%%
+%%MD:end%%
 ```
 Done.
-%%oa:end%%
+%%MD:end%%

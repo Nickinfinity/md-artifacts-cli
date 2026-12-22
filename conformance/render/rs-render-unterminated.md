@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-unterminated
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-unterminated
 
 ```js
 <VK-each:env>x

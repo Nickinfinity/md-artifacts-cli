@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-worked-example
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-worked-example
 
 ```js
 const users = [

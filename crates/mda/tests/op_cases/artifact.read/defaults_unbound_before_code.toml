@@ -1,0 +1,5 @@
+# W9 (D-122, D-130): a single-block Fragment fence before its code fence binds to no block
+vault = "vault_defaults"
+params = { path = "Snippets/Before_Code.md" }
+expect_error = "artifact.defaults_unbound"
+expect_error_params = { path = "Snippets/Before_Code.md" }

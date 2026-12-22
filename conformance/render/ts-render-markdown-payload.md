@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: ts-render-markdown-payload
+MDArtifact_Type: Snippet
 ---
+# ts-render-markdown-payload
 
 ```text
 You are working on <VK-repo></VK-repo>, branch </VK-branch>.

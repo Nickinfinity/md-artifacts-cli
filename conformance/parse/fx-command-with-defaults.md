@@ -1,9 +1,10 @@
 ---
-artifactType: Command
-title: Deploy Command
-description: Deploy to a named environment and region.
+MDArtifact_Type: Command
 tags: [deploy]
 ---
+# Deploy Command
+Deploy to a named environment and region.
+
 <!-- canonical: single-block command, no language key (bare fence), vars with defaults, 1 tag -->
 
 ```

@@ -1,0 +1,6 @@
+# A block whose language is the defaults info would be written as a defaults fence and read back with no payload: refused, nothing written.
+vault = "vault"
+params = { path = "AIAgentsInstructions/di.md", model = { artifactType = "AIAgentsInstructions", title = "T", blocks = [{ heading = "Rules", description = "text", language = "yaml VKs", code = "VK-a: x" }] } }
+expect_error = "artifact.unrepresentable"
+expect_error_params = { field = "language", reason = "round_trip" }
+expect_files = { "AIAgentsInstructions/di.md" = false }

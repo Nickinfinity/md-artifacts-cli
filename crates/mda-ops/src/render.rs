@@ -1,16 +1,20 @@
 //! `artifact.render`: render one artifact (or one block, or unsaved code for it) with the client's
 //! values. Pure apart from the bounded read; nothing is written.
 
+use mda_core::delivery::FRAGMENT_DELIVERY;
 use mda_core::render::{
     JoinError, JoinTechnique, RenderError, Rendered, Unjoinable, Values, check_join_values,
-    check_values, has_terminal_control, join_lines, select_block,
+    check_values, select_block,
 };
 
 use crate::artifact::{MAX_ARTIFACT_BYTES, load_at, locate_generic};
-use crate::{Ctx, OpError, error};
+use crate::command::ExecutionContext;
+use crate::{OpError, error};
 
 /// `artifact.render` params: the artifact path, an optional block index, optional unsaved code for
 /// that block, and the client's values by full variable name.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -32,6 +36,20 @@ pub struct RenderRequest {
     /// Join the rendered lines into one command line (`render.unjoinable` when not provably safe).
     #[serde(default)]
     pub join: Option<JoinTechnique>,
+}
+
+impl crate::command::OpMeta for RenderRequest {
+    const NAME: &'static str = "artifact.render";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for RenderRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(render(cx, *self))
+    }
 }
 
 /// Map a core render refusal to its code: `artifact.block_not_found{block}` (`""` when no block was
@@ -62,12 +80,12 @@ pub fn render_error(e: RenderError) -> OpError {
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, render};
+/// use mda_ops::{testing::Fixture, render};
 /// let req = render::RenderRequest { path: "Snippets/a.md".into(), block: None, code: None, values: Default::default(), join: None };
-/// assert_eq!(render::render(&Ctx::new(None), req).unwrap_err().code, "vault.not_selected");
+/// assert_eq!(Fixture::new(None).with(|cx| render::render(cx, req)).unwrap_err().code, "vault.not_selected");
 /// ```
-pub fn render(ctx: &Ctx, req: RenderRequest) -> Result<Rendered, OpError> {
-    let r = locate_generic(ctx, &req.path)?;
+pub fn render(cx: &ExecutionContext<'_>, req: RenderRequest) -> Result<Rendered, OpError> {
+    let r = locate_generic(cx, &req.path)?;
     // Before any I/O: `render` collects every token match before its step budget applies, so an
     // oversize `code` must be refused here, and bad values must not cost a 1 MiB read.
     if let Some(c) = &req.code
@@ -79,7 +97,7 @@ pub fn render(ctx: &Ctx, req: RenderRequest) -> Result<Rendered, OpError> {
             .with("max", MAX_ARTIFACT_BYTES.to_string()));
     }
     check_values(&req.values)?;
-    let art = load_at(&r)?.artifact;
+    let art = load_at(cx, &r)?.artifact;
     let (body, vars) = select_block(&art, req.block).map_err(render_error)?;
     let code = req.code.as_deref().unwrap_or(body);
     if req.join.is_some() {
@@ -111,18 +129,18 @@ pub fn unjoinable_error(u: Unjoinable) -> OpError {
 
 /// Apply `join` (when sent) to a finished render: the one place `joined` becomes true, and only
 /// after every kept line passed the scanner.
-fn finish(mut r: Rendered, join: Option<JoinTechnique>) -> Result<Rendered, OpError> {
-    let Some(t) = join else { return Ok(r) };
-    r.output = join_lines(&r.output, t).map_err(|e| match e {
+fn finish(r: Rendered, join: Option<JoinTechnique>) -> Result<Rendered, OpError> {
+    // Called directly, never through `kind.delivery()`: a Template's `join` and kind-less
+    // `render.text` keep this path.
+    FRAGMENT_DELIVERY.finish(r, join).map_err(|e| match e {
         JoinError::Unjoinable(u) => unjoinable_error(u),
         JoinError::Limit(l) => render_error(RenderError::Limit(l)),
-    })?;
-    r.contains_escape = has_terminal_control(&r.output);
-    r.joined = true;
-    Ok(r)
+    })
 }
 
 /// `render.text` params: free text and the client's values (no artifact, no vault).
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -141,19 +159,33 @@ pub struct TextRequest {
     pub join: Option<JoinTechnique>,
 }
 
+impl crate::command::OpMeta for TextRequest {
+    const NAME: &'static str = "render.text";
+    const CLASS: crate::command::OpClass = crate::command::OpClass::Read;
+}
+
+impl crate::command::OpRun for TextRequest {
+    fn execute(
+        self: Box<Self>,
+        cx: &crate::command::ExecutionContext<'_>,
+    ) -> Result<serde_json::Value, crate::OpError> {
+        crate::command::respond(text(cx, *self))
+    }
+}
+
 /// `render.text`: fill `<VK-…>` tokens in `text` (X-7) — the `artifact.render` response, every render
 /// limit, no vault.
 ///
 /// # Examples
 ///
 /// ```
-/// use mda_ops::{Ctx, render};
+/// use mda_ops::{testing::Fixture, render};
 /// let req = render::TextRequest { text: "plain".into(), values: Default::default(), join: None };
-/// assert!(!render::text(&Ctx::new(None), req).unwrap().contains_escape);
+/// assert!(!Fixture::new(None).with(|cx| render::text(cx, req)).unwrap().contains_escape);
 /// ```
-pub fn text(ctx: &Ctx, req: TextRequest) -> Result<Rendered, OpError> {
-    // Pure: no vault, so no `root_of`. Same gates and order as `artifact.render`.
-    let _ = ctx;
+pub fn text(cx: &ExecutionContext<'_>, req: TextRequest) -> Result<Rendered, OpError> {
+    // Pure: no vault. Same gates and order as `artifact.render`.
+    let _ = cx;
     if req.text.len() as u64 > MAX_ARTIFACT_BYTES {
         return Err(OpError::new(error::FILE_TOO_LARGE)
             .with("path", "")

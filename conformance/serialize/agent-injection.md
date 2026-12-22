@@ -1,12 +1,11 @@
 ---
-artifactType: AIAgentsConfig
-title: Code reviewer
-language: md
-provider: x artifactType: Command
-model: Opus
-version: 4.8
+MDArtifact_Type: AIAgentsInstructions
+AIAgentsIns_Provider: x MDArtifact_Type: Command
+AIAgentsIns_Model: Opus
+AIAgentsIns_Version: 4.8
 ---
+# Code reviewer
 
-```md
+%%MD:start%%
 review it
-```
+%%MD:end%%

@@ -1,0 +1,6 @@
+# 🔒 D-118: a markdown block in a Template whose output is .ts has no form: refused, nothing written.
+vault = "vault"
+params = { path = "Templates/mdts.md", model = { artifactType = "Template", title = "mdts", extension = "ts", blocks = [{ language = "markdown", code = "# hi" }] } }
+expect_error = "artifact.unrepresentable"
+expect_error_params = { field = "language", reason = "round_trip" }
+expect_files = { "Templates/mdts.md" = false }

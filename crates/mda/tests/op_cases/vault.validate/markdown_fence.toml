@@ -1,0 +1,15 @@
+# D-118: a Markdown payload fence is a validate error per file; a fence nested in flags is not.
+vault = "vault_mdfence"
+params = {}
+
+[expect]
+files = 5
+errors = 4
+warnings = 0
+truncated = false
+issues = [
+  { path = "Snippets/mdfence.md", code = "artifact.markdown_fence", severity = "error", params = {path = "Snippets/mdfence.md"} },
+  { path = "AIAgentsInstructions/agent.md", code = "artifact.markdown_fence", severity = "error", params = {path = "AIAgentsInstructions/agent.md"} },
+  { path = "Commands/cmd.md", code = "artifact.markdown_fence", severity = "error", params = {path = "Commands/cmd.md"} },
+  { path = "AIPrompts/prompt.md", code = "artifact.markdown_fence", severity = "error", params = {path = "AIPrompts/prompt.md"} },
+]

@@ -1,9 +1,8 @@
 ---
-title: Misordered
-artifactType: LeetCode
+MDArtifact_Type: LeetCode
 tags: [x]
-difficulty: medium
-leetcodeType: function
+LeetCode_Difficulty: medium
+LeetCode_Type: function
 ---
-
+# Misordered
 Prose.

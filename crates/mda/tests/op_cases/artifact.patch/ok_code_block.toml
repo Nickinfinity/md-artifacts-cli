@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "AIAgentsConf/multi.md", expectedHash = "ebf85b7d7b2e7aa0417e12a767265f1054e35616ce5f2fca3b941ec3d79d1a27", edit = { field = "code", block = 1, heading = "Two", code = "echo 2" } }
-expect = { path = "AIAgentsConf/multi.md", hash = "d8b4b8f2de4b05e593a749091553142c4a6dfd0ba5f087c9d94ba1881364cd1f" }
-expect_files = { "AIAgentsConf/multi.md" = "---\nartifactType: AIAgentsConfig\ntitle: Multi\n---\n\n## One\n\n```bash\necho one\n```\n\n## Two\n\n```bash\necho 2\n```\n" }
+params = { path = "AIAgentsInstructions/multi.md", expectedHash = "9e9dae3034921c1ae92b124395828aaa7b444a34e9dce15cfed2bf03dc5a728f", edit = { field = "code", block = 1, heading = "Two", code = "echo 2" } }
+expect = { path = "AIAgentsInstructions/multi.md", hash = "0c29762b12ac8c87e2dfddb6ba5d3b5a7154a51501c7c39bbff67f6e1d18751f" }
+expect_files = { "AIAgentsInstructions/multi.md" = "---\nMDArtifact_Type: AIAgentsInstructions\n---\n# multi\n\n## One\n\n```bash\necho one\n```\n\n## Two\n\n```bash\necho 2\n```\n" }

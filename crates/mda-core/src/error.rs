@@ -7,12 +7,14 @@ mod leetcode;
 mod naming;
 mod path;
 mod render;
+mod validate;
 mod vks;
 
 pub use leetcode::*;
 pub use naming::*;
 pub use path::*;
 pub use render::*;
+pub use validate::*;
 pub use vks::*;
 
 /// The `reason` vocabulary of `artifact.unrepresentable`.
@@ -45,14 +47,12 @@ impl FieldReason {
 ///
 /// ```
 /// use mda_core::error::Refusal;
-/// assert_eq!(Refusal::NoFrontmatter.as_str(), "no_frontmatter");
+/// assert_eq!(Refusal::NoFence.as_str(), "no_fence");
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
     Flagged,
-    Index,
     Variables,
-    NoFrontmatter,
     NoFence,
 }
 
@@ -61,15 +61,15 @@ impl Refusal {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Flagged => "flagged",
-            Self::Index => "index",
             Self::Variables => "variables",
-            Self::NoFrontmatter => "no_frontmatter",
             Self::NoFence => "no_fence",
         }
     }
 }
 
 /// A value the emitter refused: the top-level var it belongs to and why.
+///
+/// Pattern: Value Object (error).
 ///
 /// # Examples
 ///
@@ -85,9 +85,5 @@ pub struct Unrepresentable {
 }
 
 /// The model cannot be written in the file format. Params `field`, `reason` (`round_trip` |
-/// `multi_block`). Core-owned since W6 so a migration `Skip` names it (re-exported by `mda-ops`).
+/// `multi_block`). Core-owned (re-exported by `mda-ops`).
 pub const ARTIFACT_UNREPRESENTABLE: &str = "artifact.unrepresentable";
-/// Frontmatter migration: blank line(s) precede the frontmatter block (spec §11.1). No params.
-pub const MIGRATE_LEADING_BLANK: &str = "migrate.leading_blank";
-/// Frontmatter migration: the `type:` value is quoted (spec §11.1). Param `value` (raw, quotes kept).
-pub const MIGRATE_QUOTED_TYPE: &str = "migrate.quoted_type";

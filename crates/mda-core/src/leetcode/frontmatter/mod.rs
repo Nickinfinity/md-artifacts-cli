@@ -8,13 +8,14 @@ mod tests;
 
 pub(crate) use fm::parse_frontmatter;
 
-use super::config::{CANONICAL_ORDER, split_frontmatter, top_level_key};
+use super::config::{CANONICAL_ORDER, frontmatter_block, split_frontmatter, top_level_key};
 use super::{LeetCodeSummary, truncate_param};
-use crate::migrate::frontmatter::lines;
+use crate::names;
+use crate::parse::fm_lines::lines;
+use crate::parse::fm_lines::{body_range, key_of};
 use crate::parse::text::{js_lines, js_trim};
-use crate::parse::{body_range, key_of};
 
-/// The `artifactType` discriminator of a file (D-25, D-29, Q-21), classified on the decoded text.
+/// The `MDArtifact_Type` discriminator of a file (D-25, D-29, Q-21), classified on the decoded text.
 ///
 /// # Examples
 ///
@@ -24,20 +25,17 @@ use crate::parse::{body_range, key_of};
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Discriminator {
-    /// No `artifactType` key (a note, a README).
+    /// No `MDArtifact_Type` key (a note, a README).
     Absent,
-    /// The extension's lowercase `leetcode` (migration pending, D-37).
-    Lowercase,
     /// Any other value, quoted or commented ones included; `found` ≤ 200 chars.
     Other(String),
-    /// Exactly `artifactType: LeetCode`.
+    /// Exactly `MDArtifact_Type: LeetCode`.
     Exact,
 }
 
-/// Classify the discriminator on the decoded text, by the rule `migrate::frontmatter::rewrite`
-/// uses (the parser's `key_of` over the frontmatter lines, the value `js_trim`med, no unquoting):
-/// the last `artifactType` line decides, as in the parser. With two such lines `rewrite` leaves the
-/// file alone, so a last line of `leetcode` is [`Discriminator::Other`], not a pending migration.
+/// Classify the discriminator on the decoded text (the parser's `key_of` over the frontmatter
+/// lines, the value `js_trim`med, no unquoting): the last `MDArtifact_Type` line decides, as in the
+/// parser. Any value but `LeetCode` is [`Discriminator::Other`].
 ///
 /// # Examples
 ///
@@ -51,19 +49,11 @@ pub fn discriminator(src: &str) -> Discriminator {
     };
     let mut found = lines(src, block)
         .into_iter()
-        .filter(|(_, l)| key_of(l) == Some("artifactType"))
-        .map(|(_, l)| l.split_once(':').map_or("", |(_, v)| js_trim(v)))
-        .peekable();
-    let mut last = None;
-    let mut count = 0;
-    for raw in &mut found {
-        last = Some(raw);
-        count += 1;
-    }
-    match last {
+        .filter(|(_, l)| key_of(l) == Some(names::KEY_TYPE))
+        .map(|(_, l)| l.split_once(':').map_or("", |(_, v)| js_trim(v)));
+    match found.next_back() {
         None => Discriminator::Absent,
-        Some("LeetCode") => Discriminator::Exact,
-        Some("leetcode") if count == 1 => Discriminator::Lowercase,
+        Some(names::TYPE_LEETCODE) => Discriminator::Exact,
         Some(raw) => Discriminator::Other(truncate_param(raw)),
     }
 }
@@ -80,20 +70,22 @@ pub fn is_exercise(src: &str) -> bool {
 }
 
 /// The frontmatter-only summary (TS `parseFrontmatterOnly`; never reads the body). `leetcode_type`
-/// is `Some` only when the frontmatter declares `leetcodeType:` (an unknown value reports the
-/// parse's fallback), never derived from a `test:` block or defaulted (Q-15).
+/// is `Some` only when the frontmatter declares `LeetCode_Type:` (an unknown value reports the
+/// parse's fallback), never derived from a `test:` block or defaulted (Q-15). The title is the H1
+/// right after the frontmatter, the one body line read.
 ///
 /// # Examples
 ///
 /// ```
-/// let s = mda_core::leetcode::summary("---\ntitle: Two Sum\n---\n");
+/// let s = mda_core::leetcode::summary("---\nMDArtifact_Type: LeetCode\n---\n# Two Sum\n");
 /// assert_eq!(s.title, "Two Sum");
 /// assert!(s.tags.is_empty());
 /// ```
 pub fn summary(src: &str) -> LeetCodeSummary {
-    let fm = parse_frontmatter(split_frontmatter(src).0);
+    let (fm_raw, body) = split_frontmatter(src);
+    let fm = parse_frontmatter(fm_raw);
     LeetCodeSummary {
-        title: fm.title.unwrap_or_default(),
+        title: super::sections::split_title(body, frontmatter_block(src)).0,
         leetcode_type: fm.declared_type.is_some().then_some(fm.leetcode_type),
         difficulty: fm.difficulty,
         status: fm.status,
@@ -105,11 +97,13 @@ pub fn summary(src: &str) -> LeetCodeSummary {
 /// The first canonical-order violation: `key` must come before `before` (D-29 rule 2 params; TS
 /// `orderViolation` returns prose, the engine returns data).
 ///
+/// Pattern: Value Object (violation report).
+///
 /// # Examples
 ///
 /// ```
-/// let v = mda_core::leetcode::OrderViolation { key: "leetcodeType".into(), before: "title".into() };
-/// assert_eq!(v.key, "leetcodeType");
+/// let v = mda_core::leetcode::OrderViolation { key: "LeetCode_Type".into(), before: "tags".into() };
+/// assert_eq!(v.key, "LeetCode_Type");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderViolation {
@@ -124,7 +118,7 @@ pub struct OrderViolation {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(mda_core::leetcode::order_violation("artifactType: LeetCode\n"), None);
+/// assert_eq!(mda_core::leetcode::order_violation("MDArtifact_Type: LeetCode\n"), None);
 /// ```
 pub fn order_violation(fm_raw: &str) -> Option<OrderViolation> {
     let mut last: Option<(usize, &str)> = None;

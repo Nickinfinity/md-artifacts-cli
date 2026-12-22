@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: ts-render-no-tokens
+MDArtifact_Type: Snippet
 ---
+# ts-render-no-tokens
 
 ```text
 console.log("hello world");

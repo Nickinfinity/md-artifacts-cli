@@ -52,7 +52,7 @@ fn unlisted_file_named() {
     assert!(err_of(&d).contains("stray.md"));
 }
 
-const RMD: &[u8] = b"---\nartifactType: Snippet\n---\n\n```text\nHi <VK-a> <VK-b>\n```\n";
+const RMD: &[u8] = b"---\nMDArtifact_Type: Snippet\n---\n\n```text\nHi <VK-a> <VK-b>\n```\n";
 
 fn render_case(extra: &str) -> String {
     format!("{}{extra}", case("r1", "render", "render/a.md"))
@@ -60,7 +60,8 @@ fn render_case(extra: &str) -> String {
 
 /// Expected `Rendered` JSON for `RMD` with a=X, from the real engine so the test hand-writes no model.
 fn rendered_json(block: Option<usize>) -> String {
-    let p = mda_core::parse::parse_from_content(&mda_core::parse::decode(RMD), "Snippets/a.md");
+    let p = mda_core::document::DocumentParser::new()
+        .parse(&mda_core::parse::decode(RMD), "Snippets/a.md");
     let v = serde_json::from_str(r#"{"VK-a":"X"}"#).unwrap();
     let r = mda_core::render::render_artifact(&p, block, None, &v).unwrap();
     serde_json::to_string(&r).unwrap()
@@ -131,7 +132,7 @@ fn render_block_refusal_names_id() {
 }
 
 const MODEL: &str = r#"{"artifactType":"Snippet","title":"Hi","blocks":[{"code":"x"}]}"#;
-const MODEL_MD: &str = "---\nartifactType: Snippet\ntitle: Hi\n---\n\n```\nx\n```\n";
+const MODEL_MD: &str = "---\nMDArtifact_Type: Snippet\n---\n# Hi\n\n```\nx\n```\n";
 
 fn ser_case(model: &str, md: &str, name: &str) -> PathBuf {
     let m = format!(
@@ -159,11 +160,11 @@ fn serialize_case_matches() {
 fn serialize_diff_names_id_and_line() {
     let d = ser_case(
         MODEL,
-        "---\nartifactType: Snippet\ntitle: Wrong\n---\n\n```\nx\n```\n",
+        "---\nMDArtifact_Type: Snippet\n---\n# Wrong\n\n```\nx\n```\n",
         "sdiff",
     );
     let e = err_of(&d);
-    assert!(e.contains("s1: line 3: got") && e.contains("Wrong"), "{e}");
+    assert!(e.contains("s1: line 4: got") && e.contains("Wrong"), "{e}");
 }
 
 #[test]
@@ -194,7 +195,7 @@ fn serialize_case_without_expected_names_id() {
     assert!(err_of(&d).contains("s1: serialize needs expected"));
 }
 
-const MD: &[u8] = b"---\ntitle: Hi\n---\n";
+const MD: &[u8] = b"---\nMDArtifact_Type: Snippet\n---\n# Hi\n";
 
 fn parse_case(extra: &str) -> String {
     format!("{}{extra}", case("p1", "parse", "parse/a.md"))
@@ -202,7 +203,8 @@ fn parse_case(extra: &str) -> String {
 
 /// Expected JSON for `MD`, taken from the real parser so the test needs no hand-written model.
 fn expected_json(bytes: &[u8]) -> String {
-    let p = mda_core::parse::parse_from_content(&mda_core::parse::decode(bytes), "a.md");
+    let p =
+        mda_core::document::DocumentParser::new().parse(&mda_core::parse::decode(bytes), "a.md");
     serde_json::to_string(&p).unwrap()
 }
 
@@ -279,7 +281,7 @@ fn typo_field_is_rejected() {
     assert!(err_of(&d).contains("expectd"));
 }
 
-const FLAT_MD: &str = "---\nartifactType: Variables\ntitle: V\n---\n\n```yaml VKs\nVK-a: x\n```\n";
+const FLAT_MD: &str = "---\nMDArtifact_Type: Variables\n---\n# V\n\n```yaml VKs\nVK-a: x\n```\n";
 
 fn idem_case(md: &str, with_path: bool, name: &str) -> PathBuf {
     let path = if with_path {
@@ -309,21 +311,6 @@ fn idempotent_diff_names_id_and_line() {
 fn idempotent_without_path_names_id() {
     let d = idem_case(FLAT_MD, false, "idnopath");
     assert!(err_of(&d).contains("i1: idempotent needs path"));
-}
-
-#[test]
-fn migrate_wrong_expected_fails_by_id() {
-    let m = "[[cases]]\nid = \"mw\"\nkind = \"migrate\"\nmigration = \"frontmatter\"\ninput = \"migrate/a.md\"\nexpected = \"migrate/a.expected.md\"\n";
-    let d = tmp_with(
-        "mwrong",
-        m,
-        &[
-            ("migrate/a.md", b"---\ntype: snippet\n---\nbody"),
-            ("migrate/a.expected.md", b"wrong"),
-        ],
-    );
-    let e = err_of(&d);
-    assert!(e.contains("mw:"), "{e}");
 }
 
 /// Whatever `leetcode::parse` gives `MD`, so these tests hold for the stub and the real parser (W4 Q-41).

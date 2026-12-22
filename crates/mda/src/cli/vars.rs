@@ -30,6 +30,8 @@ pub enum VarsCmd {
 }
 
 /// Optional sub-set reference (absent = the untitled block).
+///
+/// Pattern: DTO (CLI arguments).
 #[derive(clap::Args)]
 pub struct At {
     /// Sub-set index (as `artifact show` lists blocks); needs `--heading`.
@@ -41,6 +43,8 @@ pub struct At {
 }
 
 /// Required sub-set reference.
+///
+/// Pattern: DTO (CLI arguments).
 #[derive(clap::Args)]
 pub struct AtReq {
     /// Sub-set index (as `artifact show` lists blocks).
@@ -54,9 +58,9 @@ pub struct AtReq {
 /// `mda vars file …`
 #[derive(clap::Subcommand)]
 pub enum FileCmd {
-    /// New blank Variables file `<dir>/<slug(title)>.md`; never overwrites.
+    /// New blank Variables file `<dir>/<stem(title)>.md`; never overwrites.
     New {
-        /// The file's title (also its slugged name).
+        /// The file's title (also its stem: white space runs → `_`, case kept).
         title: String,
         /// The folder, `Variables` or under it (default `Variables`).
         #[arg(long)]

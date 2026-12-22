@@ -1,0 +1,3 @@
+vault = "vault_delivery"
+params = { path = "Templates/plain.md" }
+expect = { fileName = "plain.txt", candidates = [""] }

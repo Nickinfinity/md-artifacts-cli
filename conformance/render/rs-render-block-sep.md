@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-block-sep
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-block-sep
 
 ```js
 items:

@@ -28,9 +28,9 @@ pub enum VarsetsCmd {
         #[arg(long)]
         values: Option<String>,
     },
-    /// Save values as a new Variables file `<dir>/<slug(title)>.md`; never overwrites.
+    /// Save values as a new Variables file `<dir>/<stem(title)>.md`; never overwrites.
     Save {
-        /// The file's title (also its slugged name).
+        /// The file's title (also its stem: white space runs → `_`, case kept).
         title: String,
         /// The folder, `Variables` or under it (default `Variables`).
         #[arg(long)]

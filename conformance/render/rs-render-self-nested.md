@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-self-nested
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-self-nested
 
 ```js
 <VK-each:env>(<VK-each:env>x<VK-end:env>)<VK-end:env>

@@ -3,10 +3,11 @@
 //! [`crate::parse::tokens::TOKEN_PATTERN`].
 
 mod budget;
-mod eval;
+mod interp;
 mod join;
 mod loops;
 mod resolve;
+mod safety;
 mod scan;
 
 use std::collections::BTreeMap;
@@ -14,7 +15,11 @@ use std::collections::BTreeMap;
 use crate::error::{LimitExceeded, VarsError};
 use crate::model::{ParsedArtifact, ParsedVar};
 
-pub use join::{JoinError, JoinTechnique, UnjoinReason, Unjoinable, check_join_values, join_lines};
+pub use join::{
+    AndJoin, CmdJoin, ContinuationJoin, JoinError, JoinRefusalScanner, JoinStrategy, JoinTechnique,
+    PwshJoin, SeqJoin, UnjoinReason, Unjoinable, check_join_values, join_lines,
+};
+pub use safety::TerminalSafety;
 
 /// Largest rendered output, checked before every append.
 pub const MAX_OUTPUT_BYTES: usize = 1 << 20;
@@ -32,6 +37,8 @@ pub type Values = BTreeMap<String, crate::vks::VksValue>;
 /// One warning: a code from [`crate::error::RENDER_WARNING_CODES`] (params `line`, and `name` or
 /// `path`) or from [`crate::error::LEETCODE_WARNING_CODES`] (built as a `Warning { code, params }`
 /// literal: no `line`). String params; same JSON shape as an error.
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///
@@ -63,8 +70,10 @@ impl Warning {
 }
 
 /// A successful render: the text, its warnings, whether the text holds a terminal control
-/// (see [`has_terminal_control`]; terminal clients refuse it), and whether it was joined into one
+/// (see [`TerminalSafety::contains_control`]; terminal clients refuse it), and whether it was joined into one
 /// line ([`join_lines`]; `joined` is absent from the JSON unless true).
+///
+/// Pattern: DTO (wire shape).
 ///
 /// # Examples
 ///
@@ -98,26 +107,6 @@ pub enum RenderError {
     Limit(LimitExceeded),
 }
 
-/// True when `s` holds a terminal control: any `char::is_control` (C0, DEL, C1) except TAB, LF and
-/// a CR directly followed by LF (CRLF vault files keep their `\r`; a bare CR rewrites the line).
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::render::has_terminal_control;
-/// assert!(has_terminal_control("a\u{9b}31m") && has_terminal_control("a\rb"));
-/// assert!(!has_terminal_control("a\r\nb\t"));
-/// ```
-pub fn has_terminal_control(s: &str) -> bool {
-    let mut it = s.chars().peekable();
-    while let Some(c) = it.next() {
-        if c.is_control() && c != '\t' && c != '\n' && !(c == '\r' && it.peek() == Some(&'\n')) {
-            return true;
-        }
-    }
-    false
-}
-
 /// Render `code` with the defaults in `vars` and the client's `values` (spec §4.1, §10).
 ///
 /// # Examples
@@ -130,18 +119,10 @@ pub fn has_terminal_control(s: &str) -> bool {
 /// assert!(render("echo <VK-a>", &[], &c1).unwrap().contains_escape); // C1 counts, not only ESC
 /// ```
 pub fn render(code: &str, vars: &[ParsedVar], values: &Values) -> Result<Rendered, LimitExceeded> {
-    let table = resolve::Table::new(vars, code, values);
+    let mut cx = interp::RenderContext::new(code, vars, values);
     let toks = scan::scan(code);
-    let mut budget = budget::Budget::default();
-    let mut warnings = budget::Warnings::default();
-    eval::eval(code, &toks, &table, &mut budget, &mut warnings)?;
-    let output = budget.out;
-    Ok(Rendered {
-        contains_escape: has_terminal_control(&output),
-        output,
-        warnings: warnings.into_sorted(),
-        joined: false,
-    })
+    interp::run(&toks, &mut cx)?;
+    Ok(cx.finish())
 }
 
 /// Select the block to render (`block`, spec block-selection rules), optionally replace its code
@@ -150,8 +131,8 @@ pub fn render(code: &str, vars: &[ParsedVar], values: &Values) -> Result<Rendere
 /// # Examples
 ///
 /// ```
-/// use mda_core::{parse::parse_from_content, render::{Values, render_artifact}};
-/// let p = parse_from_content("---\nartifactType: Snippet\n---\n```sh\nx\n```\n", "Snippets/a.md");
+/// use mda_core::{document::DocumentParser, render::{Values, render_artifact}};
+/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Snippet\n---\n```sh\nx\n```\n", "Snippets/a.md");
 /// assert!(render_artifact(&p, None, None, &Values::new()).is_ok());
 /// ```
 pub fn render_artifact(
@@ -191,8 +172,8 @@ pub fn check_values(values: &Values) -> Result<(), VarsError> {
 /// # Examples
 ///
 /// ```
-/// use mda_core::{parse::parse_from_content, render::select_block};
-/// let p = parse_from_content("---\nartifactType: Snippet\n---\n```sh\nx\n```\n", "Snippets/a.md");
+/// use mda_core::{document::DocumentParser, render::select_block};
+/// let p = DocumentParser::new().parse("---\nMDArtifact_Type: Snippet\n---\n```sh\nx\n```\n", "Snippets/a.md");
 /// assert!(select_block(&p, Some(5)).is_err());
 /// ```
 pub fn select_block(

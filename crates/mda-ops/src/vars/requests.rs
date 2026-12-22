@@ -7,8 +7,10 @@ fn empty_value() -> VksValue {
     VksValue::Str(String::new())
 }
 
-/// `vars.file.new` params: a blank Variables file `<dir>/<slug(title)>.md` (`dir` defaults to
+/// `vars.file.new` params: a blank Variables file `<dir>/<stem(title)>.md` (`dir` defaults to
 /// `Variables`, must be it or under it).
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -30,6 +32,8 @@ pub struct NewFileRequest {
 
 /// `vars.meta.tags` params: replace the file's tags (`[]` clears them).
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -47,6 +51,8 @@ pub struct TagsRequest {
 
 /// `vars.subset.add` params: append an empty sub-set `heading`.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -63,6 +69,8 @@ pub struct SubsetAddRequest {
 }
 
 /// `vars.subset.rename` params: give `subset` the new `heading`.
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -82,6 +90,8 @@ pub struct SubsetRenameRequest {
 
 /// `vars.subset.describe` params: set (`""` removes) the description of `subset`.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -100,6 +110,8 @@ pub struct SubsetDescribeRequest {
 
 /// `vars.subset.delete` params: delete `subset`.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -116,6 +128,8 @@ pub struct SubsetDeleteRequest {
 }
 
 /// `vars.var.add` params: add `name` (value defaults to `""`) to `subset` (absent = untitled block).
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -138,6 +152,8 @@ pub struct VarAddRequest {
 
 /// `vars.var.rename` params: rename `name` to `newName`, keeping its value.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -157,6 +173,8 @@ pub struct VarRenameRequest {
 }
 
 /// `vars.var.set` params: set `name` to `value` (a string, list or record).
+///
+/// Pattern: DTO (request).
 ///
 /// # Examples
 ///
@@ -178,6 +196,8 @@ pub struct VarSetRequest {
 
 /// `vars.var.delete` params: delete every var named `name`.
 ///
+/// Pattern: DTO (request).
+///
 /// # Examples
 ///
 /// ```
@@ -193,6 +213,139 @@ pub struct VarDeleteRequest {
     #[serde(default)]
     pub subset: Option<SubsetRef>,
     pub name: String,
+}
+
+use crate::command::{ExecutionContext, OpClass, OpMeta, OpRun, respond};
+use serde_json::Value;
+
+/// Pattern: Command (metadata): `vars.file.new`.
+impl OpMeta for NewFileRequest {
+    const NAME: &'static str = "vars.file.new";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `vars.file.new` runs its handler unchanged.
+impl OpRun for NewFileRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(super::file_new(cx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.meta.tags`.
+impl OpMeta for TagsRequest {
+    const NAME: &'static str = "vars.meta.tags";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `vars.meta.tags` runs its handler unchanged.
+impl OpRun for TagsRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(super::meta_tags(cx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.subset.add`.
+impl OpMeta for SubsetAddRequest {
+    const NAME: &'static str = "vars.subset.add";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `vars.subset.add` runs its handler unchanged.
+impl OpRun for SubsetAddRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(super::subset_add(cx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.subset.rename`.
+impl OpMeta for SubsetRenameRequest {
+    const NAME: &'static str = "vars.subset.rename";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `vars.subset.rename` runs its handler unchanged.
+impl OpRun for SubsetRenameRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(super::subset_rename(cx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.subset.describe`.
+impl OpMeta for SubsetDescribeRequest {
+    const NAME: &'static str = "vars.subset.describe";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `vars.subset.describe` runs its handler unchanged.
+impl OpRun for SubsetDescribeRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(super::subset_describe(cx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.subset.delete`.
+impl OpMeta for SubsetDeleteRequest {
+    const NAME: &'static str = "vars.subset.delete";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `vars.subset.delete` runs its handler unchanged.
+impl OpRun for SubsetDeleteRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(super::subset_delete(cx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.var.add`.
+impl OpMeta for VarAddRequest {
+    const NAME: &'static str = "vars.var.add";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `vars.var.add` runs its handler unchanged.
+impl OpRun for VarAddRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(super::var_add(cx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.var.rename`.
+impl OpMeta for VarRenameRequest {
+    const NAME: &'static str = "vars.var.rename";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `vars.var.rename` runs its handler unchanged.
+impl OpRun for VarRenameRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(super::var_rename(cx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.var.set`.
+impl OpMeta for VarSetRequest {
+    const NAME: &'static str = "vars.var.set";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `vars.var.set` runs its handler unchanged.
+impl OpRun for VarSetRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(super::var_set(cx, *self))
+    }
+}
+
+/// Pattern: Command (metadata): `vars.var.delete`.
+impl OpMeta for VarDeleteRequest {
+    const NAME: &'static str = "vars.var.delete";
+    const CLASS: OpClass = OpClass::VaultWrite;
+}
+
+/// Pattern: Command (execution): `vars.var.delete` runs its handler unchanged.
+impl OpRun for VarDeleteRequest {
+    fn execute(self: Box<Self>, cx: &ExecutionContext<'_>) -> Result<Value, crate::OpError> {
+        respond(super::var_delete(cx, *self))
+    }
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@ use crate::leetcode::LayoutField;
 use crate::leetcode::LayoutField as F;
 use crate::leetcode::config::{BODY_SET_KEYS, top_level_key};
 use crate::leetcode::project::attr;
+use crate::names;
 
 /// The §10.1 fields a top-level `key:` feeds, in frontmatter or in a config fence. `test:` also
 /// feeds `checks` (spec §10.5).
@@ -17,12 +18,11 @@ pub(super) fn key_fields(line: &str, in_config: bool) -> Vec<LayoutField> {
         return vec![];
     }
     match key {
-        "title" => vec![F::Title],
-        "leetcodeType" => vec![F::LeetcodeType],
-        "difficulty" => vec![F::Difficulty],
-        "status" => vec![F::Status],
-        "algorithm" => vec![F::Algorithm],
-        "tags" => vec![F::Tags],
+        names::KEY_LEETCODE_TYPE => vec![F::LeetcodeType],
+        names::KEY_DIFFICULTY => vec![F::Difficulty],
+        names::KEY_STATUS => vec![F::Status],
+        names::KEY_ALGORITHM => vec![F::Algorithm],
+        names::KEY_TAGS => vec![F::Tags],
         "function" => vec![F::FunctionName],
         "functions" => vec![F::Functions],
         "params" => vec![F::Params],

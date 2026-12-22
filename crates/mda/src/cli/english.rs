@@ -43,14 +43,6 @@ pub fn english(code: &str) -> Option<&'static str> {
         }
         VARS_BAD_TITLE => "the title is empty",
         WALK_LIMIT => "a folder walk exceeds a limit (depth, entries or bytes)",
-        MIGRATE_UP_TO_DATE => "nothing left to migrate in this file",
-        MIGRATE_LEADING_BLANK => "blank line(s) precede the frontmatter; remove them to migrate",
-        MIGRATE_QUOTED_TYPE => "the type: value is quoted; expected a bare legacy value",
-        MIGRATE_PENDING => "a migration is pending for this file",
-        VARS_FENCELESS_SECTION => "a ## section with no defaults fence is dropped by every rewrite",
-        VARS_UNTAGGED_DEFAULTS => {
-            "a fence holds VK- keys but is not tagged ```yaml VKs, so its values are not read"
-        }
         RENAME_INDEX_LINK => "an index links the old name",
         RENAME_LINKS_UNCHECKED => "index links not checked",
         RENAME_LINK_UPDATE_FAILED => "an index link could not be updated",
@@ -59,9 +51,6 @@ pub fn english(code: &str) -> Option<&'static str> {
         MOVE_BAD_PATH => "a file cannot be moved to a dot path at a root location",
         MOVE_OVERLAP => "the move target lies inside the type's current root location",
         MOVE_LEFT_BEHIND => "entries that are not .md files (or are symlinks) stay where they are",
-        LEETCODE_FRONTMATTER_IGNORED_KEY => {
-            "a frontmatter key is ignored; move it into a yaml leetcode body fence"
-        }
         LEETCODE_TYPE_UNKNOWN => "unknown leetcodeType; derived from test.type instead",
         LEETCODE_CONFIG_INDENTED => "config fence line not at column 0 (kept verbatim)",
         LEETCODE_CONFIG_KEY_IN_FRONTMATTER => {
@@ -130,13 +119,27 @@ pub fn english(code: &str) -> Option<&'static str> {
         ARTIFACT_UNSUPPORTED_TYPE => {
             "this artifact type has its own format; this operation does not handle it"
         }
-        LEETCODE_NOT_EXERCISE => "not a LeetCode exercise (no artifactType: LeetCode)",
-        LEETCODE_RULE_BODY_KEY => {
-            "execution keys in the frontmatter; move them into a yaml leetcode fence"
+        TEMPLATE_EXTENSION_MISMATCH => {
+            "extension mismatch: Template_Extension differs from the fence language"
         }
-        LEETCODE_RULE_LEGACY_TYPE => "legacy type: leetcode without artifactType: LeetCode",
+        SUGDIR_DUPLICATE => "duplicate SugDir entry: the same folder is listed twice",
+        ARTIFACT_TITLE_MISMATCH => "title mismatch: the H1 is not the file name",
+        ARTIFACT_MARKDOWN_FENCE => {
+            "markdown fence: a Markdown payload is %% flags, never a code fence"
+        }
+        ARTIFACT_DEFAULTS_UNBOUND => {
+            "defaults fence binds to no block: put it after the block's code fence"
+        }
+        ARTIFACT_DEFAULTS_DUPLICATE => "a second defaults fence where one is allowed",
+        ARTIFACT_PAYLOAD_SHAPE => {
+            "payload shape: the writer would emit this payload in another form"
+        }
+        ARTIFACT_TYPE_MISMATCH => "type mismatch: MDArtifact_Type differs from the folder's type",
+        ARTIFACT_UNKNOWN_TYPE => "unknown type: MDArtifact_Type names no known artifact type",
+        ARTIFACT_NO_PAYLOAD => "no payload: the note has neither a code fence nor %% flags",
+        LEETCODE_NOT_EXERCISE => "not a LeetCode exercise (no MDArtifact_Type: LeetCode)",
         LEETCODE_RULE_KEY_ORDER => "frontmatter key out of canonical order",
-        LEETCODE_RULE_DISCRIMINATOR => "artifactType is not exactly LeetCode",
+        LEETCODE_RULE_DISCRIMINATOR => "MDArtifact_Type is not exactly LeetCode",
         LEETCODE_NOT_SERIALIZABLE => {
             "the LeetCode write would not re-parse as asked; nothing was written"
         }
@@ -154,7 +157,6 @@ pub fn english(code: &str) -> Option<&'static str> {
         VKS_INLINE_COMMENT => "variables block: comment after a value",
         VKS_CONTROL_CHAR => "variables block: control character",
         VKS_LIMIT => "variables block: size limit exceeded",
-        VKS_MIXED_DIALECT => "variables block: KEY=value line in a YAML block",
         VKS_UNREPRESENTABLE => "variables block: value cannot be written",
         FILE_CONFLICT => "the file changed since it was read (hash mismatch)",
         FILE_EXISTS => "a file already exists at that path",
@@ -171,6 +173,7 @@ pub fn english(code: &str) -> Option<&'static str> {
         NAMING_EMPTY => "the file name is empty",
         NAMING_EDGE_SPACE => "the file name starts or ends with a space",
         NAMING_EDGE_DOT => "the file name starts or ends with a dot",
+        NAMING_EDGE_UNDERSCORE => "the file name starts or ends with an underscore",
         NAMING_ILLEGAL_CHAR => "the file name contains an illegal character (\\ / : * ? \" < > |)",
         NAMING_CONTROL_CHAR => "the file name contains a control character",
         NAMING_RESERVED => "the file name is a reserved system name",
@@ -194,9 +197,13 @@ pub fn english(code: &str) -> Option<&'static str> {
         PATH_BACKSLASH => "the path contains a backslash",
         PATH_ABSOLUTE => "the path is absolute",
         PATH_PARENT_SEGMENT => "the path contains a \"..\" segment",
-        INDEX_NOT_INDEX => "not a template index (index: true on a Template or AIAgentsConfig)",
-        INDEX_UNSLUGGABLE => "a path segment has no letters or digits to name a file",
+        INDEX_NOT_INDEX => {
+            "not a template index (index: true on a Template or AIAgentsInstructions)"
+        }
         INDEX_LIMIT => "the index exceeds a size limit",
+        INDEX_LINK_FORM => "only [[path]] and [[path|text]] links in the Index callout are members",
+        INDEX_OUTPUT_CONFLICT => "two steps would write the same file",
+        INDEX_SECOND_CALLOUT => "a second Index callout: only the first lists members",
         _ => return None,
     })
 }

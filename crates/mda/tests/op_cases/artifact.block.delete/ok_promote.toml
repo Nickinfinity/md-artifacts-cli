@@ -1,0 +1,5 @@
+# F8.7 (D-92): two blocks, delete the second: the first is promoted. The note is renamed after its heading (First), its description becomes the note description, the block has no title.
+vault = "vault_blocks"
+params = { path = "Snippets/duo.md", expectedHash = "4c7cd25bab39058d8aedca1adc9581efea61a3e9156954311c9567f53a030a2d", index = 1 }
+expect = { path = "Snippets/First.md", hash = "30e6e4c84257fc77e3af606e6474c38068c19802a2e85e324008debded969541" }
+expect_files = { "Snippets/duo.md" = false, "Snippets/First.md" = "---\nMDArtifact_Type: Snippet\n---\n# First\nfirst desc\n\n```sh\necho 1\n```\n" }

@@ -1,2 +1,2 @@
 params = { type = "Snippet", title = "Café Notes" }
-expect = { fileName = "café-notes", ok = true }
+expect = { fileName = "Café_Notes", ok = true }

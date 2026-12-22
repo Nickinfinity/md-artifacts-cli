@@ -6,7 +6,7 @@
 use super::config::{kv_line, starts_with_ws};
 use super::kind::parse_test_type;
 use super::{OrderedMap, ParamDef, PracticeConfig, PracticeOptionId, TestConfig, resolve_lang_id};
-use crate::migrate::frontmatter::unquote;
+use crate::parse::fm_lines::unquote;
 use crate::parse::text::js_trim;
 
 const MIN_TEST_TIMEOUT_MS: i64 = 100;

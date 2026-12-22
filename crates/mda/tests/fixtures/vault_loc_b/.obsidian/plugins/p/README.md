@@ -1,7 +1,7 @@
 ---
-artifactType: Snippet
-title: R
+MDArtifact_Type: Snippet
 ---
+# R
 
 ```bash
 echo readme

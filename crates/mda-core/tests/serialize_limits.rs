@@ -2,8 +2,8 @@
 //! fence, exactly where the reader applies it.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // test file
 
+use mda_core::document::{DocumentWriter, SerializeError};
 use mda_core::model::ArtifactModel;
-use mda_core::serialize::{SerializeError, serialize};
 
 const MAX: usize = 1 << 20;
 
@@ -12,8 +12,11 @@ fn model(json: serde_json::Value) -> ArtifactModel {
 }
 
 fn assert_body_limit(m: &ArtifactModel) {
-    let Err(SerializeError::Vars(e)) = serialize(m, MAX) else {
-        panic!("expected Vars(vks.limit), got {:?}", serialize(m, MAX));
+    let Err(SerializeError::Vars(e)) = DocumentWriter::new().write(m, MAX) else {
+        panic!(
+            "expected Vars(vks.limit), got {:?}",
+            DocumentWriter::new().write(m, MAX)
+        );
     };
     assert_eq!(e.code, "vks.limit");
     let p = |k: &str| e.params.get(k).map(String::as_str);
@@ -44,6 +47,6 @@ fn code_block_vars_body_over_64k_is_vks_limit() {
 #[test]
 fn body_at_limit_is_ok() {
     // `VK-a: ` is 6 bytes + value + `\n`: 65_529 + 7 = 65_536 exactly.
-    assert!(serialize(&flat(65_529), MAX).is_ok());
+    assert!(DocumentWriter::new().write(&flat(65_529), MAX).is_ok());
     assert_body_limit(&flat(65_530));
 }

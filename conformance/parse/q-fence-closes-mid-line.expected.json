@@ -1,6 +1,6 @@
 {
   "blocks": [],
-  "code": "echo",
+  "code": "echo ```x\nmore",
   "fileName": "q-fence-mid-line",
   "filePath": "Snippets/q-fence-mid-line.md",
   "frontmatter": {

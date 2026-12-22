@@ -1,0 +1,6 @@
+# 🔒 a stale hash is file.conflict; the index is untouched.
+vault = "vault_delivery"
+params = { path = "Templates/heal/idx_heal.md", expectedHash = "0000000000000000000000000000000000000000000000000000000000000000" }
+expect_error = "file.conflict"
+expect_error_params = { actual = "e391f07df64388269c958f3e313a10bc393629c88826c0113e88f60c0147ad90", expected = "0000000000000000000000000000000000000000000000000000000000000000", path = "Templates/heal/idx_heal.md" }
+expect_files = { "Templates/heal/idx_heal.md" = "---\nMDArtifact_Type: Template\nMDArtifact_Index: true\n---\n# idx_heal\n\n> [!example] Index:\n> - [[moved|Moved one]]\n> - [[gone]]\n> - [[twin]]\n> - [[kept]]\n" }

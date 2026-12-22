@@ -1,0 +1,5 @@
+# F8.5: a case-only rename of the SAME file is allowed (it is not a collision with itself).
+vault = "vault"
+params = { path = "Snippets/hello.md", expectedHash = "1c53d97d3cc4414fa544b128426d13a97ff73b768ff49093815f3b84a2d1a9d3", newPath = "Snippets/Hello.md" }
+expect = { path = "Snippets/Hello.md", hash = "1c53d97d3cc4414fa544b128426d13a97ff73b768ff49093815f3b84a2d1a9d3", warnings = [] }
+expect_files = { "Snippets/Hello.md" = "---\nMDArtifact_Type: Snippet\ntags: [fixture]\n---\n# hello\nFixture snippet\n\n```bash\necho <VK-greeting> <VK-name>\n```\n\nvars:\n```yaml VKs\nVK-greeting: marker-7f3a\n```\n" }

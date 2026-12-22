@@ -2,10 +2,9 @@
 //! and an empty whole-file body written as frontmatter only. Split from `serialize.rs` (size).
 #![allow(clippy::unwrap_used, clippy::panic)] // reason: assertion helpers outside #[test] fns; a panic is the failure signal
 
-use mda_core::error::FieldReason;
+use mda_core::document::DocumentParser;
+use mda_core::document::{DocumentMapper, DocumentWriter};
 use mda_core::model::ArtifactModel;
-use mda_core::parse::parse_from_content;
-use mda_core::serialize::{SerializeError, from_parsed, serialize};
 use serde_json::{Value, json};
 
 const MAX: usize = 1 << 20;
@@ -15,21 +14,14 @@ fn model(v: Value) -> ArtifactModel {
 }
 
 fn ser(v: Value) -> String {
-    serialize(&model(v), MAX).unwrap()
+    DocumentWriter::new().write(&model(v), MAX).unwrap()
 }
 
-fn refused(v: Value) -> (String, FieldReason) {
-    match serialize(&model(v), MAX) {
-        Err(SerializeError::Field { field, reason }) => (field, reason),
-        other => panic!("expected Field, got {other:?}"),
-    }
-}
-
-// W7c: `index` (then `paths`) just before `tags`, which is last; tags as a block list.
-const INDEX_BYTES: &str = "---\nartifactType: AIAgentsConfig\ntitle: Index\ntarget: CLAUDE.md\nindex: true\ntags:\n  - a\n---\n\n```\n1. [[a]]\n```\n";
+// W7c: `index` just before `tags`, which is last; tags as a block list.
+const INDEX_BYTES: &str = "---\nMDArtifact_Type: AIAgentsInstructions\nAIAgentsIns_Target: CLAUDE.md\nMDArtifact_Index: true\ntags:\n  - a\n---\n# Index\n\n```\n1. [[a]]\n```\n";
 
 fn index_model(index: bool) -> Value {
-    json!({"artifactType":"AIAgentsConfig","title":"Index","tags":["a"],"target":"CLAUDE.md",
+    json!({"artifactType":"AIAgentsInstructions","title":"Index","tags":["a"],"target":"CLAUDE.md",
            "index":index,"blocks":[{"code":"1. [[a]]"}]})
 }
 
@@ -41,7 +33,7 @@ fn index_true_is_emitted_before_tags() {
 #[test]
 fn index_false_is_not_emitted_nor_serialized() {
     let out = ser(index_model(false));
-    assert!(!out.contains("index:"), "{out}");
+    assert!(!out.contains("MDArtifact_Index:"), "{out}");
     assert!(
         serde_json::to_value(model(index_model(false)))
             .unwrap()
@@ -52,33 +44,38 @@ fn index_false_is_not_emitted_nor_serialized() {
 
 #[test]
 fn index_survives_from_parsed_round_trip() {
-    let p = parse_from_content(INDEX_BYTES, "AIAgentsConf/i.md");
-    let m = from_parsed(&p);
+    let p = DocumentParser::new().parse(INDEX_BYTES, "AIAgentsInstructions/i.md");
+    let m = DocumentMapper.model_of(&p);
     assert!(m.index);
-    assert_eq!(serialize(&m, MAX).unwrap(), INDEX_BYTES);
+    assert_eq!(DocumentWriter::new().write(&m, MAX).unwrap(), INDEX_BYTES);
 }
 
 #[test]
-fn empty_whole_file_body_is_frontmatter_only() {
-    let want = "---\nartifactType: Template\ntitle: a\nextension: ts\n---\n";
+fn empty_whole_file_body_is_an_empty_fence() {
+    let want = "---\nMDArtifact_Type: Template\nTemplate_Extension: ts\n---\n# a\n\n```\n```\n";
     for blocks in [json!([{"code":""}]), json!([]), json!([{"code":"  \n"}])] {
         let got =
             ser(json!({"artifactType":"Template","title":"a","extension":"ts","blocks":blocks}));
         assert_eq!(got, want);
     }
-    let got =
-        ser(json!({"artifactType":"AIAgentsConfig","target":"CLAUDE.md","blocks":[{"code":""}]}));
+    let got = ser(
+        json!({"artifactType":"AIAgentsInstructions","target":"CLAUDE.md","blocks":[{"code":""}]}),
+    );
     assert_eq!(
         got,
-        "---\nartifactType: AIAgentsConfig\ntarget: CLAUDE.md\n---\n"
+        "---\nMDArtifact_Type: AIAgentsInstructions\nAIAgentsIns_Target: CLAUDE.md\n---\n\n```\n```\n"
     );
 }
 
+// Decision row: an empty fence beside a defaults fence now round-trips (the reader sees one empty
+// block with those defaults), so it is accepted instead of refused.
 #[test]
-fn empty_whole_file_with_vars_stays_refused() {
-    let r = refused(json!({"artifactType":"Template","title":"a","blocks":[
+fn empty_whole_file_with_vars_round_trips() {
+    let out = ser(json!({"artifactType":"Template","title":"a","blocks":[
         {"code":"","vars":[{"name":"VK-a","value":"x"}]}]}));
-    assert_eq!(r, ("blocks/0/language".to_owned(), FieldReason::RoundTrip));
+    assert!(out.contains("```yaml VKs\nVK-a: x\n```"), "{out}");
+    let m = DocumentMapper.model_of(&DocumentParser::new().parse(&out, "Templates/a.md"));
+    assert_eq!(DocumentWriter::new().write(&m, MAX).unwrap(), out);
 }
 
 #[test]

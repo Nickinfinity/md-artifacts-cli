@@ -1,4 +1,4 @@
 vault = "vault"
-params = { path = "Snippets/café/日本.md", model = { artifactType = "Snippet", title = "x", blocks = [{ code = "y" }] } }
-expect = { path = "Snippets/café/日本.md", hash = "b3a5548add9ebcfe78f71e709bbead861714da9d1a132ea6398f8f5f9d1d0439" }
-expect_files = { "Snippets/café/日本.md" = "---\nartifactType: Snippet\ntitle: x\n---\n\n```\ny\n```\n" }
+params = { path = "Snippets/café/日本.md", model = { artifactType = "Snippet", title = "日本", blocks = [{ code = "y" }] } }
+expect = { path = "Snippets/café/日本.md", hash = "fc261de4d230e35fc60574bbf6c38aca5ee619c3cf04842643ca34f52e665e0a" }
+expect_files = { "Snippets/café/日本.md" = "---\nMDArtifact_Type: Snippet\n---\n# 日本\n\n```\ny\n```\n" }

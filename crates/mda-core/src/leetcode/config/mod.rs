@@ -6,8 +6,9 @@ mod extract;
 #[cfg(test)]
 mod tests;
 
-use crate::parse::text::{js_lines, js_trim};
-use crate::parse::{body_range, frontmatter_end};
+use crate::parse::fm_lines::{body_range, frontmatter_end};
+use crate::parse::text::js_trim;
+use crate::properties::{LeetCodeProperties, PropertyKey};
 
 #[cfg(test)]
 pub(crate) use extract::ConfigBlocksResult;
@@ -30,16 +31,15 @@ pub(crate) const BODY_SET_KEYS: &[&str] = &[
     "program",
 ];
 
-/// The keys that stay in frontmatter, in the canonical order a clean artifact writes them.
-pub(crate) const CANONICAL_ORDER: &[&str] = &[
-    "artifactType",
-    "leetcodeType",
-    "title",
-    "difficulty",
-    "status",
-    "algorithm",
-    "tags",
-];
+/// The keys that stay in frontmatter, in the canonical order a clean artifact writes them
+/// (the disk names of [`LeetCodeProperties::KEYS`]).
+pub(crate) const CANONICAL_ORDER: &[&str] = &disks(LeetCodeProperties::KEYS);
+
+/// The disk names of the seven schema keys; destructured, because indexing is denied.
+const fn disks(keys: [&'static PropertyKey; 7]) -> [&'static str; 7] {
+    let [a, b, c, d, e, f, g] = keys;
+    [a.disk, b.disk, c.disk, d.disk, e.disk, f.disk, g.disk]
+}
 
 /// [`CANONICAL_ORDER`] as the membership set most callers need (order is the authority).
 pub(crate) const RETAINED_FM_KEYS: &[&str] = CANONICAL_ORDER;
@@ -69,34 +69,46 @@ pub(crate) fn kv_line(line: &str) -> Option<(&str, &str)> {
     (!value.contains(['\n', '\r', '\u{2028}', '\u{2029}'])).then_some((key, value))
 }
 
-/// Body-set keys found at column 0 in raw frontmatter text, first-seen order, each once (TS
-/// `legacyFrontmatterKeys`).
-///
-/// # Examples
-///
-/// ```
-/// use mda_core::leetcode::legacy_frontmatter_keys;
-/// assert_eq!(legacy_frontmatter_keys("title: X\nfunction: twoSum\n"), ["function"]);
-/// ```
-pub fn legacy_frontmatter_keys(fm_raw: &str) -> Vec<String> {
-    let mut found: Vec<String> = vec![];
-    for key in js_lines(fm_raw).filter_map(top_level_key) {
-        if BODY_SET_KEYS.contains(&key) && !found.iter().any(|f| f == key) {
-            found.push(key.to_owned());
-        }
-    }
-    found
-}
-
 /// Raw frontmatter with every body-set key's line and indented continuation lines removed (TS
 /// `withoutBodySetKeys`). Splits on a bare `\n` so CRLF survives; a blank line ends a block.
 pub(crate) fn without_body_set_keys(fm_raw: &str) -> String {
+    without_keys(fm_raw, |k| BODY_SET_KEYS.contains(&k))
+}
+
+/// Config-fence text without the frontmatter keys (`LeetCode_*`, `tags`, ...): those are read from
+/// the frontmatter only.
+pub(crate) fn without_frontmatter_keys(raw: &str) -> String {
+    without_keys(raw, |k| RETAINED_FM_KEYS.contains(&k))
+}
+
+/// What the file opens with, for the H1 rule: the title is the H1 after a *read* block; after an
+/// over-cap (skipped) block the H1 line is still not statement, but names no title.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FrontmatterBlock {
+    /// No closed block.
+    Absent,
+    /// A block over 64 KiB: skipped.
+    Skipped,
+    /// A block that is read.
+    Read,
+}
+
+/// Classify the opening of `content`.
+pub(crate) fn frontmatter_block(content: &str) -> FrontmatterBlock {
+    match (body_range(content).is_some(), frontmatter_end(content)) {
+        (false, _) => FrontmatterBlock::Absent,
+        (true, end) if end > MAX_FRONTMATTER_BYTES => FrontmatterBlock::Skipped,
+        _ => FrontmatterBlock::Read,
+    }
+}
+
+fn without_keys(raw: &str, drop: impl Fn(&str) -> bool) -> String {
     let mut kept: Vec<&str> = vec![];
     let mut dropping = false;
-    for line in fm_raw.split('\n') {
+    for line in raw.split('\n') {
         let bare = line.strip_suffix('\r').unwrap_or(line);
         if let Some(key) = top_level_key(bare) {
-            dropping = BODY_SET_KEYS.contains(&key);
+            dropping = drop(key);
         } else if dropping && !starts_with_ws(bare) {
             dropping = false;
         }
@@ -153,4 +165,23 @@ pub(crate) fn unquote_pair(value: &str) -> &str {
         .find_map(|&q| t.strip_prefix(q)?.strip_suffix(q))
         .filter(|inner| !inner.contains(['\n', '\r', '\u{2028}', '\u{2029}']))
         .unwrap_or(t)
+}
+
+#[cfg(test)]
+mod order_tests {
+    #[test]
+    fn canonical_order_is_the_seven_keys() {
+        assert_eq!(
+            super::CANONICAL_ORDER,
+            [
+                "MDArtifact_Type",
+                "LeetCode_Type",
+                "LeetCode_Difficulty",
+                "LeetCode_Status",
+                "LeetCode_Algorithm",
+                "MDArtifact_SugDir",
+                "tags"
+            ]
+        );
+    }
 }

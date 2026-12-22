@@ -1,12 +1,11 @@
 ---
-artifactType: LeetCode
-leetcodeType: function
-title: Hostile
-difficulty: easy
-status: unsolved
+MDArtifact_Type: LeetCode
+LeetCode_Type: function
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
 tags: [leetcode]
 ---
-
+# Hostile
 ```yaml leetcode
 function: f0
 ```

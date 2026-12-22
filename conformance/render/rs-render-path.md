@@ -1,8 +1,7 @@
 ---
-artifactType: Template
-title: rs-render-path
-language: js
+MDArtifact_Type: Template
 ---
+# rs-render-path
 
 ```js
 <VK-db.host>:<VK-db.port>

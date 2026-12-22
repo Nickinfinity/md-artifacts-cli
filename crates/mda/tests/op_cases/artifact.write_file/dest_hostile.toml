@@ -1,0 +1,6 @@
+# 🔒 destDir follows the SugDir entry rule (D-136): the precise code per rule, nothing is written.
+vault = "vault"
+workspace = "workspace"
+params = { path = "Templates/edit.md", workspaceRoot = "$WORKSPACE", destDir = "a/CON" }
+expect_error = "naming.reserved"
+expect_workspace_files = { "a" = false, "edit.ts" = false }

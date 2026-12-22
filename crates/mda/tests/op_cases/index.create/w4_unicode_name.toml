@@ -1,0 +1,4 @@
+vault = "vault"
+params = { type = "Template", dir = "Templates/gen", paths = ["src/Café.ts"] }
+expect = { results = [{ status = "written", relPath = "src/Café.ts", path = "Templates/gen/src/Café.md", hash = "6b67b6871016deb9fb9b3d03176c3d02ab14821182f61700138c954307786796", warnings = [], containsEscape = false }, { status = "written", relPath = "", path = "Templates/gen/MDA_Index.md", hash = "280a78b2ff05f2c089a6d1e2fa62418190bb905ea07cb2f844810cf17e29e644", warnings = [], containsEscape = false }], written = 2, skipped = 0 }
+expect_files = { "Templates/gen/src/Caf\u00e9.md" = "---\nMDArtifact_Type: Template\nMDArtifact_SugDir:\n  - src\nTemplate_Extension: ts\n---\n# Café\n\n```\n```\n" }

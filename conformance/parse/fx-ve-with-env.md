@@ -1,10 +1,10 @@
 ---
-artifactType: Variables
-title: Bundles
-description: Per-environment settings
+MDArtifact_Type: Variables
 tags: [api, dev]
-env: staging
+Command_Env: staging
 ---
+# Bundles
+Per-environment settings
 
 ## Dev
 ```yaml VKs

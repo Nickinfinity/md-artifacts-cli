@@ -8,16 +8,16 @@ use std::path::{Path, PathBuf};
 use mda_core::vks::VksValue;
 use mda_ops::artifact::{ReadRequest, read};
 use mda_ops::vars::*;
-use mda_ops::{Ctx, OpError, Root};
+use mda_ops::{OpError, Root, testing::Fixture};
 
 const FLAT: &str =
-    "---\nartifactType: Variables\ntitle: Flat\n---\n\n```yaml VKs\nVK-host: localhost\n```\n";
+    "---\nMDArtifact_Type: Variables\n---\n# f\n\n```yaml VKs\nVK-host: localhost\n```\n";
 
 struct V {
     dir: PathBuf,
     #[cfg(unix)]
     out: PathBuf,
-    ctx: Ctx,
+    ctx: Fixture,
 }
 
 fn vault(name: &str) -> V {
@@ -33,7 +33,7 @@ fn vault(name: &str) -> V {
     let dir = dir.canonicalize().unwrap();
     #[cfg(unix)]
     let out = out.canonicalize().unwrap();
-    let ctx = Ctx::new(Some(Root::new(&dir).unwrap()));
+    let ctx = Fixture::new(Some(Root::new(&dir).unwrap()));
     V {
         dir,
         #[cfg(unix)]
@@ -52,7 +52,8 @@ impl V {
         fs::read(self.dir.join(rel)).unwrap()
     }
     fn hash(&self, rel: &str) -> String {
-        read(&self.ctx, ReadRequest { path: rel.into() })
+        self.ctx
+            .with(|cx| read(cx, ReadRequest { path: rel.into() }))
             .unwrap()
             .hash
     }
@@ -62,10 +63,8 @@ impl V {
         hash: String,
         v: &str,
     ) -> Result<mda_ops::artifact_write::WriteResponse, OpError> {
-        var_set(
-            &self.ctx,
-            set_req(rel, hash, "VK-host", VksValue::Str(v.into())),
-        )
+        self.ctx
+            .with(|cx| var_set(cx, set_req(rel, hash, "VK-host", VksValue::Str(v.into()))))
     }
 }
 
@@ -97,7 +96,7 @@ fn symlinked_dir_never_receives_a_new_file() {
         description: String::new(),
         tags: vec![],
     };
-    let e = file_new(&v.ctx, req).unwrap_err();
+    let e = v.ctx.with(|cx| file_new(cx, req)).unwrap_err();
     assert_eq!(e.code, "path.outside_root");
     assert_no_abs(&e, &v.dir);
     assert_eq!(
@@ -123,7 +122,7 @@ fn symlinked_file_is_never_rewritten() {
 fn map_keys_limit_refuses_and_keeps_bytes() {
     let v = vault("keys");
     let body: String = (0..255).map(|i| format!("VK-k{i}: x\n")).collect();
-    let text = format!("---\nartifactType: Variables\ntitle: Big\n---\n\n```yaml VKs\n{body}```\n");
+    let text = format!("---\nMDArtifact_Type: Variables\n---\n# Big\n\n```yaml VKs\n{body}```\n");
     v.put("Variables/big.md", text.as_bytes());
     let req = VarAddRequest {
         path: "Variables/big.md".into(),
@@ -132,7 +131,7 @@ fn map_keys_limit_refuses_and_keeps_bytes() {
         name: "VK-extra".into(),
         value: VksValue::Str("x".into()),
     };
-    let e = var_add(&v.ctx, req).unwrap_err();
+    let e = v.ctx.with(|cx| var_add(cx, req)).unwrap_err();
     assert_eq!(
         (e.code, e.params["limit"].as_str()),
         ("vks.limit", "map_keys")
@@ -184,16 +183,16 @@ fn bom_and_crlf_are_normalised() {
 fn invalid_utf8_becomes_replacement_char() {
     // Pin (#35): lossy decode, the edit still lands.
     let v = vault("lossy");
-    let mut b = b"---\nartifactType: Variables\ntitle: A".to_vec();
+    let mut b = b"---\nMDArtifact_Type: Variables\n---\n# f\nA".to_vec();
     b.push(0xFF);
-    b.extend_from_slice(b"B\n---\n\n```yaml VKs\nVK-host: l\n```\n");
+    b.extend_from_slice(b"B\n\n```yaml VKs\nVK-host: l\n```\n");
     v.put("Variables/f.md", &b);
     v.set("Variables/f.md", v.hash("Variables/f.md"), "x")
         .unwrap();
     assert!(
         String::from_utf8(v.get("Variables/f.md"))
             .unwrap()
-            .contains("title: A\u{FFFD}B")
+            .contains("A\u{FFFD}B")
     );
 }
 
@@ -201,7 +200,7 @@ fn invalid_utf8_becomes_replacement_char() {
 fn unknown_frontmatter_keys_are_dropped() {
     // Pin (X-2 ceiling): the model has no slot for them.
     let v = vault("alias");
-    let t = FLAT.replace("title: Flat\n", "title: Flat\naliases: [x]\n");
+    let t = FLAT.replacen("Variables\n", "Variables\naliases: [x]\n", 1);
     v.put("Variables/f.md", t.as_bytes());
     v.set("Variables/f.md", v.hash("Variables/f.md"), "x")
         .unwrap();
@@ -215,7 +214,7 @@ fn unknown_frontmatter_keys_are_dropped() {
 #[test]
 fn flagged_file_is_refused() {
     let v = vault("flag");
-    let t = "---\nartifactType: Variables\ntitle: F\n---\n%%oa:start%%\nx\n%%oa:end%%\n";
+    let t = "---\nMDArtifact_Type: Variables\n---\n# F\n%%MD:start%%\nx\n%%MD:end%%\n";
     v.put("Variables/f.md", t.as_bytes());
     let e = v
         .set("Variables/f.md", v.hash("Variables/f.md"), "x")
@@ -234,11 +233,16 @@ fn failed_edit_writes_nothing_and_the_retry_succeeds() {
         expected_hash: h,
         heading: "P".into(),
     };
-    let e = subset_add(&v.ctx, req("0".repeat(64))).unwrap_err();
+    let e = v
+        .ctx
+        .with(|cx| subset_add(cx, req("0".repeat(64))))
+        .unwrap_err();
     assert_eq!(e.code, "file.conflict");
     assert_no_abs(&e, &v.dir);
     assert_eq!(v.get("Variables/f.md"), FLAT.as_bytes());
-    subset_add(&v.ctx, req(v.hash("Variables/f.md"))).unwrap();
+    v.ctx
+        .with(|cx| subset_add(cx, req(v.hash("Variables/f.md"))))
+        .unwrap();
 }
 
 // H5.2 cross-op: blank → flat → sets through four ops; every response hash is the next read's.
@@ -246,25 +250,25 @@ fn failed_edit_writes_nothing_and_the_retry_succeeds() {
 fn new_file_then_var_then_subset_then_set_agree_with_read() {
     let v = vault("cross");
     let svc: NewFileRequest = serde_json::from_value(serde_json::json!({"title": "Svc"})).unwrap();
-    let r = file_new(&v.ctx, svc).unwrap();
-    assert_eq!(r.path, "Variables/svc.md");
+    let r = v.ctx.with(|cx| file_new(cx, svc)).unwrap();
+    assert_eq!(r.path, "Variables/Svc.md");
     assert_eq!(r.hash, v.hash(&r.path));
     let add: VarAddRequest = serde_json::from_value(serde_json::json!(
         {"path": r.path, "expectedHash": r.hash, "name": "VK-a", "value": "1"}))
     .unwrap();
-    let r = var_add(&v.ctx, add).unwrap();
+    let r = v.ctx.with(|cx| var_add(cx, add)).unwrap();
     assert_eq!(r.hash, v.hash(&r.path));
     let sub: SubsetAddRequest = serde_json::from_value(serde_json::json!(
         {"path": r.path, "expectedHash": r.hash, "heading": "Prod"}))
     .unwrap();
-    let r = subset_add(&v.ctx, sub).unwrap();
+    let r = v.ctx.with(|cx| subset_add(cx, sub)).unwrap();
     assert_eq!(r.hash, v.hash(&r.path));
     let set: VarSetRequest = serde_json::from_value(serde_json::json!(
         {"path": r.path, "expectedHash": r.hash, "subset": {"index": 1, "heading": "Prod"},
          "name": "VK-a", "value": "2"}))
     .unwrap();
     assert_eq!(
-        var_set(&v.ctx, set).unwrap_err().code,
+        v.ctx.with(|cx| var_set(cx, set)).unwrap_err().code,
         "vars.var_not_found",
         "Prod starts empty: set needs add first"
     );
@@ -272,14 +276,18 @@ fn new_file_then_var_then_subset_then_set_agree_with_read() {
         {"path": r.path, "expectedHash": r.hash, "subset": {"index": 1, "heading": "Prod"},
          "name": "VK-a", "value": "2"}))
     .unwrap();
-    let r = var_add(&v.ctx, add).unwrap();
-    let doc = read(
-        &v.ctx,
-        ReadRequest {
-            path: r.path.clone(),
-        },
-    )
-    .unwrap();
+    let r = v.ctx.with(|cx| var_add(cx, add)).unwrap();
+    let doc = v
+        .ctx
+        .with(|cx| {
+            read(
+                cx,
+                ReadRequest {
+                    path: r.path.clone(),
+                },
+            )
+        })
+        .unwrap();
     assert_eq!(doc.hash, r.hash);
     let heads: Vec<_> = doc
         .artifact
@@ -290,6 +298,6 @@ fn new_file_then_var_then_subset_then_set_agree_with_read() {
     assert_eq!(heads, ["Default", "Prod"]);
     assert_eq!(
         String::from_utf8(v.get(&r.path)).unwrap(),
-        "---\nartifactType: Variables\ntitle: Svc\n---\n\n## Default\n\n```yaml VKs\nVK-a: '1'\n```\n\n## Prod\n\n```yaml VKs\nVK-a: '2'\n```\n"
+        "---\nMDArtifact_Type: Variables\n---\n# Svc\n\n## Default\n\n```yaml VKs\nVK-a: '1'\n```\n\n## Prod\n\n```yaml VKs\nVK-a: '2'\n```\n"
     );
 }

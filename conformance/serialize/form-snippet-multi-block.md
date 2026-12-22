@@ -1,11 +1,11 @@
 ---
-artifactType: Snippet
-title: API URLs
-description: Development and production API base URLs.
+MDArtifact_Type: Snippet
 tags:
   - api
   - urls
 ---
+# API URLs
+Development and production API base URLs.
 
 ## Development
 Local development server URL.

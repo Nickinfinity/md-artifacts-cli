@@ -2,17 +2,21 @@
 //! hypothetical location must pass before anything is written, and the one machine-file write.
 //! Shared by `types.set_location`, `types.list` and `types.move.*`.
 
+use crate::command::ExecutionContext;
 use std::path::Path;
 
 use mda_core::registry::ArtifactType;
-use mda_vault::config::{MachineConfig, write_machine};
+use mda_vault::config::MachineConfig;
 use mda_vault::{Location, Where, set_location};
 
-use super::{DEFAULT, Place, conflicts, eff_of, finish};
+use super::Place;
+use super::resolver::LocationResolver;
+use crate::OpError;
 use crate::error::{self, shown};
-use crate::{Ctx, OpError};
 
 /// A location as clients see it (D-7): the absolute vault, then `dir` or `root: true`.
+///
+/// Pattern: DTO (response row).
 ///
 /// # Examples
 ///
@@ -54,6 +58,8 @@ impl LocationView {
 
 /// A requested location (`types.set_location` fields, `types.move.*` `to`). `{}` resets to the
 /// default; `vault` absent = the session vault (D-4, D-32).
+///
+/// Pattern: Value Object.
 ///
 /// # Examples
 ///
@@ -109,36 +115,36 @@ impl LocationSpec {
 /// `set_location` on a clone), the vault (`validate_vault`), then D-3 against every other type's
 /// effective location in `cfg`. Nothing is written.
 pub(crate) fn check_location(
-    ctx: &Ctx,
+    cx: &ExecutionContext<'_>,
     cfg: &MachineConfig,
     t: ArtifactType,
     loc: Option<&Location>,
 ) -> Result<(), OpError> {
-    let mut shaped = cfg.clone();
-    set_location(&mut shaped, t, loc.cloned())?;
-    let mine = eff_of(ctx, t, loc.unwrap_or(&DEFAULT))?;
-    conflicts(ctx, &shaped, t, &mine)
+    let session = cx.session.root();
+    LocationResolver::check(cfg, t, loc, session.as_ref())
 }
 
 /// The place `t` would have at `loc` (`None` = default): the D-5 guards on a hypothetical
 /// location (vault validated, an explicit `dir` pinned: a symlink out or to another type's dir is
-/// `artifact.bad_path`). A not-yet-created dir passes (`contain` anchors on an ancestor).
+/// `artifact.bad_path`). A not-yet-created dir passes (`Containment` anchors on an ancestor).
 pub(crate) fn place_for(
-    ctx: &Ctx,
+    cx: &ExecutionContext<'_>,
     t: ArtifactType,
     loc: Option<&Location>,
 ) -> Result<Place, OpError> {
-    finish(t, eff_of(ctx, t, loc.unwrap_or(&DEFAULT))?)
+    let session = cx.session.root();
+    LocationResolver::place_at(t, loc, session.as_ref())
 }
 
-/// Store `loc` for `t` in `cfg` (one `read_plain` read, its hash kept) and write the machine file:
+/// Store `loc` for `t` in `cfg` (one `machine` read, its hash kept) and write the machine file:
 /// hash-checked (`file.conflict` on a race), unknown keys kept.
 pub(crate) fn persist_location(
+    cx: &ExecutionContext<'_>,
     dir: &Path,
     mut cfg: MachineConfig,
     t: ArtifactType,
     loc: Option<Location>,
 ) -> Result<(), OpError> {
-    set_location(&mut cfg, t, loc)?;
-    Ok(write_machine(dir, &cfg)?)
+    set_location(&mut cfg, t, loc).map_err(|e| cx.services.errors.rootless(e))?;
+    crate::vault::write_machine_file(cx, dir, &cfg)
 }

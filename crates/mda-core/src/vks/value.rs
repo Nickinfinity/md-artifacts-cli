@@ -49,6 +49,8 @@ impl PartialEq for VksList {
 
 /// An ordered record; serialized as a JSON object in source order.
 ///
+/// Pattern: Value Object (a vks record).
+///
 /// # Examples
 ///
 /// ```

@@ -1,4 +1,4 @@
 vault = "vault"
-params = { "path" = "Variables/sets.md", "expectedHash" = "48798dc21208b2106ef6cbe5a81d786d111485bec7733427bafdfef6cfe990af", "subset" = { "index" = 0, "heading" = "Dev" }, "name" = "VK-new", "value" = "x" }
-expect = { "path" = "Variables/sets.md", "hash" = "d5c5c48550392994ca2dee3c1e1aeeed9941a665555502d2a3257ad74b35170b" }
-expect_files = { "Variables/sets.md" = "---\nartifactType: Variables\ntitle: Sets\ntags:\n  - env\n  - dev\n---\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\nVK-new: x\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\n```\n" }
+params = { "path" = "Variables/sets.md", "expectedHash" = "1889d7d4346c36f032d7f8232961fed77ed618d92ddcdf4b3732556f53c7245d", "subset" = { "index" = 0, "heading" = "Dev" }, "name" = "VK-new", "value" = "x" }
+expect = { "path" = "Variables/sets.md", "hash" = "a20c6dc7a686f02ecf37f99f214ddbfa5df5f1e5f7882c63d7d523bef390c8ac" }
+expect_files = { "Variables/sets.md" = "---\nMDArtifact_Type: Variables\ntags:\n  - env\n  - dev\n---\n# sets\n\n## Dev\nDev machine.\n\n```yaml VKs\nVK-host: localhost\nVK-new: x\n```\n\n## Prod\n\n```yaml VKs\nVK-host: example.com\n```\n" }

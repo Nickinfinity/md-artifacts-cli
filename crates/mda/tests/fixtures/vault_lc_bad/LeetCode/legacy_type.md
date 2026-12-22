@@ -1,6 +1,5 @@
 ---
 type: leetcode
-title: Legacy
 ---
-
+# legacy_type
 Legacy discriminator.

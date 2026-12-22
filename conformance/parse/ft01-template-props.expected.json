@@ -1,0 +1,14 @@
+{
+  "blocks": [],
+  "code": "hello",
+  "fileName": "out",
+  "filePath": "Templates/out.md",
+  "frontmatter": {
+    "artifactType": "Template",
+    "language": "text",
+    "extension": "txt",
+    "outputFileName": "out.txt"
+  },
+  "relativePath": "out.md",
+  "vars": []
+}

@@ -11,11 +11,12 @@ mod tests;
 use keys::{has_path, is_lang, key_fields};
 
 use super::config::{
-    ConfigSpan, extract_config_blocks, split_frontmatter, starts_with_ws, top_level_key,
+    ConfigSpan, FrontmatterBlock, extract_config_blocks, frontmatter_block, split_frontmatter,
+    starts_with_ws, top_level_key,
 };
 use super::sections::{CASE_SECTIONS, extract_attempts, extract_case_fences};
 use super::{Block, BlockKind as K, LayoutField as F, MAX_LAYOUT_BLOCKS};
-use crate::parse::frontmatter_end;
+use crate::parse::fm_lines::frontmatter_end;
 use crate::parse::text::{js_trim, js_trim_end};
 
 /// Why no layout was built. The block cap is checked before building (`MAX_LAYOUT_BLOCKS`).
@@ -40,10 +41,10 @@ type Res<T = ()> = Result<T, LayoutRefusal>;
 ///
 /// ```
 /// use mda_core::leetcode::{layout, BlockKind, LayoutField};
-/// let blocks = layout("---\ntitle: T\n---\n\nProse.\n").unwrap();
+/// let blocks = layout("---\nLeetCode_Type: package\n---\n# T\nProse.\n").unwrap();
 /// assert_eq!(blocks[1].kind, BlockKind::FmKey);
-/// assert_eq!(blocks[1].fields, [LayoutField::Title]);
-/// assert_eq!(blocks.iter().map(|b| b.raw.as_str()).collect::<String>(), "---\ntitle: T\n---\n\nProse.\n");
+/// assert_eq!(blocks[3].fields, [LayoutField::Title]);
+/// assert_eq!(blocks.iter().map(|b| b.raw.as_str()).collect::<String>(), "---\nLeetCode_Type: package\n---\n# T\nProse.\n");
 /// ```
 pub fn layout(src: &str) -> Result<Vec<Block>, LayoutRefusal> {
     let mut scan = Scan::new(src);
@@ -52,6 +53,7 @@ pub fn layout(src: &str) -> Result<Vec<Block>, LayoutRefusal> {
         // A block over the 64 KiB cap is skipped by the parser: covered, maps nothing.
         scan.frontmatter(end, !split_frontmatter(src).0.is_empty())?;
     }
+    scan.titled = frontmatter_block(src) == FrontmatterBlock::Read;
     scan.body(end)?;
     Ok(scan.out)
 }
@@ -61,6 +63,7 @@ pub fn layout(src: &str) -> Result<Vec<Block>, LayoutRefusal> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Section {
     Lead,
+    Rules,
     Examples,
     Tests,
     FinalTests,
@@ -85,7 +88,7 @@ struct Scan<'a> {
     prose: Option<usize>,
     sec: Section,
     seen: Vec<Section>,
-    /// Inside a valid `## <Language>` chunk of `# Setup` / `# Solutions` / `# Attempts`.
+    /// Inside a valid `### <Language>` chunk of `## Setup` / `## Solutions` / `## Attempts`.
     lang_ok: bool,
     /// The chunk's one fence (setup, `###` solution) is already taken.
     taken: bool,
@@ -93,6 +96,8 @@ struct Scan<'a> {
     /// `(out index, start offset)` of the comment block awaiting its fence.
     pending: Option<(usize, usize)>,
     n: Counts,
+    /// The H1 under the frontmatter feeds `title` (only after a block that is read).
+    titled: bool,
 }
 
 /// Where in a `# Solutions` language chunk: before any `###` (direct fences), in one, or in a
@@ -156,6 +161,7 @@ impl<'a> Scan<'a> {
             sub: Sub::Direct,
             pending: None,
             n: Counts::default(),
+            titled: false,
         }
     }
 
@@ -176,10 +182,10 @@ impl<'a> Scan<'a> {
         let Some(start) = self.prose.take() else {
             return Ok(());
         };
-        let fields = if self.sec == Section::Lead {
-            vec![F::Description]
-        } else {
-            vec![]
+        let fields = match self.sec {
+            Section::Lead => vec![F::Description],
+            Section::Rules => vec![F::Rules],
+            _ => vec![],
         };
         self.push(start, upto, K::Prose, fields)
     }
@@ -270,10 +276,18 @@ impl<'a> Scan<'a> {
             } else if t.starts_with("```") {
                 self.flush_prose(pos)?;
                 pos = self.fence(pos, t)?;
+            } else if pos == base && self.titled && is_title(line) {
+                self.push(pos, pos + line.len(), K::Heading, vec![F::Title])?;
+                pos += line.len();
             } else if t.starts_with('#') && t.trim_start_matches('#').starts_with(' ') {
                 self.flush_prose(pos)?;
                 self.heading(line);
-                self.push(pos, pos + line.len(), K::Heading, vec![])?;
+                let fields = if self.sec == Section::Rules {
+                    vec![F::Rules]
+                } else {
+                    vec![]
+                };
+                self.push(pos, pos + line.len(), K::Heading, fields)?;
                 pos += line.len();
             } else if let Some(next) = self.comment(pos, t)? {
                 pos = next;
@@ -285,7 +299,7 @@ impl<'a> Scan<'a> {
         self.flush_prose(pos)
     }
 
-    /// An HTML comment line (to its `-->`) in `# Solutions` / `# Attempts` feeds the item the next
+    /// An HTML comment line (to its `-->`) in `## Solutions` / `## Attempts` feeds the item the next
     /// fence will be (`meta` / `attempt` payload).
     fn comment(&mut self, pos: usize, t: &str) -> Res<Option<usize>> {
         if !matches!(self.sec, Section::Solutions | Section::Attempts)
@@ -321,9 +335,10 @@ impl<'a> Scan<'a> {
         let t = text(line);
         let hashes = t.bytes().take_while(|&b| b == b'#').count();
         let named = match js_trim_end(t) {
-            "# Setup" => Some(Section::Setup),
-            "# Solutions" => Some(Section::Solutions),
-            "# Attempts" => Some(Section::Attempts),
+            "## Setup" => Some(Section::Setup),
+            "## Solutions" => Some(Section::Solutions),
+            "## Attempts" => Some(Section::Attempts),
+            "## Rules" => Some(Section::Rules),
             "## Examples" => Some(Section::Examples),
             "## Tests" => Some(Section::Tests),
             "## Final Tests" => Some(Section::FinalTests),
@@ -337,17 +352,16 @@ impl<'a> Scan<'a> {
         self.sec = match named {
             Some(s) if self.first(s) => s,
             Some(_) => Section::Other,
-            None if hashes == 2 && langs => self.sec,
             None if hashes >= 3 && self.sec != Section::Lead => self.sec,
             None => Section::Other,
         };
-        if named.is_some() || (hashes == 1 && !langs) || self.sec == Section::Other {
+        if named.is_some() || self.sec == Section::Other {
             (self.lang_ok, self.taken, self.sub) = (false, false, Sub::Direct);
-        } else if hashes == 2 && langs {
-            // A `## <Language>` chunk counts only with a non-empty, newline-ended label.
-            (self.lang_ok, self.taken, self.sub) = (label_ok(line, "## "), false, Sub::Direct);
-        } else if hashes == 3 && self.sec == Section::Solutions {
-            self.sub = if label_ok(line, "### ") {
+        } else if hashes == 3 && langs {
+            // A `### <Language>` chunk counts only with a non-empty, newline-ended label.
+            (self.lang_ok, self.taken, self.sub) = (label_ok(line, "### "), false, Sub::Direct);
+        } else if hashes == 4 && self.sec == Section::Solutions {
+            self.sub = if label_ok(line, "#### ") {
                 Sub::Labelled
             } else {
                 Sub::Dropped
@@ -424,6 +438,7 @@ impl<'a> Scan<'a> {
             }
             Section::Files if path => (K::FileFence, vec![F::Files(bump(&mut n.files))]),
             Section::Lead => (K::CodeFence, vec![F::Description]),
+            Section::Rules => (K::CodeFence, vec![F::Rules]),
             _ => (K::CodeFence, vec![]),
         }
     }
@@ -434,11 +449,16 @@ impl<'a> Scan<'a> {
             return false;
         };
         let wrapped = format!(
-            "# Attempts\n## x\n{}",
+            "## Attempts\n### x\n{}",
             self.src.get(start..end).unwrap_or("")
         );
         extract_attempts(&wrapped).len() == 1
     }
+}
+
+/// A `# <title>` line: the H1 the title is read from.
+fn is_title(line: &str) -> bool {
+    crate::document::head::Head::scan(line).title.is_some()
 }
 
 /// `heading_of`: the text after `prefix` is non-empty, free of `\r`/U+2028/U+2029, newline-ended.

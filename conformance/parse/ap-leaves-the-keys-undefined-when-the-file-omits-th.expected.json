@@ -2,9 +2,9 @@
   "blocks": [],
   "code": "hi",
   "fileName": "bare",
-  "filePath": "AIAgentsConf/bare.md",
+  "filePath": "AIAgentsInstructions/bare.md",
   "frontmatter": {
-    "artifactType": "AIAgentsConfig",
+    "artifactType": "AIAgentsInstructions",
     "language": "md",
     "title": "Bare"
   },

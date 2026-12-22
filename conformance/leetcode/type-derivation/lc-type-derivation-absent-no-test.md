@@ -1,4 +1,4 @@
 ---
-artifactType: LeetCode
-title: Nothing
+MDArtifact_Type: LeetCode
 ---
+# Nothing

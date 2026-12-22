@@ -1,10 +1,9 @@
 ﻿---
-artifactType: LeetCode
-leetcodeType: function
-title: BOM Case
-difficulty: easy
-status: unsolved
+MDArtifact_Type: LeetCode
+LeetCode_Type: function
+LeetCode_Difficulty: easy
+LeetCode_Status: unsolved
 tags: [leetcode]
 ---
-
+# BOM Case
 Prose.

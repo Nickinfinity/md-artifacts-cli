@@ -1,0 +1,5 @@
+# 🔒 F8.7: a stale hash is a conflict before any rename; the note keeps its name and bytes.
+vault = "vault_blocks"
+params = { path = "Snippets/duo.md", expectedHash = "stale", index = 1 }
+expect_error = "file.conflict"
+expect_files = { "Snippets/duo.md" = "---\nMDArtifact_Type: Snippet\n---\n# duo\n\n## First\nfirst desc\n\n```sh\necho 1\n```\n\n## Second\n\n```sh\necho 2\n```\n", "Snippets/First.md" = false }

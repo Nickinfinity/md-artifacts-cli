@@ -1,20 +1,17 @@
 {
-  "blocks": [],
-  "code": "Be terse with <VK-repo_name>.",
+  "filePath": "AIAgentsInstructions/reviewer.md",
   "fileName": "reviewer",
-  "filePath": "AIAgentsConf/reviewer.md",
-  "frontmatter": {
-    "artifactType": "AIAgentsConfig",
-    "language": "markdown"
-  },
-  "layout": {
-    "payload": "bare"
-  },
   "relativePath": "reviewer.md",
+  "frontmatter": {
+    "artifactType": "AIAgentsInstructions",
+    "language": "yaml VKs"
+  },
+  "code": "VK-repo_name: my-app",
   "vars": [
     {
-      "defaultValue": "my-app",
-      "name": "VK-repo_name"
+      "name": "VK-repo_name",
+      "defaultValue": "my-app"
     }
-  ]
+  ],
+  "blocks": []
 }

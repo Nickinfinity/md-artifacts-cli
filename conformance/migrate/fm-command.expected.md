@@ -1,4 +1,0 @@
----
-artifactType: Command
----
-body

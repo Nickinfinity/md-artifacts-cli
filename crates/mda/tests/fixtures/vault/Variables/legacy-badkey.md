@@ -1,7 +1,7 @@
 ---
-artifactType: Variables
-title: Bad key
+MDArtifact_Type: Variables
 ---
+# legacy-badkey
 
 ```yaml VKs
 VK-a:b=c

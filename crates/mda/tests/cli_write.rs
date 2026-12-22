@@ -5,7 +5,7 @@ mod common;
 use common::{copy_tree, run};
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/vault");
-const MODEL: &str = r#"{"artifactType":"Template","title":"N","blocks":[{"language":"ts","code":"export const x = 1;"}]}"#;
+const MODEL: &str = r#"{"artifactType":"Template","title":"n","blocks":[{"language":"ts","code":"export const x = 1;"}]}"#;
 
 /// A fresh vault copy; the caller removes it.
 fn vault(name: &str) -> std::path::PathBuf {
@@ -143,5 +143,92 @@ fn rm_with_wrong_hash_conflicts_and_keeps_file() {
         out.stderr
     );
     assert!(d.join("Templates/edit.md").is_file());
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+/// `artifact repair-title` sets the H1 to the stem, prints the wrote line, and keeps the description.
+#[test]
+fn repair_title_sets_the_h1_to_the_stem() {
+    let d = std::env::temp_dir().join(format!("mda-cw-{}-repair", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    let titles = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/vault_titles");
+    copy_tree(std::path::Path::new(titles), &d);
+    let v = d.to_str().unwrap();
+    let h = hash_of(v, "Snippets/Shout.md");
+    let out = run(
+        &[
+            "--vault",
+            v,
+            "artifact",
+            "repair-title",
+            "Snippets/Shout.md",
+            "--expected-hash",
+            &h,
+        ],
+        b"",
+    );
+    assert_eq!(out.status.code(), Some(0), "{:?}", out.stderr);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.starts_with("wrote Snippets/Shout.md  "), "{text}");
+    let now = std::fs::read_to_string(d.join("Snippets/Shout.md")).unwrap();
+    assert!(now.contains("---\n# Shout\nWrong case title\n"), "{now}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+/// `artifact block add` / `delete` print the wrote line; deleting down to one block renames the note.
+#[test]
+fn block_add_and_delete_promote_through_the_cli() {
+    let d = std::env::temp_dir().join(format!("mda-cw-{}-block", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    let blocks = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/vault_blocks");
+    copy_tree(std::path::Path::new(blocks), &d);
+    let v = d.to_str().unwrap();
+    let h = hash_of(v, "Snippets/solo.md");
+    let out = run(
+        &[
+            "--vault",
+            v,
+            "artifact",
+            "block",
+            "add",
+            "Snippets/solo.md",
+            "--hash",
+            &h,
+            "--heading",
+            "Extra",
+            "--code-file",
+            "-",
+        ],
+        b"pwd",
+    );
+    assert_eq!(out.status.code(), Some(0), "{:?}", out.stderr);
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .starts_with("wrote Snippets/solo.md  ")
+    );
+    let h = hash_of(v, "Snippets/solo.md");
+    let out = run(
+        &[
+            "--vault",
+            v,
+            "artifact",
+            "block",
+            "delete",
+            "Snippets/solo.md",
+            "--hash",
+            &h,
+            "--index",
+            "0",
+        ],
+        b"",
+    );
+    assert_eq!(out.status.code(), Some(0), "{:?}", out.stderr);
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .starts_with("wrote Snippets/Extra.md  ")
+    );
+    assert!(!d.join("Snippets/solo.md").exists());
     std::fs::remove_dir_all(d).unwrap();
 }

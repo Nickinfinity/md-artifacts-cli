@@ -2,7 +2,7 @@ vault = "vault_cfg"
 params = {}
 expect = [
   { type = "Snippet", dir = "Snippets", enabled = false, dirExists = true, location = { vault = "$VAULT", dir = "Snippets" } },
-  { type = "AIAgentsConfig", dir = "AIAgentsConf", enabled = false, dirExists = false, location = { vault = "$VAULT", dir = "AIAgentsConf" } },
+  { type = "AIAgentsInstructions", dir = "AIAgentsInstructions", enabled = false, dirExists = false, location = { vault = "$VAULT", dir = "AIAgentsInstructions" } },
   { type = "Command", dir = "Commands", enabled = true, dirExists = false, location = { vault = "$VAULT", dir = "Commands" } },
   { type = "Template", dir = "Templates", enabled = false, dirExists = false, location = { vault = "$VAULT", dir = "Templates" } },
   { type = "Variables", dir = "Variables", enabled = false, dirExists = false, location = { vault = "$VAULT", dir = "Variables" } },
